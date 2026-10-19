@@ -13,7 +13,8 @@ import LoginView from "./features/LoginView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: (to, _from, savedPosition) => savedPosition || (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
+  scrollBehavior: (to, _from, savedPosition) =>
+    savedPosition || (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
   routes: [
     {
       path: "/",
@@ -68,15 +69,51 @@ const router = createRouter({
       meta: { title: "Detail pelanggan" },
     },
     { path: "/more", component: MoreView, meta: { title: "Lainnya" } },
-    { path: "/catalog", component: ServicesView, meta: { title: "Katalog & promosi", owner: true } },
-    { path: "/locations", component: () => import("./features/CommerceLocationsView.vue"), meta: { title: "Outlet & drop point", owner: true } },
-    { path: "/shifts", component: () => import("./features/CommerceShiftView.vue"), meta: { title: "Shift kasir" } },
-    { path: "/printer", component: () => import("./features/PrinterSettingsView.vue"), meta: { title: "Printer & nota" } },
-    { path: "/legacy/orders", component: () => import("./features/OrdersView.vue"), meta: { title: "Arsip order lama" } },
-    { path: "/legacy/orders/new", component: () => import("./features/NewOrderView.vue"), meta: { title: "Order format lama", owner: true } },
-    { path: "/legacy/orders/:id", component: () => import("./features/OrderDetailView.vue"), meta: { title: "Detail order lama" } },
-    { path: "/legacy/services", component: () => import("./features/ServicesView.vue"), meta: { title: "Layanan format lama", owner: true } },
-    { path: "/legacy/reports", component: () => import("./features/ReportsView.vue"), meta: { title: "Laporan format lama", owner: true } },
+    {
+      path: "/catalog",
+      component: ServicesView,
+      meta: { title: "Katalog & promosi", owner: true },
+    },
+    {
+      path: "/locations",
+      component: () => import("./features/CommerceLocationsView.vue"),
+      meta: { title: "Outlet & drop point", owner: true },
+    },
+    {
+      path: "/shifts",
+      component: () => import("./features/CommerceShiftView.vue"),
+      meta: { title: "Shift kasir" },
+    },
+    {
+      path: "/printer",
+      component: () => import("./features/PrinterSettingsView.vue"),
+      meta: { title: "Printer & nota" },
+    },
+    {
+      path: "/legacy/orders",
+      component: () => import("./features/OrdersView.vue"),
+      meta: { title: "Arsip order lama" },
+    },
+    {
+      path: "/legacy/orders/new",
+      component: () => import("./features/NewOrderView.vue"),
+      meta: { title: "Order format lama", owner: true },
+    },
+    {
+      path: "/legacy/orders/:id",
+      component: () => import("./features/OrderDetailView.vue"),
+      meta: { title: "Detail order lama" },
+    },
+    {
+      path: "/legacy/services",
+      component: () => import("./features/ServicesView.vue"),
+      meta: { title: "Layanan format lama", owner: true },
+    },
+    {
+      path: "/legacy/reports",
+      component: () => import("./features/ReportsView.vue"),
+      meta: { title: "Laporan format lama", owner: true },
+    },
     {
       path: "/services",
       redirect: "/catalog",
@@ -119,8 +156,12 @@ router.beforeEach(async (to) => {
 });
 router.afterEach((to) => {
   const landing = !!to.meta.landing;
-  document.title = landing ? "SoleKasir · Kasir untuk usaha jasa" : `${String(to.meta.title || "Ruang kerja")} · SoleKasir`;
-  document.querySelector('meta[name="robots"]')?.setAttribute("content", landing ? "index, follow" : "noindex, nofollow");
+  document.title = landing
+    ? "SoleKasir · Kasir untuk usaha jasa"
+    : `${String(to.meta.title || "Ruang kerja")} · SoleKasir`;
+  document
+    .querySelector('meta[name="robots"]')
+    ?.setAttribute("content", landing ? "index, follow" : "noindex, nofollow");
   const canonical = document.querySelector('link[rel="canonical"]');
   if (landing) {
     if (!canonical) {

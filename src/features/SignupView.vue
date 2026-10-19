@@ -184,7 +184,8 @@ async function submit() {
         </button>
       </form>
       <p class="login-help">
-        <RouterLink to="/" class="text-link">Tentang SoleKasir</RouterLink><br />
+        <RouterLink to="/" class="text-link">Tentang SoleKasir</RouterLink
+        ><br />
         Sudah punya akun?
         <RouterLink to="/login" class="text-link"
           >Masuk ke SoleKasir</RouterLink

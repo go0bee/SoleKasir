@@ -7,6 +7,7 @@ import {
 } from "firebase/firestore";
 import type { Firestore } from "firebase/firestore";
 import { invoiceSnapshot } from "../domain/invoices";
+import { INVOICE_LINK_VALID_DAYS } from "../domain/invoice-policy";
 import type { SharedInvoice } from "../domain/invoices";
 import type { Order, Settings } from "../domain/types";
 export function createInvoiceOperations({
@@ -53,7 +54,9 @@ export function createInvoiceOperations({
         snapshot,
         enabled: true,
         updatedAt: serverTimestamp(),
-        expiresAt: Timestamp.fromMillis(Date.now() + 30 * 86400000),
+        expiresAt: Timestamp.fromMillis(
+          Date.now() + INVOICE_LINK_VALID_DAYS * 86400000,
+        ),
       };
       if (old?.exists()) tx.update(shareRef, change);
       else

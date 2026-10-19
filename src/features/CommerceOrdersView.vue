@@ -5,27 +5,203 @@ import { ArrowUpRight, Filter, Plus, RefreshCw } from "lucide-vue-next";
 import { listLocations, listPosOrders } from "../data/commerce";
 import type { Location, PosOrder, PosOrderFilters } from "../domain/commerce";
 import { dateTime, rupiah } from "../domain/business";
-import { channelLabel, posStatusLabel } from "../lib/commerce-order-presentation";
+import {
+  channelLabel,
+  posStatusLabel,
+} from "../lib/commerce-order-presentation";
 import { useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import "../commerce-orders.css";
-const route = useRoute(), task = useTask(), rows = ref<PosOrder[]>([]), locations = ref<Location[]>([]), cursor = ref<unknown>(), hasMore = ref(false);
+const route = useRoute(),
+  task = useTask(),
+  rows = ref<PosOrder[]>([]),
+  locations = ref<Location[]>([]),
+  cursor = ref<unknown>(),
+  hasMore = ref(false);
 const requestedStatus = String(route.query.status || "");
-const filters = reactive<PosOrderFilters>({ outletId: route.query.outletId ? String(route.query.outletId) : undefined, status: ["processing", "done", "collected", "cancelled"].includes(requestedStatus) ? requestedStatus as PosOrderFilters["status"] : undefined, overdue: route.query.overdue === "1" || undefined, unpaid: route.query.unpaid === "1" || undefined, customerId: route.query.customer ? String(route.query.customer) : undefined });
+const filters = reactive<PosOrderFilters>({
+  outletId: route.query.outletId ? String(route.query.outletId) : undefined,
+  status: ["processing", "done", "collected", "cancelled"].includes(
+    requestedStatus,
+  )
+    ? (requestedStatus as PosOrderFilters["status"])
+    : undefined,
+  overdue: route.query.overdue === "1" || undefined,
+  unpaid: route.query.unpaid === "1" || undefined,
+  customerId: route.query.customer ? String(route.query.customer) : undefined,
+});
 async function load(more = false) {
   await task.run(async () => {
-    const result = await listPosOrders({ ...filters, outletId: filters.outletId || undefined, from: filters.from || undefined, to: filters.to || undefined }, more && hasMore.value ? cursor.value : undefined);
-    rows.value = more ? [...rows.value, ...result.rows] : result.rows; cursor.value = result.cursor; hasMore.value = result.hasMore;
-    if (!locations.value.length) locations.value = (await listLocations()).filter((location) => location.kind === "outlet");
+    const result = await listPosOrders(
+      {
+        ...filters,
+        outletId: filters.outletId || undefined,
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+      },
+      more && hasMore.value ? cursor.value : undefined,
+    );
+    rows.value = more ? [...rows.value, ...result.rows] : result.rows;
+    cursor.value = result.cursor;
+    hasMore.value = result.hasMore;
+    if (!locations.value.length)
+      locations.value = (await listLocations()).filter(
+        (location) => location.kind === "outlet",
+      );
   });
 }
 onMounted(() => load());
 </script>
 <template>
-  <div class="co-page"><section class="page-heading"><div><span class="eyebrow">SEMUA TRANSAKSI TERCATAT</span><h1>Order</h1><p>Dari penerimaan sampai selesai, cukup satu tempat.</p></div><RouterLink to="/orders/new" class="button"><Plus :size="18" />Buat order</RouterLink></section>
-    <section class="panel co-section"><div class="co-title"><Filter :size="18" /><h2>Temukan order</h2></div><form @submit.prevent="load()" class="co-fields"><label>Status<select v-model="filters.status"><option :value="undefined">Semua status</option><option value="processing">Diproses</option><option value="done">Selesai, belum diambil</option><option value="collected">Sudah diambil</option><option value="cancelled">Dibatalkan</option></select></label><label>Outlet<select v-model="filters.outletId"><option :value="undefined">Semua outlet</option><option v-for="location in locations" :key="location.id" :value="location.id">{{ location.name }}{{ !location.active ? ' (nonaktif)' : '' }}</option></select></label><label>Dari tanggal<input type="date" v-model="filters.from" /></label><label>Sampai tanggal<input type="date" v-model="filters.to" :min="filters.from" /></label><div class="co-actions co-full"><label class="co-check"><input v-model="filters.unpaid" type="checkbox" />Belum lunas</label><label class="co-check"><input v-model="filters.overdue" type="checkbox" />Lewat estimasi</label><button type="submit" class="button secondary" :disabled="task.busy.value">Terapkan filter</button><button v-if="filters.customerId" type="button" class="button secondary" @click="filters.customerId = undefined; load()">Semua pelanggan</button></div></form></section>
-    <section class="panel"><div class="panel-heading"><div><h2>Daftar order</h2><p>{{ rows.length }} order ditampilkan{{ filters.customerId ? ' untuk pelanggan ini' : '' }}</p></div><button type="button" class="icon-button" aria-label="Perbarui daftar order" :disabled="task.busy.value" @click="load()"><RefreshCw :size="18" /></button></div><AsyncState :loading="task.busy.value && !rows.length" :error="task.error.value" :empty="!rows.length" empty-title="Belum ada order yang cocok" empty-text="Buat order pertama atau sesuaikan filter untuk melihat transaksi lain." @retry="load()"><div class="co-results"><RouterLink v-for="order in rows" :key="order.id" :to="'/orders/' + order.id" class="co-order"><div class="co-order-main"><small>{{ order.number }} · {{ dateTime(order.createdAt) }}</small><strong>{{ order.customerName }}</strong><small>{{ order.lines.reduce((sum,line) => sum + line.quantity,0) }} unit · {{ order.outletName }} · {{ channelLabel(order.channel) }}</small></div><div class="co-order-status"><span class="badge" :class="{ green: order.status === 'done' && !order.cancelled, neutral: order.cancelled }">{{ posStatusLabel(order) }}</span><small>Estimasi {{ dateTime(order.dueAt) }}</small></div><div class="co-order-finance"><strong>{{ rupiah(order.total) }}</strong><small>{{ order.balance > 0 ? 'Sisa ' + rupiah(order.balance) : 'Lunas' }}</small></div></RouterLink></div></AsyncState><div v-if="hasMore" class="pagination"><button type="button" class="button secondary" :disabled="task.busy.value" @click="load(true)">{{ task.busy.value ? 'Memuat…' : 'Muat order berikutnya' }}</button></div></section>
-    <div class="co-legacy"><span>Order lama tetap tersimpan di arsip.</span><RouterLink to="/legacy/orders" class="text-link">Lihat order sebelumnya <ArrowUpRight :size="16" /></RouterLink></div>
+  <div class="co-page">
+    <section class="page-heading">
+      <div>
+        <span class="eyebrow">SEMUA TRANSAKSI TERCATAT</span>
+        <h1>Order</h1>
+        <p>Dari penerimaan sampai selesai, cukup satu tempat.</p>
+      </div>
+      <RouterLink to="/orders/new" class="button"
+        ><Plus :size="18" />Buat order</RouterLink
+      >
+    </section>
+    <section class="panel co-section">
+      <div class="co-title">
+        <Filter :size="18" />
+        <h2>Temukan order</h2>
+      </div>
+      <form @submit.prevent="load()" class="co-fields">
+        <label
+          >Status<select v-model="filters.status">
+            <option :value="undefined">Semua status</option>
+            <option value="processing">Diproses</option>
+            <option value="done">Selesai, belum diambil</option>
+            <option value="collected">Sudah diambil</option>
+            <option value="cancelled">Dibatalkan</option>
+          </select></label
+        ><label
+          >Outlet<select v-model="filters.outletId">
+            <option :value="undefined">Semua outlet</option>
+            <option
+              v-for="location in locations"
+              :key="location.id"
+              :value="location.id"
+            >
+              {{ location.name }}{{ !location.active ? " (nonaktif)" : "" }}
+            </option>
+          </select></label
+        ><label>Dari tanggal<input type="date" v-model="filters.from" /></label
+        ><label
+          >Sampai tanggal<input
+            type="date"
+            v-model="filters.to"
+            :min="filters.from"
+        /></label>
+        <div class="co-actions co-full">
+          <label class="co-check"
+            ><input v-model="filters.unpaid" type="checkbox" />Belum
+            lunas</label
+          ><label class="co-check"
+            ><input v-model="filters.overdue" type="checkbox" />Lewat
+            estimasi</label
+          ><button
+            type="submit"
+            class="button secondary"
+            :disabled="task.busy.value"
+          >
+            Terapkan filter</button
+          ><button
+            v-if="filters.customerId"
+            type="button"
+            class="button secondary"
+            @click="
+              filters.customerId = undefined;
+              load();
+            "
+          >
+            Semua pelanggan
+          </button>
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Daftar order</h2>
+          <p>
+            {{ rows.length }} order ditampilkan{{
+              filters.customerId ? " untuk pelanggan ini" : ""
+            }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="Perbarui daftar order"
+          :disabled="task.busy.value"
+          @click="load()"
+        >
+          <RefreshCw :size="18" />
+        </button>
+      </div>
+      <AsyncState
+        :loading="task.busy.value && !rows.length"
+        :error="task.error.value"
+        :empty="!rows.length"
+        empty-title="Belum ada order yang cocok"
+        empty-text="Buat order pertama atau sesuaikan filter untuk melihat transaksi lain."
+        @retry="load()"
+        ><div class="co-results">
+          <RouterLink
+            v-for="order in rows"
+            :key="order.id"
+            :to="'/orders/' + order.id"
+            class="co-order"
+            ><div class="co-order-main">
+              <small>{{ order.number }} · {{ dateTime(order.createdAt) }}</small
+              ><strong>{{ order.customerName }}</strong
+              ><small
+                >{{
+                  order.lines.reduce((sum, line) => sum + line.quantity, 0)
+                }}
+                unit · {{ order.outletName }} ·
+                {{ channelLabel(order.channel) }}</small
+              >
+            </div>
+            <div class="co-order-status">
+              <span
+                class="badge"
+                :class="{
+                  green: order.status === 'done' && !order.cancelled,
+                  neutral: order.cancelled,
+                }"
+                >{{ posStatusLabel(order) }}</span
+              ><small>Estimasi {{ dateTime(order.dueAt) }}</small>
+            </div>
+            <div class="co-order-finance">
+              <strong>{{ rupiah(order.total) }}</strong
+              ><small>{{
+                order.balance > 0 ? "Sisa " + rupiah(order.balance) : "Lunas"
+              }}</small>
+            </div></RouterLink
+          >
+        </div></AsyncState
+      >
+      <div v-if="hasMore" class="pagination">
+        <button
+          type="button"
+          class="button secondary"
+          :disabled="task.busy.value"
+          @click="load(true)"
+        >
+          {{ task.busy.value ? "Memuat…" : "Muat order berikutnya" }}
+        </button>
+      </div>
+    </section>
+    <div class="co-legacy">
+      <span>Order lama tetap tersimpan di arsip.</span
+      ><RouterLink to="/legacy/orders" class="text-link"
+        >Lihat order sebelumnya <ArrowUpRight :size="16"
+      /></RouterLink>
+    </div>
   </div>
 </template>
-

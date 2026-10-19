@@ -412,11 +412,13 @@ function posShiftCash(s,id,a,b) {
     && d.items is list && d.items.size()==order.items.size() && invoiceItem(d.items,order.items,0) && invoiceItem(d.items,order.items,1) && invoiceItem(d.items,order.items,2) && invoiceItem(d.items,order.items,3)
     && d.subtotal==order.subtotal && d.discount==order.discount && d.total==order.total && d.paid==order.paid && d.balance==order.balance && d.cancelled==order.cancelled && d.collected==order.collected;
   }
+  // Sesuaikan dengan INVOICE_LINK_VALID_DAYS di src/domain/invoice-policy.ts.
+  function invoiceLinkLifetime() { return duration.value(3,'d'); }
   function validShare(d,token) {
    return token.matches('[a-f0-9]{64}') && d.keys().hasAll(['storeId','orderId','snapshot','enabled','createdAt','updatedAt','expiresAt','createdBy'])
     && d.keys().hasOnly(['storeId','orderId','snapshot','enabled','createdAt','updatedAt','expiresAt','createdBy']) && text(d.storeId,180) && text(d.orderId,80)
     && d.enabled is bool && d.createdAt is timestamp && d.updatedAt==request.time && d.expiresAt is timestamp
-    && d.expiresAt>request.time && d.expiresAt<=request.time+duration.value(31,'d') && snapshotMatches(d.snapshot,d.storeId,d.orderId);
+    && d.expiresAt>request.time && d.expiresAt<=request.time+invoiceLinkLifetime() && snapshotMatches(d.snapshot,d.storeId,d.orderId);
   }
   match /invoiceShares/{token} {
    allow get: if (resource.data.enabled && resource.data.expiresAt>request.time) || staff(resource.data.storeId); allow list: if false;

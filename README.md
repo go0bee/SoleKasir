@@ -67,7 +67,9 @@ Email/Password, Google, dan nomor dengan OTP tersedia pada login/signup. Menu La
 
 Lihat [panduan penggunaan baru](docs/SUBSCRIPTIONS-INVOICES.md). Pemilik usaha daftar di `/signup`; pengelola meninjau di `/admin/subscriptions` setelah konfirmasi berlangganan di luar aplikasi. Persetujuan membuka toko terpisah, dengan tanggal akhir yang dipilih. Owner usaha tidak dapat menyetujui dirinya sendiri atau memperpanjang akses. Belum ada tagihan langganan otomatis atau payment gateway.
 
-Detail order → Lihat nota menyediakan PNG/PDF, berbagi PNG, dan link invoice publik. Link tetap, berlaku 30 hari sejak diperbarui, dapat dicabut, dan berisi snapshot tagihan. Perbarui setelah pembayaran/perubahan order. File dibuat di perangkat tanpa upload Storage. Link localhost hanya untuk uji lokal; bagikan link dari domain HTTPS setelah deployment.
+Detail order → Lihat nota menyediakan PNG/PDF, berbagi PNG, dan link invoice publik. Link tetap, berlaku 3 hari (72 jam) sejak dibuat atau diperbarui, dapat dicabut, dan berisi snapshot tagihan. Perbarui setelah pembayaran/perubahan order. File dibuat di perangkat tanpa upload Storage. Link localhost hanya untuk uji lokal; bagikan link dari domain HTTPS setelah deployment.
+
+Untuk mengubah durasi sendiri, ubah `INVOICE_LINK_VALID_DAYS` di `src/domain/invoice-policy.ts` dan angka hari pada fungsi `invoiceLinkLifetime()` di `firestore.rules` agar sama. Teks aplikasi mengikuti konstanta tersebut. Deploy ulang aplikasi dan Firestore rules setelah perubahan. Link yang sudah diterbitkan mempertahankan tanggal kedaluwarsanya sampai diperbarui atau dicabut.
 
 ## Deployment Vercel
 

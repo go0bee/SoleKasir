@@ -6,6 +6,7 @@ import type { Firestore } from 'firebase/firestore'
 import { environment,seed,ops,input,database } from './fixture'
 import { createSubscriptionOperations } from '../src/data/subscriptions'
 import { createInvoiceOperations,readSharedInvoice } from '../src/data/invoice-operations'
+import { INVOICE_LINK_VALID_DAYS } from '../src/domain/invoice-policy'
 import { createOperations } from '../src/data/transactions'
 import { dateKey } from '../src/domain/business'
 import type { SignupRequest } from '../src/domain/subscriptions'
@@ -71,6 +72,8 @@ it('toko berlangganan dapat order empat layanan plus DP dalam anggaran rules',as
 })
 it('invoice publik get tanpa login, list dan dokumen operasional tetap tertutup',async()=>{
  const api=await invoice(),share=await api.publish(orderId)
+ expect(share.expiresAt.toMillis()-share.updatedAt.toMillis()).toBeLessThanOrEqual(INVOICE_LINK_VALID_DAYS*86400000)
+ expect(share.expiresAt.toMillis()-share.updatedAt.toMillis()).toBeGreaterThan(INVOICE_LINK_VALID_DAYS*86400000-60000)
  expect(share.token).toMatch(/^[a-f0-9]{64}$/)
  const publicCopy=await readSharedInvoice(anonymous(),share.token)
  expect(publicCopy.snapshot.customerName).toBe('Alya Putri');expect(publicCopy.snapshot.balance).toBe(30000)
@@ -94,6 +97,7 @@ it('invoice tidak dapat diinjeksi PII, tagihan palsu, expiry panjang atau diubah
  await assertFails(updateDoc(ref,{snapshot:{...share.snapshot,customerPhone:'6281234567890'},updatedAt:serverTimestamp()}))
  await assertFails(updateDoc(ref,{snapshot:{...share.snapshot,paid:60000,balance:0},updatedAt:serverTimestamp()}))
  await assertFails(updateDoc(ref,{expiresAt:Timestamp.fromMillis(Date.now()+365*86400000),updatedAt:serverTimestamp()}))
+ await assertFails(updateDoc(ref,{expiresAt:Timestamp.fromMillis(Date.now()+(INVOICE_LINK_VALID_DAYS+1)*86400000),updatedAt:serverTimestamp()}))
  await approved()
  await assertFails(updateDoc(doc(businessDb(),'invoiceShares/'+share.token),{enabled:false,updatedAt:serverTimestamp()}))
  await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore() as unknown as Firestore,'invoiceShares/'+share.token),{expiresAt:Timestamp.fromMillis(Date.now()-1000)})})

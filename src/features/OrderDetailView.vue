@@ -49,6 +49,7 @@ import {
 import { useSession } from "../stores/session";
 import { useTask, useSettings, errorText } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
+import { INVOICE_LINK_VALID_DAYS } from "../domain/invoice-policy";
 import {
   invoiceSnapshot,
   invoiceFingerprint,
@@ -136,7 +137,7 @@ async function commitInvoice() {
     },
     invoiceConfirm.value === "revoke"
       ? "Tautan invoice telah dicabut."
-      : "Tautan invoice diperbarui dan berlaku 30 hari.",
+      : `Tautan invoice diperbarui dan berlaku ${INVOICE_LINK_VALID_DAYS} hari.`,
   );
   if (result) {
     invoiceConfirm.value = undefined;
@@ -589,7 +590,7 @@ watch(
             <p class="field-help">
               Tautan berisi salinan tagihan saat terakhir diperbarui. Perbarui
               link setelah pembayaran atau perubahan order. URL tetap sama dan
-              berlaku 30 hari sejak diperbarui.
+              berlaku {{ INVOICE_LINK_VALID_DAYS }} hari sejak diperbarui.
             </p>
             <p v-if="invoiceTask.busy.value" class="field-help" role="status">
               Memproses tautan invoice…
@@ -681,7 +682,7 @@ watch(
               <p>
                 {{
                   invoiceConfirm === "publish"
-                    ? "Link tidak memuat nomor pelanggan, catatan pengerjaan, atau data petugas. Tautan aktif selama 30 hari dan dapat dicabut kapan saja."
+                    ? `Link tidak memuat nomor pelanggan, catatan pengerjaan, atau data petugas. Tautan aktif selama ${INVOICE_LINK_VALID_DAYS} hari dan dapat dicabut kapan saja.`
                     : "Pelanggan tidak dapat membuka link ini sampai Anda memperbaruinya kembali."
                 }}
               </p>

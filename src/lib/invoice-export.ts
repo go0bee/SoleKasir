@@ -98,7 +98,16 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
   paragraph(snapshot.customerName, 26, true);
   if (snapshot.commerce) {
     paragraph(snapshot.commerce.customerAddress, 20);
-    paragraph([snapshot.commerce.outletName, snapshot.commerce.channel, snapshot.commerce.dropPointName].filter(Boolean).join(" · "), 20);
+    paragraph(
+      [
+        snapshot.commerce.outletName,
+        snapshot.commerce.channel,
+        snapshot.commerce.dropPointName,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      20,
+    );
     paragraph(snapshot.commerce.deliveryAddress, 20);
     line("Estimasi selesai " + dateTime(snapshot.commerce.dueAt), 19);
   }
@@ -114,7 +123,7 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
   gap(24);
   snapshot.items.forEach((item, i) => {
     paragraph(
-      `${String(i + 1).padStart(2, "0")}. ${item.description}${item.color ? ' · ' + item.color : ''}`,
+      `${String(i + 1).padStart(2, "0")}. ${item.description}${item.color ? " · " + item.color : ""}`,
       25,
       true,
     );
@@ -125,7 +134,8 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
   });
   total("Subtotal", snapshot.subtotal);
   total("Diskon", snapshot.discount);
-  if (snapshot.commerce?.deliveryFee) total("Antar jemput", snapshot.commerce.deliveryFee);
+  if (snapshot.commerce?.deliveryFee)
+    total("Antar jemput", snapshot.commerce.deliveryFee);
   gap(8);
   total("Total invoice", snapshot.total, true, 27);
   total("Pembayaran bersih", snapshot.paid);
@@ -137,11 +147,22 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
       "Order dibatalkan. Angka tagihan mencatat kondisi saat invoice diperbarui.",
       20,
     );
-  else if (snapshot.collected) line(snapshot.commerce ? "Barang telah diambil." : "Sepatu telah diambil.", 20);
-  if (snapshot.commerce?.notes) paragraph("Catatan: " + snapshot.commerce.notes, 20);
+  else if (snapshot.collected)
+    line(
+      snapshot.commerce ? "Barang telah diambil." : "Sepatu telah diambil.",
+      20,
+    );
+  if (snapshot.commerce?.notes)
+    paragraph("Catatan: " + snapshot.commerce.notes, 20);
   paragraph(snapshot.store.terms, 20);
   gap();
-  paragraph(snapshot.commerce ? "Terima kasih atas kepercayaan Anda." : "Terima kasih telah mempercayakan langkah Anda.", 20, true);
+  paragraph(
+    snapshot.commerce
+      ? "Terima kasih atas kepercayaan Anda."
+      : "Terima kasih telah mempercayakan langkah Anda.",
+    20,
+    true,
+  );
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = Math.ceil(y + margin);

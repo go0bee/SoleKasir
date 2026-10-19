@@ -60,7 +60,10 @@ async function load(more = false) {
   });
 }
 async function loadPosOrders(more = false) {
-  const page = await listPosOrders({ customerId: String(route.params.id) }, more ? posCursor.value : undefined);
+  const page = await listPosOrders(
+    { customerId: String(route.params.id) },
+    more ? posCursor.value : undefined,
+  );
   posOrders.value = more ? [...posOrders.value, ...page.rows] : page.rows;
   posCursor.value = page.cursor;
   posMore.value = page.hasMore;
@@ -97,7 +100,14 @@ async function save() {
         phone: normalizePhone(form.phone),
         notes: form.notes.trim(),
         address: form.address.trim(),
-        labels: [...new Set(form.labels.split(",").map(label => label.trim()).filter(Boolean))],
+        labels: [
+          ...new Set(
+            form.labels
+              .split(",")
+              .map((label) => label.trim())
+              .filter(Boolean),
+          ),
+        ],
       },
       editId.value,
     );
@@ -166,8 +176,23 @@ onMounted(() => load());
             required
             inputmode="tel"
             placeholder="081234567890" /></label
-        ><label class="span-2">Alamat<textarea v-model="form.address" maxlength="500" placeholder="Alamat pelanggan atau tujuan pengantaran" /></label>
-        <label class="span-2">Label khusus<input v-model="form.labels" maxlength="810" placeholder="Contoh: VIP, Langganan, Reseller" /><small class="field-help">Pisahkan dengan koma. Maksimal 10 label, masing-masing 80 karakter.</small></label>
+        ><label class="span-2"
+          >Alamat<textarea
+            v-model="form.address"
+            maxlength="500"
+            placeholder="Alamat pelanggan atau tujuan pengantaran"
+          />
+        </label>
+        <label class="span-2"
+          >Label khusus<input
+            v-model="form.labels"
+            maxlength="810"
+            placeholder="Contoh: VIP, Langganan, Reseller"
+          /><small class="field-help"
+            >Pisahkan dengan koma. Maksimal 10 label, masing-masing 80
+            karakter.</small
+          ></label
+        >
         <label class="span-2"
           >Catatan<textarea
             v-model="form.notes"
@@ -213,7 +238,14 @@ onMounted(() => load());
           <p class="muted">Pelanggan sejak {{ dateTime(detail.createdAt) }}</p>
           <p v-if="detail.notes">{{ detail.notes }}</p>
           <p v-if="detail.address">{{ detail.address }}</p>
-          <p v-if="detail.labels?.length"><span v-for="label in detail.labels" :key="label" class="badge neutral customer-label">{{ label }}</span></p>
+          <p v-if="detail.labels?.length">
+            <span
+              v-for="label in detail.labels"
+              :key="label"
+              class="badge neutral customer-label"
+              >{{ label }}</span
+            >
+          </p>
         </div>
         <RouterLink
           :to="'/orders/new?customer=' + detail.id"
@@ -222,14 +254,50 @@ onMounted(() => load());
         >
       </section>
       <section class="panel">
-        <div class="panel-heading"><div><h2>Riwayat transaksi</h2><p>Order layanan, bundling, dan produk.</p></div></div>
-        <AsyncState :empty="!posOrders.length" empty-title="Belum ada transaksi baru">
-          <RouterLink v-for="order in posOrders" :key="order.id" :to="'/orders/' + order.id" class="customer-row">
-            <span><strong>{{ order.number }}</strong><small>{{ dateTime(order.createdAt) }} · {{ order.cancelled ? 'Dibatalkan' : order.collected ? 'Diambil' : order.status === 'done' ? 'Selesai' : 'Diproses' }}</small></span>
-            <strong>{{ rupiah(order.total) }}</strong><ChevronRight :size="18" />
+        <div class="panel-heading">
+          <div>
+            <h2>Riwayat transaksi</h2>
+            <p>Order layanan, bundling, dan produk.</p>
+          </div>
+        </div>
+        <AsyncState
+          :empty="!posOrders.length"
+          empty-title="Belum ada transaksi baru"
+        >
+          <RouterLink
+            v-for="order in posOrders"
+            :key="order.id"
+            :to="'/orders/' + order.id"
+            class="customer-row"
+          >
+            <span
+              ><strong>{{ order.number }}</strong
+              ><small
+                >{{ dateTime(order.createdAt) }} ·
+                {{
+                  order.cancelled
+                    ? "Dibatalkan"
+                    : order.collected
+                      ? "Diambil"
+                      : order.status === "done"
+                        ? "Selesai"
+                        : "Diproses"
+                }}</small
+              ></span
+            >
+            <strong>{{ rupiah(order.total) }}</strong
+            ><ChevronRight :size="18" />
           </RouterLink>
         </AsyncState>
-        <div v-if="posMore" class="pagination"><button class="button secondary" :disabled="busy" @click="run(() => loadPosOrders(true))">Muat transaksi berikutnya</button></div>
+        <div v-if="posMore" class="pagination">
+          <button
+            class="button secondary"
+            :disabled="busy"
+            @click="run(() => loadPosOrders(true))"
+          >
+            Muat transaksi berikutnya
+          </button>
+        </div>
       </section>
       <section class="panel">
         <div class="panel-heading">
@@ -279,7 +347,10 @@ onMounted(() => load());
           }}</span
           ><span
             ><strong>{{ customer.name }}</strong
-            ><small>+{{ customer.phone }}</small><small v-if="customer.labels?.length">{{ customer.labels.join(' · ') }}</small></span
+            ><small>+{{ customer.phone }}</small
+            ><small v-if="customer.labels?.length">{{
+              customer.labels.join(" · ")
+            }}</small></span
           ><ChevronRight :size="18" /></RouterLink
       ></AsyncState>
       <div v-if="hasMore" class="pagination">
