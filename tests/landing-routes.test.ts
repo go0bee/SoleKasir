@@ -75,14 +75,16 @@ it("invoice URLs remain public and kasir cannot open owner reports", async () =>
 
 it("general POS management routes remain owner-only while cashier can work shifts and print", async () => {
   Object.assign(harness.session, { user: { uid: "cashier" }, member: { role: "kasir" }, accessState: "active" });
-  for (const path of ["/catalog", "/locations", "/legacy/services", "/legacy/reports"])
+  for (const path of ["/catalog", "/locations"])
     expect(await visit(path)).toBe("/more");
-  for (const path of ["/shifts", "/printer", "/orders/new", "/legacy/orders", "/legacy/orders/:id"])
+  for (const path of ["/shifts", "/printer", "/orders/new"])
     expect(await visit(path)).toBeUndefined();
 });
 
 it("inactive accounts cannot reach new operational or management routes", async () => {
   Object.assign(harness.session, { user: { uid: "inactive" }, member: { role: "owner" }, accessState: "expired", owner: true });
-  for (const path of ["/catalog", "/locations", "/shifts", "/printer", "/legacy/orders"])
+  for (const path of ["/catalog", "/locations", "/shifts", "/printer"])
     expect(await visit(path)).toBe("/pending");
 });
+
+it("legacy pages are no longer registered", () => { expect(harness.routes.some(route => route.path.startsWith("/legacy/"))).toBe(false); });

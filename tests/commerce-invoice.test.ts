@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Timestamp } from "firebase/firestore";
 import type { PosOrder } from "../src/domain/commerce";
 import { defaultSettings } from "../src/domain/business";
-import { commerceInvoiceSnapshot } from "../src/lib/commerce-order-presentation";
+import { commerceInvoiceSnapshot, publicCommerceInvoiceSnapshot } from "../src/lib/commerce-order-presentation";
+import { invoiceFingerprint, normalizeInvoiceSnapshot, publishedInvoiceSnapshot } from "../src/domain/invoices";
 import { renderInvoiceCanvas } from "../src/lib/invoice-export";
 
 const timestamp = Timestamp.fromDate(new Date("2026-10-20T10:00:00+07:00"));
@@ -34,5 +35,15 @@ describe("General order invoice export", () => {
     expect(drawn).toContain("Barang telah diambil.");
     expect(drawn).toContain("Catatan: Catatan uji");
     expect(drawn).not.toContain("Sepatu telah diambil.");
+  });
+  it("publishes quantities and delivery without exposing operational or customer private fields", () => {
+    const snapshot = publicCommerceInvoiceSnapshot({ ...order, lines: order.lines.map(line => ({ ...line, notes: 'Secret item note' })) }, defaultSettings);
+    expect(snapshot.items[0]).toMatchObject({ description: 'Tas', quantity: 3, unitPrice: 40000, serviceNames: ['Cuci', 'Perawatan'], price: 120000 });
+    expect(snapshot.commerce).toMatchObject({ deliveryFee: 5000, notes: '', customerAddress: '', deliveryAddress: '' });
+    expect(JSON.stringify(snapshot)).not.toContain('Secret item note');
+    expect(snapshot).not.toHaveProperty('customerPhone');
+    expect(snapshot.items[0]).not.toHaveProperty('unitCost');
+    expect(invoiceFingerprint(snapshot)).not.toBe(invoiceFingerprint(publicCommerceInvoiceSnapshot({ ...order, deliveryFee: 6000 }, defaultSettings)));
+    expect(invoiceFingerprint(normalizeInvoiceSnapshot(publishedInvoiceSnapshot(snapshot)))).toBe(invoiceFingerprint(snapshot));
   });
 });

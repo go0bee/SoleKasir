@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { InvoiceSnapshot } from "../domain/invoices";
+import { invoiceItemDescription, invoiceItemServices } from "../domain/invoices";
 import { dateTime, rupiah } from "../domain/business";
 defineProps<{ snapshot: InvoiceSnapshot }>();
 </script>
@@ -41,18 +42,20 @@ defineProps<{ snapshot: InvoiceSnapshot }>();
         }}</span
       >
     </div>
+    <p v-if="snapshot.commerce" class="muted">{{ [snapshot.commerce.outletName, snapshot.commerce.channel, snapshot.commerce.dropPointName].filter(Boolean).join(' · ') }}<br />Estimasi selesai {{ dateTime(snapshot.commerce.dueAt) }}</p>
     <section class="invoice-items" aria-label="Rincian layanan">
       <div class="invoice-table-labels">
-        <span>SEPATU & LAYANAN</span><span>JUMLAH</span>
+        <span>BARANG, LAYANAN & PRODUK</span><span>JUMLAH</span>
       </div>
       <div v-for="(item, i) in snapshot.items" :key="i" class="invoice-line">
         <div>
           <strong
-            >{{ String(i + 1).padStart(2, "0") }}. {{ item.description
+            >{{ String(i + 1).padStart(2, "0") }}. {{ invoiceItemDescription(item)
             }}<span v-if="item.color"> · {{ item.color }}</span></strong
           >
-          <p>{{ item.serviceName }}</p>
-          <small>Estimasi {{ dateTime(item.dueAt) }}</small>
+          <p>{{ invoiceItemServices(item) }}</p>
+          <small v-if="item.quantity !== undefined">{{ item.quantity }} × {{ rupiah(item.unitPrice || 0) }}</small>
+          <small v-if="!snapshot.commerce">Estimasi {{ dateTime(item.dueAt) }}</small>
         </div>
         <strong>{{ rupiah(item.price) }}</strong>
       </div>
@@ -63,6 +66,9 @@ defineProps<{ snapshot: InvoiceSnapshot }>();
       </div>
       <div>
         <span>Diskon</span><strong>{{ rupiah(snapshot.discount) }}</strong>
+      </div>
+      <div v-if="snapshot.commerce?.deliveryFee">
+        <span>Antar jemput</span><strong>{{ rupiah(snapshot.commerce.deliveryFee) }}</strong>
       </div>
       <div class="invoice-total">
         <span>Total invoice</span><strong>{{ rupiah(snapshot.total) }}</strong>
@@ -81,11 +87,11 @@ defineProps<{ snapshot: InvoiceSnapshot }>();
       invoice diperbarui.
     </p>
     <p v-else-if="snapshot.collected" class="invoice-collected">
-      Sepatu telah diambil.
+      Barang telah diambil.
     </p>
     <footer class="invoice-footer">
       <p>{{ snapshot.store.terms }}</p>
-      <strong>Terima kasih telah mempercayakan langkah Anda.</strong>
+      <strong>Terima kasih atas kepercayaan Anda.</strong>
     </footer>
   </article>
 </template>

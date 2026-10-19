@@ -48,7 +48,6 @@
 .co-order-finance small { color: var(--orange); }
 .co-order-status { display: grid; gap: 7px; justify-items: start; }
 .co-order-status small { color: var(--muted); }
-.co-legacy { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 0 2px; color: var(--muted); font-size: 13px; }
 .co-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .co-pill { min-height: 44px; padding: 9px 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; }
 .co-pill.active { background: var(--green); border-color: var(--green); color: white; }
