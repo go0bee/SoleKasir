@@ -10,6 +10,7 @@ import { getInvoiceLink, publishInvoice, revokeInvoice } from '../data/invoices'
 import { dateTime } from '../domain/business';
 import { useTask } from './state';
 import { useSession } from '../stores/session';
+import { INVOICE_LINK_VALID_DAYS } from '../domain/invoice-policy';
 
 const props = defineProps<{ order: PosOrder; settings: Settings }>();
 const session = useSession(), task = useTask(), invoice = ref<SharedInvoice | null>(null);
@@ -28,7 +29,7 @@ async function commit() {
   const result = await task.run(async () => {
     if (action === 'revoke') { await revokeInvoice(id); return { invoice: invoice.value ? { ...invoice.value, enabled: false } : null }; }
     return { invoice: await publishInvoice(id) };
-  }, action === 'revoke' ? 'Link invoice telah dicabut.' : 'Link invoice siap dibagikan dan berlaku 30 hari.');
+  }, action === 'revoke' ? 'Link invoice telah dicabut.' : `Link invoice siap dibagikan dan berlaku ${INVOICE_LINK_VALID_DAYS} hari.`);
   if (id === props.order.id && result) { invoice.value = result.invoice; confirmation.value = undefined; copyStatus.value = ''; }
 }
 async function copyLink() {
@@ -41,7 +42,7 @@ watch(() => props.order.id, () => { invoice.value = null; loaded.value = false; 
 <template>
   <section class="invoice-link-box no-print" aria-label="Link invoice pelanggan">
     <h3><Link :size="18" /> Link invoice pelanggan</h3>
-    <p class="co-note">Bagikan nota yang dapat dibuka pelanggan tanpa masuk ke aplikasi. Link berlaku 30 hari sejak diterbitkan atau diperbarui.</p>
+    <p class="co-note">Bagikan nota yang dapat dibuka pelanggan tanpa masuk ke aplikasi. Link berlaku {{ INVOICE_LINK_VALID_DAYS }} hari sejak diterbitkan atau diperbarui.</p>
     <p v-if="task.busy.value" role="status">Memproses link invoice…</p>
     <p v-if="task.error.value" class="form-error" role="alert">{{ task.error.value }}</p>
     <button v-if="!loaded && !task.busy.value" type="button" class="button secondary" @click="load">Coba lagi</button>

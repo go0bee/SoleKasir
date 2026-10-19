@@ -248,7 +248,7 @@ onMounted(() => load());
         </div>
         <AsyncState
           :empty="!posOrders.length"
-          empty-title="Belum ada transaksi baru"
+          empty-title="Belum ada transaksi"
         >
           <RouterLink
             v-for="order in posOrders"
@@ -285,28 +285,7 @@ onMounted(() => load());
           </button>
         </div>
       </section>
-      <section class="panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Arsip order lama</h2>
-            <p>Order dengan format pencatatan sebelumnya.</p>
-          </div>
-        </div>
-        <AsyncState
-          :empty="!orders.length"
-          empty-title="Belum ada riwayat order"
-          ><OrderCard v-for="order in orders" :key="order.id" :order="order"
-        /></AsyncState>
-        <div v-if="orderMore" class="pagination">
-          <button
-            class="button secondary"
-            :disabled="busy"
-            @click="run(() => loadOrders(true))"
-          >
-            Muat riwayat berikutnya
-          </button>
-        </div>
-      </section></template
+      </template
     >
     <section v-else class="panel">
       <form class="search-bar" @submit.prevent="load()">

@@ -8,7 +8,6 @@ import {
   listPromotions,
   savePromotion,
 } from "../data/commerce";
-import { importLegacyServices } from "../data/catalog-import";
 import type { CatalogEntry, Promotion } from "../domain/commerce";
 import { rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
@@ -33,7 +32,6 @@ const tab = ref<Tab>("service"),
   activeFilter = ref("all");
 const task = useTask(),
   saveTask = useTask(),
-  importTask = useTask(),
   editing = ref(false),
   editId = ref<string>();
 const entry = reactive<Omit<CatalogEntry, "id">>({
@@ -98,13 +96,6 @@ async function load() {
       listPromotions(),
     ]);
   });
-}
-async function importServices() {
-  const result = await importTask.run(importLegacyServices);
-  if (result) {
-    importTask.success.value = `${result.imported} layanan lama disalin, ${result.skipped} sudah ada. Lengkapi harga pokok agar estimasi laba akurat.`;
-    await load();
-  }
 }
 function edit(item?: CatalogEntry | Promotion) {
   editId.value = item?.id;
@@ -204,21 +195,8 @@ watch(() => route.query.tab, syncTab);
       </div>
       <div v-if="session.owner" class="inline-actions">
         <button
-          v-if="tab === 'service'"
-          class="button secondary"
-          :disabled="
-            !session.online || importTask.busy.value || saveTask.busy.value
-          "
-          @click="importServices"
-        >
-          {{
-            importTask.busy.value ? "Menyalin…" : "Salin layanan lama"
-          }}</button
-        ><button
           class="button"
-          :disabled="
-            !session.online || task.busy.value || importTask.busy.value
-          "
+          :disabled="!session.online || task.busy.value"
           @click="edit()"
         >
           <Plus :size="18" />Tambah {{ tabLabel.toLowerCase() }}
@@ -227,12 +205,6 @@ watch(() => route.query.tab, syncTab);
     </header>
     <p v-if="saveTask.success.value" class="success-message" role="status">
       {{ saveTask.success.value }}
-    </p>
-    <p v-if="importTask.success.value" class="success-message" role="status">
-      {{ importTask.success.value }}
-    </p>
-    <p v-if="importTask.error.value" class="form-error" role="alert">
-      {{ importTask.error.value }}
     </p>
     <div class="cm-tabs" role="tablist" aria-label="Jenis katalog">
       <button

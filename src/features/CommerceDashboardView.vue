@@ -366,7 +366,7 @@ onMounted(() => {
         >
         <div v-else>
           <p class="cm-empty-inline">
-            Belum ada transaksi format baru pada outlet ini.
+            Belum ada transaksi pada outlet ini.
           </p>
           <RouterLink to="/orders/new" class="button secondary"
             ><Plus :size="17" />Buat transaksi pertama</RouterLink
@@ -375,11 +375,7 @@ onMounted(() => {
       </section>
     </AsyncState>
     <p class="cm-note">
-      <Info :size="17" /><span
-        >Ringkasan menggunakan transaksi format baru dan waktu Asia/Jakarta.
-        <RouterLink to="/legacy/orders" class="text-link"
-          >Buka arsip transaksi sebelumnya <ArrowRight :size="14" /></RouterLink
-      ></span>
+      <Info :size="17" /><span>Ringkasan usaha menggunakan waktu Asia/Jakarta.</span>
     </p>
   </div>
 </template>

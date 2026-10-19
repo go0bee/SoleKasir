@@ -197,11 +197,5 @@ onMounted(() => load());
         </button>
       </div>
     </section>
-    <div class="co-legacy">
-      <span>Order lama tetap tersimpan di arsip.</span
-      ><RouterLink to="/legacy/orders" class="text-link"
-        >Lihat order sebelumnya <ArrowUpRight :size="16"
-      /></RouterLink>
-    </div>
   </div>
 </template>

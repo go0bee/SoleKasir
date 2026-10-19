@@ -255,16 +255,6 @@
 .co-order-status small {
   color: var(--muted);
 }
-.co-legacy {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 0 2px;
-  color: var(--muted);
-  font-size: 13px;
-}
 .co-pills {
   display: flex;
   flex-wrap: wrap;

@@ -36,6 +36,18 @@ describe("General order invoice export", () => {
     expect(drawn).toContain("Catatan: Catatan uji");
     expect(drawn).not.toContain("Sepatu telah diambil.");
   });
+  it("renders published invoice quantities and prices after reading a public link", () => {
+    const drawn: string[] = [];
+    const context = { measureText: (value: string) => ({ width: value.length * 10 }), fillRect: () => {}, fillText: (value: string) => drawn.push(value) };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => context }) });
+    const snapshot = normalizeInvoiceSnapshot(publishedInvoiceSnapshot(publicCommerceInvoiceSnapshot(order, defaultSettings)));
+    renderInvoiceCanvas(snapshot);
+    expect(drawn).toContain("01. Tas × 3");
+    expect(drawn).toContain("Cuci, Perawatan");
+    expect(drawn).toContain(`3 × ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(40000)}`);
+    expect(drawn.filter(value => value.startsWith("Estimasi"))).toHaveLength(1);
+    expect(drawn).not.toContain("Catatan: Catatan uji");
+  });
   it("publishes quantities and delivery without exposing operational or customer private fields", () => {
     const snapshot = publicCommerceInvoiceSnapshot({ ...order, lines: order.lines.map(line => ({ ...line, notes: 'Secret item note' })) }, defaultSettings);
     expect(snapshot.items[0]).toMatchObject({ description: 'Tas', quantity: 3, unitPrice: 40000, serviceNames: ['Cuci', 'Perawatan'], price: 120000 });

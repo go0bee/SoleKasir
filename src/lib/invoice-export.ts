@@ -124,7 +124,7 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
   gap(24);
   snapshot.items.forEach((item, i) => {
     paragraph(
-      `${String(i + 1).padStart(2, "0")}. ${item.description}${item.color ? " · " + item.color : ""}`,
+      `${String(i + 1).padStart(2, "0")}. ${invoiceItemDescription(item)}${item.color ? " · " + item.color : ""}`,
       25,
       true,
     );

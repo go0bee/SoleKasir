@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import {
   ArrowLeft,
   Check,
@@ -20,7 +20,7 @@ import {
   recordPosPayment,
   setPosStatus,
 } from "../data/commerce";
-import { getOrder, getSettings } from "../data/repository";
+import { getSettings } from "../data/repository";
 import {
   defaultPrinterPreferences,
   getPrinterPreferences,
@@ -49,7 +49,6 @@ import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import "../commerce-orders.css";
 
 const route = useRoute(),
-  router = useRouter(),
   session = useSession(),
   settings = useSettings(),
   task = useTask(),
@@ -131,22 +130,7 @@ const eventActorLabel = (actor?: string) =>
     : "Petugas toko";
 async function fetchOrder() {
   const id = actionId.value;
-  let value: PosOrder;
-  try {
-    value = await getPosOrder(id);
-  } catch (error) {
-    // Existing bookmarks used /orders/:id before the general POS was introduced.
-    // Only an explicit missing v2 order may try the authenticated legacy lookup.
-    if (!(error instanceof Error) || error.message !== "Order tidak ditemukan.")
-      throw error;
-    try {
-      await getOrder(id);
-    } catch {
-      throw error;
-    }
-    if (id === actionId.value) await router.replace(`/legacy/orders/${id}`);
-    return;
-  }
+  const value = await getPosOrder(id);
   const [history, audit] = await Promise.all([
     listPosPayments(id),
     listPosEvents(id),
@@ -733,6 +717,7 @@ watch(
           <p v-if="exportTask.success.value" role="status" class="co-note">
             {{ exportTask.success.value }}
           </p>
+          <OrderInvoiceLink :order="order" :settings="settings" />
           <div class="co-print-area co-invoice-wrap">
             <div
               v-for="copy in printer.copies"

@@ -5,8 +5,8 @@ import {
   serverTimestamp,
   Timestamp,
 } from "firebase/firestore";
-import type { Firestore } from "firebase/firestore";
-import { invoiceSnapshot } from "../domain/invoices";
+import type { DocumentData, Firestore } from "firebase/firestore";
+import { publicCommerceInvoiceSnapshot } from "../lib/commerce-order-presentation";
 import { INVOICE_LINK_VALID_DAYS } from "../domain/invoice-policy";
 import type { SharedInvoice } from "../domain/invoices";
 import { publishedInvoiceSnapshot, normalizeInvoiceSnapshot } from "../domain/invoices";

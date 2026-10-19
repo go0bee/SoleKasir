@@ -90,31 +90,6 @@ const router = createRouter({
       meta: { title: "Printer & nota" },
     },
     {
-      path: "/legacy/orders",
-      component: () => import("./features/OrdersView.vue"),
-      meta: { title: "Arsip order lama" },
-    },
-    {
-      path: "/legacy/orders/new",
-      component: () => import("./features/NewOrderView.vue"),
-      meta: { title: "Order format lama", owner: true },
-    },
-    {
-      path: "/legacy/orders/:id",
-      component: () => import("./features/OrderDetailView.vue"),
-      meta: { title: "Detail order lama" },
-    },
-    {
-      path: "/legacy/services",
-      component: () => import("./features/ServicesView.vue"),
-      meta: { title: "Layanan format lama", owner: true },
-    },
-    {
-      path: "/legacy/reports",
-      component: () => import("./features/ReportsView.vue"),
-      meta: { title: "Laporan format lama", owner: true },
-    },
-    {
       path: "/services",
       redirect: "/catalog",
       meta: { title: "Katalog & promosi", owner: true },
