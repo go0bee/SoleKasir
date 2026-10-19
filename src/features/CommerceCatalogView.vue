@@ -3,7 +3,6 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Plus, Pencil, Layers, Package, Tags, Info } from "lucide-vue-next";
 import { listCatalog, saveCatalog, listPromotions, savePromotion } from "../data/commerce";
-import { importLegacyServices } from "../data/catalog-import";
 import type { CatalogEntry, Promotion } from "../domain/commerce";
 import { rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
@@ -15,7 +14,7 @@ type Tab = "service" | "bundle" | "product" | "promotion";
 const tabs: { key: Tab; label: string }[] = [{ key: "service", label: "Layanan" }, { key: "bundle", label: "Bundling" }, { key: "product", label: "Produk" }, { key: "promotion", label: "Promosi" }];
 const route = useRoute(), router = useRouter(), session = useSession();
 const tab = ref<Tab>("service"), rows = ref<CatalogEntry[]>([]), promotions = ref<Promotion[]>([]), search = ref(""), activeFilter = ref("all");
-const task = useTask(), saveTask = useTask(), importTask = useTask(), editing = ref(false), editId = ref<string>();
+const task = useTask(), saveTask = useTask(), editing = ref(false), editId = ref<string>();
 const entry = reactive<Omit<CatalogEntry, "id">>({ kind: "service", name: "", description: "", category: "", price: 0, cost: 0, active: true, serviceIds: [] });
 const promotion = reactive<Omit<Promotion, "id">>({ name: "", code: "", kind: "fixed", value: 0, minimum: 0, startsOn: "", endsOn: "", active: true });
 const tabLabel = computed(() => tabs.find(t => t.key === tab.value)!.label);
@@ -37,13 +36,6 @@ function selectTab(value: Tab) { void router.replace({ query: { ...route.query, 
 async function load() {
   if (!session.owner) return;
   await task.run(async () => { [rows.value, promotions.value] = await Promise.all([listCatalog(), listPromotions()]); });
-}
-async function importServices() {
-  const result = await importTask.run(importLegacyServices);
-  if (result) {
-    importTask.success.value = `${result.imported} layanan lama disalin, ${result.skipped} sudah ada. Lengkapi harga pokok agar estimasi laba akurat.`;
-    await load();
-  }
 }
 function edit(item?: CatalogEntry | Promotion) {
   editId.value = item?.id;
@@ -81,10 +73,9 @@ watch(() => route.query.tab, syncTab);
   <div class="commerce-page">
     <header class="page-heading">
       <div><span class="eyebrow">SATU KATALOG, BANYAK PILIHAN</span><h1>Katalog & promosi</h1><p>Atur layanan, paket, produk, dan penawaran usaha.</p></div>
-      <div v-if="session.owner" class="inline-actions"><button v-if="tab === 'service'" class="button secondary" :disabled="!session.online || importTask.busy.value || saveTask.busy.value" @click="importServices">{{ importTask.busy.value ? 'Menyalin…' : 'Salin layanan lama' }}</button><button class="button" :disabled="!session.online || task.busy.value || importTask.busy.value" @click="edit()"><Plus :size="18" />Tambah {{ tabLabel.toLowerCase() }}</button></div>
+      <div v-if="session.owner" class="inline-actions"><button class="button" :disabled="!session.online || task.busy.value" @click="edit()"><Plus :size="18" />Tambah {{ tabLabel.toLowerCase() }}</button></div>
     </header>
     <p v-if="saveTask.success.value" class="success-message" role="status">{{ saveTask.success.value }}</p>
-    <p v-if="importTask.success.value" class="success-message" role="status">{{ importTask.success.value }}</p><p v-if="importTask.error.value" class="form-error" role="alert">{{ importTask.error.value }}</p>
     <div class="cm-tabs" role="tablist" aria-label="Jenis katalog"><button v-for="t in tabs" :key="t.key" role="tab" :aria-selected="tab === t.key" :disabled="saveTask.busy.value" @click="selectTab(t.key)">{{ t.label }}</button></div>
     <section v-if="editing && session.owner" class="panel cm-panel cm-editor">
       <div class="cm-panel-heading"><div><span class="cm-kicker">{{ editId ? 'PERBARUI KATALOG' : 'PILIHAN BARU' }}</span><h2>{{ editId ? 'Edit' : 'Tambah' }} {{ tabLabel.toLowerCase() }}</h2></div><button class="button quiet" :disabled="saveTask.busy.value" @click="editing = false">Tutup</button></div>

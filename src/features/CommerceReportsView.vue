@@ -119,6 +119,6 @@ onMounted(() => { void load(true); });
         </template>
       </template>
     </AsyncState>
-    <p class="cm-note"><Info :size="17" /><span>Laporan ini mencakup transaksi format baru. <RouterLink to="/legacy/reports" class="text-link">Buka laporan arsip untuk transaksi sebelumnya <ArrowRight :size="14" /></RouterLink>. Seluruh tanggal menggunakan waktu Asia/Jakarta.</span></p>
+    <p class="cm-note"><Info :size="17" /><span>Seluruh tanggal laporan menggunakan waktu Asia/Jakarta.</span></p>
   </div>
 </template>

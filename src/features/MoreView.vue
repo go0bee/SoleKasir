@@ -15,7 +15,6 @@ import {
   Printer,
   MapPin,
   Wallet,
-  Archive,
   Users,
 } from "lucide-vue-next";
 import { useSession } from "../stores/session";
@@ -81,9 +80,6 @@ async function logout() {
         <RouterLink to="/shifts"><span class="menu-icon"><Wallet :size="22" /></span><span><strong>Shift kasir</strong><small>Buka kasir, uang laci, dan tutup shift</small></span><ChevronRight :size="20" /></RouterLink>
         <RouterLink to="/customers"><span class="menu-icon"><Users :size="22" /></span><span><strong>Pelanggan</strong><small>Kontak, alamat, label, dan riwayat</small></span><ChevronRight :size="20" /></RouterLink>
         <RouterLink to="/printer"><span class="menu-icon"><Printer :size="22" /></span><span><strong>Printer & nota</strong><small>Ukuran kertas dan pengaturan cetak</small></span><ChevronRight :size="20" /></RouterLink>
-        <RouterLink to="/legacy/orders"><span class="menu-icon"><Archive :size="22" /></span><span><strong>Arsip order lama</strong><small>Order dengan format sebelumnya</small></span><ChevronRight :size="20" /></RouterLink>
-        <RouterLink v-if="session.owner" to="/legacy/reports"><span class="menu-icon"><Archive :size="22" /></span><span><strong>Laporan format lama</strong><small>Keuangan dari arsip order sebelumnya</small></span><ChevronRight :size="20" /></RouterLink>
-        <RouterLink v-if="session.owner" to="/legacy/services"><span class="menu-icon"><Layers :size="22" /></span><span><strong>Katalog format lama</strong><small>Harga layanan untuk arsip sebelumnya</small></span><ChevronRight :size="20" /></RouterLink>
       </section>
       <section class="panel form-panel">
         <div class="step-heading">

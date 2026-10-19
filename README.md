@@ -67,7 +67,9 @@ Email/Password, Google, dan nomor dengan OTP tersedia pada login/signup. Menu La
 
 Lihat [panduan penggunaan baru](docs/SUBSCRIPTIONS-INVOICES.md). Pemilik usaha daftar di `/signup`; pengelola meninjau di `/admin/subscriptions` setelah konfirmasi berlangganan di luar aplikasi. Persetujuan membuka toko terpisah, dengan tanggal akhir yang dipilih. Owner usaha tidak dapat menyetujui dirinya sendiri atau memperpanjang akses. Belum ada tagihan langganan otomatis atau payment gateway.
 
-Detail order → Lihat nota menyediakan PNG/PDF, berbagi PNG, dan link invoice publik. Link tetap, berlaku 30 hari sejak diperbarui, dapat dicabut, dan berisi snapshot tagihan. Perbarui setelah pembayaran/perubahan order. File dibuat di perangkat tanpa upload Storage. Link localhost hanya untuk uji lokal; bagikan link dari domain HTTPS setelah deployment.
+Detail order → Nota & printer menyediakan cetak, PNG/PDF, teks WhatsApp, dan **Link invoice pelanggan**. Pilih **Buat link invoice**, lalu **Ya, terbitkan link** untuk menyalin link atau membagikannya lewat WhatsApp. Link tetap, berlaku 30 hari sejak diperbarui, dapat dicabut, dan berisi snapshot tagihan dari order terbaru, termasuk kuantitas dan ongkir. Perbarui setelah pembayaran/perubahan order. Nomor telepon pelanggan, alamat pelanggan/pengantaran, harga pokok, dan catatan internal tidak dipublikasikan. File dibuat di perangkat tanpa upload Storage. Link localhost hanya untuk uji lokal; bagikan link dari domain HTTPS setelah deployment. Halaman order, laporan, dan katalog versi sebelumnya sudah dihapus dari aplikasi; data yang telah tersimpan tidak dihapus.
+
+Perubahan ini membutuhkan deploy **Firestore rules** serta build/deploy ulang aplikasi. Pemetaan link order memakai `posInvoiceLinks`; rincian publik divalidasi dalam kelompok maksimal lima barang di `posOrders/{orderId}/invoiceLines` agar mendukung 20 barang tanpa melampaui batas evaluasi rules. Pelanggan hanya dapat membaca satu invoice aktif melalui token, tanpa akses daftar invoice atau dokumen order.
 
 ## Deployment Vercel
 

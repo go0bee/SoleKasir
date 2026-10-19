@@ -5,10 +5,15 @@ import {
   serverTimestamp,
   Timestamp,
 } from "firebase/firestore";
-import type { Firestore } from "firebase/firestore";
-import { invoiceSnapshot } from "../domain/invoices";
+import type { DocumentData, Firestore } from "firebase/firestore";
+import { publicCommerceInvoiceSnapshot } from "../lib/commerce-order-presentation";
 import type { SharedInvoice } from "../domain/invoices";
-import type { Order, Settings } from "../domain/types";
+import { publishedInvoiceSnapshot, normalizeInvoiceSnapshot } from "../domain/invoices";
+import type { Settings } from "../domain/types";
+import type { PosOrder } from "../domain/commerce";
+function sharedInvoice(token: string, data: DocumentData): SharedInvoice {
+  return { ...data, token, snapshot: normalizeInvoiceSnapshot(data.snapshot) } as SharedInvoice;
+}
 export function createInvoiceOperations({
   db,
   storeId,
@@ -20,13 +25,13 @@ export function createInvoiceOperations({
 }) {
   const ref = (path: string) => doc(db, `stores/${storeId}/${path}`);
   async function getLink(orderId: string): Promise<SharedInvoice | null> {
-    const mapping = await getDocFromServer(ref(`invoiceLinks/${orderId}`));
+    const mapping = await getDocFromServer(ref(`posInvoiceLinks/${orderId}`));
     if (!mapping.exists()) return null;
     const result = await getDocFromServer(
       doc(db, `invoiceShares/${mapping.data().token}`),
     );
     return result.exists()
-      ? ({ token: result.id, ...result.data() } as SharedInvoice)
+      ? sharedInvoice(result.id, result.data())
       : null;
   }
   async function publish(orderId: string): Promise<SharedInvoice> {
@@ -35,26 +40,30 @@ export function createInvoiceOperations({
     ).join("");
     let token = random;
     await runTransaction(db, async (tx) => {
-      const mapping = await tx.get(ref(`invoiceLinks/${orderId}`));
+      const mapping = await tx.get(ref(`posInvoiceLinks/${orderId}`));
       token = mapping.exists() ? mapping.data().token : random;
       const [order, settings] = await Promise.all([
-        tx.get(ref(`orders/${orderId}`)),
+        tx.get(ref(`posOrders/${orderId}`)),
         tx.get(ref("settings/general")),
       ]);
       if (!order.exists() || !settings.exists())
         throw new Error("Order atau pengaturan toko tidak ditemukan.");
       const shareRef = doc(db, `invoiceShares/${token}`),
         old = mapping.exists() ? await tx.get(shareRef) : null;
-      const snapshot = invoiceSnapshot(
-        { id: order.id, ...order.data() } as Order,
+      const snapshot = publishedInvoiceSnapshot(publicCommerceInvoiceSnapshot(
+        { id: order.id, ...order.data() } as PosOrder,
         settings.data() as Settings,
-      );
+      ));
       const change = {
         snapshot,
         enabled: true,
         updatedAt: serverTimestamp(),
         expiresAt: Timestamp.fromMillis(Date.now() + 30 * 86400000),
       };
+      // Validate bounded groups so a 20-line invoice stays within Firestore rule limits.
+      for (let start = 0; start < snapshot.lines.length; start += 5) {
+        tx.set(ref(`posOrders/${orderId}/invoiceLines/${start / 5}`), { lines: snapshot.lines.slice(start, start + 5) });
+      }
       if (old?.exists()) tx.update(shareRef, change);
       else
         tx.set(shareRef, {
@@ -64,14 +73,14 @@ export function createInvoiceOperations({
           createdAt: serverTimestamp(),
           createdBy: uid,
         });
-      tx.set(ref(`invoiceLinks/${orderId}`), { token });
+      tx.set(ref(`posInvoiceLinks/${orderId}`), { token });
     });
     const result = await getDocFromServer(doc(db, `invoiceShares/${token}`));
-    return { token, ...result.data() } as SharedInvoice;
+    return sharedInvoice(token, result.data()!);
   }
   async function revoke(orderId: string) {
     await runTransaction(db, async (tx) => {
-      const mapping = await tx.get(ref(`invoiceLinks/${orderId}`));
+      const mapping = await tx.get(ref(`posInvoiceLinks/${orderId}`));
       if (!mapping.exists()) return;
       const target = doc(db, `invoiceShares/${mapping.data().token}`),
         old = await tx.get(target);
@@ -95,7 +104,7 @@ export async function readSharedInvoice(
       result.data().expiresAt.toMillis() <= Date.now()
     )
       throw new Error("Unavailable");
-    return { token, ...result.data() } as SharedInvoice;
+    return sharedInvoice(token, result.data());
   } catch {
     throw new Error(
       "Tautan tidak ditemukan, telah dicabut, atau sudah kedaluwarsa.",

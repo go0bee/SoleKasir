@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { ArrowLeft, Check, Download, MessageCircle, Printer, RefreshCw, Wallet } from "lucide-vue-next";
 import { cancelPosOrder, collectPosOrder, getOpenShift, getPosOrder, listPosEvents, listPosPayments, recordPosPayment, setPosStatus } from "../data/commerce";
-import { getOrder, getSettings } from "../data/repository";
+import { getSettings } from "../data/repository";
 import { defaultPrinterPreferences, getPrinterPreferences } from "../data/printer";
 import type { PosOrder, PosPayment, PosPaymentInput, Shift } from "../domain/commerce";
 import { paymentMethods, posMoney } from "../domain/commerce";
@@ -12,12 +12,13 @@ import { errorText, useSettings, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
 import CommerceInvoice from "./CommerceInvoice.vue";
+import OrderInvoiceLink from "../components/OrderInvoiceLink.vue";
 import { useSession } from "../stores/session";
 import { channelLabel, commerceInvoiceSnapshot, manualMethodLabel, posStatusLabel } from "../lib/commerce-order-presentation";
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import "../commerce-orders.css";
 
-const route = useRoute(), router = useRouter(), session = useSession(), settings = useSettings(), task = useTask(), mutation = useTask(), exportTask = useTask();
+const route = useRoute(), session = useSession(), settings = useSettings(), task = useTask(), mutation = useTask(), exportTask = useTask();
 const order = ref<PosOrder>(), payments = ref<PosPayment[]>([]), events = ref<{ id?: string; kind?: string; reason?: string; actor?: string; createdBy?: string; status?: string; createdAt?: PosOrder['createdAt'] }[]>([]);
 const shift = ref<Shift | null>(null), printer = ref({ ...defaultPrinterPreferences }), printerError = ref(""), showInvoice = ref(false), copyStatus = ref("");
 const paymentOpen = ref(false), paymentConfirm = ref(false), paymentOperation = ref(crypto.randomUUID());
@@ -31,16 +32,7 @@ const eventLabel = (kind = "") => ({ create: "Order dibuat", status: "Progres di
 const eventActorLabel = (actor?: string) => actor && actor === session.user?.uid ? session.member?.name || "Petugas toko" : "Petugas toko";
 async function fetchOrder() {
   const id = actionId.value;
-  let value: PosOrder;
-  try { value = await getPosOrder(id); }
-  catch (error) {
-    // Existing bookmarks used /orders/:id before the general POS was introduced.
-    // Only an explicit missing v2 order may try the authenticated legacy lookup.
-    if (!(error instanceof Error) || error.message !== "Order tidak ditemukan.") throw error;
-    try { await getOrder(id); } catch { throw error; }
-    if (id === actionId.value) await router.replace(`/legacy/orders/${id}`);
-    return;
-  }
+  const value = await getPosOrder(id);
   const [history, audit] = await Promise.all([listPosPayments(id), listPosEvents(id)]);
   if (id !== actionId.value) return;
   order.value = value; payments.value = history; events.value = audit.sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
@@ -133,7 +125,7 @@ watch(actionId, () => { order.value = undefined; showInvoice.value = false; paym
         </aside>
       </div>
 
-      <section v-if="showInvoice" class="panel co-section co-invoice-panel"><div class="panel-heading"><div><h2>Nota & printer</h2><p>{{ printer.format.toUpperCase() }} · {{ printer.copies }} salinan</p></div><RouterLink to="/printer" class="text-link">Pengaturan printer</RouterLink></div><div class="co-actions"><button type="button" class="button" :disabled="exportTask.busy.value" @click="printInvoice"><Printer :size="17" />Cetak nota</button><button type="button" class="button secondary" :disabled="exportTask.busy.value" @click="exportInvoice('png')"><Download :size="17" />PNG</button><button type="button" class="button secondary" :disabled="exportTask.busy.value" @click="exportInvoice('pdf')"><Download :size="17" />PDF</button><a :href="whatsappUrl" target="_blank" rel="noopener noreferrer" class="button secondary"><MessageCircle :size="17" />WhatsApp</a><button type="button" class="button secondary" @click="copyReceipt">Salin nota</button></div><p v-if="printerError" class="notice" role="alert">{{ printerError }}</p><p class="co-note">Cetak melalui dialog perangkat. WhatsApp membuka pesan untuk Anda periksa dan kirim sendiri.</p><p v-if="copyStatus" class="notice compact" role="status">{{ copyStatus }}</p><p v-if="exportTask.error.value" class="notice" role="alert">{{ exportTask.error.value }}</p><p v-if="exportTask.success.value" role="status" class="co-note">{{ exportTask.success.value }}</p><div class="co-print-area co-invoice-wrap"><div v-for="copy in printer.copies" :key="copy" class="co-print-copy" :class="{ 'co-print-only': copy > 1 }"><CommerceInvoice :order="order" :settings="settings" :format="printer.format" :show-terms="printer.showTerms" /></div></div></section>
+      <section v-if="showInvoice" class="panel co-section co-invoice-panel"><div class="panel-heading"><div><h2>Nota & printer</h2><p>{{ printer.format.toUpperCase() }} · {{ printer.copies }} salinan</p></div><RouterLink to="/printer" class="text-link">Pengaturan printer</RouterLink></div><div class="co-actions"><button type="button" class="button" :disabled="exportTask.busy.value" @click="printInvoice"><Printer :size="17" />Cetak nota</button><button type="button" class="button secondary" :disabled="exportTask.busy.value" @click="exportInvoice('png')"><Download :size="17" />PNG</button><button type="button" class="button secondary" :disabled="exportTask.busy.value" @click="exportInvoice('pdf')"><Download :size="17" />PDF</button><a :href="whatsappUrl" target="_blank" rel="noopener noreferrer" class="button secondary"><MessageCircle :size="17" />WhatsApp</a><button type="button" class="button secondary" @click="copyReceipt">Salin nota</button></div><p v-if="printerError" class="notice" role="alert">{{ printerError }}</p><p class="co-note">Cetak melalui dialog perangkat. WhatsApp membuka pesan untuk Anda periksa dan kirim sendiri.</p><p v-if="copyStatus" class="notice compact" role="status">{{ copyStatus }}</p><p v-if="exportTask.error.value" class="notice" role="alert">{{ exportTask.error.value }}</p><p v-if="exportTask.success.value" role="status" class="co-note">{{ exportTask.success.value }}</p><OrderInvoiceLink :order="order" :settings="settings" /><div class="co-print-area co-invoice-wrap"><div v-for="copy in printer.copies" :key="copy" class="co-print-copy" :class="{ 'co-print-only': copy > 1 }"><CommerceInvoice :order="order" :settings="settings" :format="printer.format" :show-terms="printer.showTerms" /></div></div></section>
     </template></AsyncState>
 
     <div v-if="paymentOpen" class="modal-backdrop" @keydown.esc="!mutation.busy.value && (paymentOpen = false)"><section v-dialog-focus class="modal-panel co-dialog" role="dialog" aria-modal="true" aria-labelledby="co-payment-title"><h2 id="co-payment-title">{{ payment.kind === 'payment' ? 'Catat pembayaran' : payment.kind === 'refund' ? 'Catat pengembalian dana' : 'Koreksi pembayaran keliru' }}</h2><p class="co-note">{{ payment.kind === 'void' ? 'Koreksi membalik penuh pembayaran yang dipilih. Riwayat asli tetap tersimpan.' : 'Pencatatan manual. Pastikan dana sudah diterima atau dikembalikan.' }}</p><form class="co-main" @submit.prevent="paymentConfirm ? savePayment() : reviewPayment()"><template v-if="!paymentConfirm"><label v-if="payment.kind === 'void'">Pembayaran asli<select v-model="payment.refId" required @change="chooseReference"><option value="" disabled>Pilih pembayaran</option><option v-for="entry in voidablePayments" :key="entry.id" :value="entry.id">{{ dateTime(entry.createdAt) }} · {{ manualMethodLabel(entry.method) }} · {{ rupiah(entry.amount) }}</option></select></label><label>Nominal (Rp)<input v-model.number="payment.amount" type="number" min="1" :max="payment.kind === 'payment' ? order?.balance : order?.paid" step="1" :disabled="payment.kind === 'void'" required /></label><label>Metode pembayaran<select v-model="payment.method" :disabled="payment.kind === 'void'"><option v-for="entry in paymentMethods" :key="entry.value" :value="entry.value">{{ entry.label }}</option></select></label><label v-if="payment.kind === 'payment' && payment.method === 'tunai'">Uang diterima (Rp)<input v-model.number="payment.tendered" type="number" :min="payment.amount" max="100000000" step="1" required /></label><label v-if="payment.kind !== 'payment'">Alasan<textarea v-model="payment.reason" required maxlength="1000" /></label><p v-if="payment.method === 'tunai' && !shift" class="notice compact">Shift kasir outlet ini belum terbuka. <RouterLink to="/shifts" target="_blank" rel="noopener" class="text-link">Buka kasir</RouterLink></p><button v-if="payment.method === 'tunai'" type="button" class="button secondary" :disabled="mutation.busy.value" @click="refreshShift">Periksa shift kasir</button></template><template v-else><div class="co-summary-line"><span>{{ payment.kind === 'payment' ? 'Pembayaran' : payment.kind === 'refund' ? 'Refund' : 'Koreksi' }}</span><strong>{{ rupiah(Number(payment.amount)) }}</strong></div><p>{{ manualMethodLabel(payment.method) }}</p><p v-if="payment.reason">{{ payment.reason }}</p><div v-if="payment.kind === 'payment' && payment.method === 'tunai'" class="co-summary-line"><span>Kembalian</span><strong>{{ rupiah(cashChange) }}</strong></div><p class="notice compact">Transaksi ini akan ditambahkan ke riwayat pembayaran.</p></template><p v-if="paymentError || mutation.error.value" class="notice" role="alert">{{ paymentError || mutation.error.value }}</p><div class="form-actions"><button type="button" class="button secondary" :disabled="mutation.busy.value" @click="paymentConfirm ? (paymentConfirm = false) : (paymentOpen = false)">{{ paymentConfirm ? 'Periksa lagi' : 'Batal' }}</button><button type="submit" class="button" :disabled="mutation.busy.value">{{ mutation.busy.value ? 'Menyimpan…' : paymentConfirm ? 'Ya, simpan pencatatan' : 'Tinjau pembayaran' }}</button></div></form></section></div>

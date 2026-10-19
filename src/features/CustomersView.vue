@@ -13,21 +13,18 @@ import {
   listCustomers,
   saveCustomer,
   getCustomer,
-  listOrders,
 } from "../data/repository";
-import type { Customer, Order } from "../domain/types";
+import type { Customer } from "../domain/types";
 import type { PosOrder } from "../domain/commerce";
 import { listPosOrders } from "../data/commerce";
 import { dateTime, normalizePhone, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask, errorText } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
-import OrderCard from "../components/OrderCard.vue";
 const route = useRoute(),
   router = useRouter(),
   session = useSession(),
   rows = ref<Customer[]>([]),
-  orders = ref<Order[]>([]),
   posOrders = ref<PosOrder[]>([]),
   posCursor = ref<unknown>(),
   posMore = ref(false),
@@ -35,8 +32,6 @@ const route = useRoute(),
   search = ref(""),
   cursor = ref<unknown>(),
   hasMore = ref(false),
-  orderCursor = ref<unknown>(),
-  orderMore = ref(false),
   editing = ref(false),
   form = reactive({ name: "", phone: "", notes: "", address: "", labels: "" }),
   editId = ref<string>(),
@@ -47,7 +42,7 @@ async function load(more = false) {
   await run(async () => {
     if (route.params.id) {
       detail.value = await getCustomer(String(route.params.id));
-      await Promise.all([loadOrders(false), loadPosOrders(false)]);
+      await loadPosOrders(false);
     } else {
       const page = await listCustomers(
         search.value,
@@ -64,15 +59,6 @@ async function loadPosOrders(more = false) {
   posOrders.value = more ? [...posOrders.value, ...page.rows] : page.rows;
   posCursor.value = page.cursor;
   posMore.value = page.hasMore;
-}
-async function loadOrders(more = false) {
-  const page = await listOrders(
-    { customerId: String(route.params.id) },
-    more && orderMore.value ? orderCursor.value : undefined,
-  );
-  orders.value = more ? [...orders.value, ...page.rows] : page.rows;
-  orderCursor.value = page.cursor;
-  orderMore.value = page.hasMore;
 }
 function openForm(customer?: Customer) {
   editId.value = customer?.id;
@@ -223,7 +209,7 @@ onMounted(() => load());
       </section>
       <section class="panel">
         <div class="panel-heading"><div><h2>Riwayat transaksi</h2><p>Order layanan, bundling, dan produk.</p></div></div>
-        <AsyncState :empty="!posOrders.length" empty-title="Belum ada transaksi baru">
+        <AsyncState :empty="!posOrders.length" empty-title="Belum ada transaksi">
           <RouterLink v-for="order in posOrders" :key="order.id" :to="'/orders/' + order.id" class="customer-row">
             <span><strong>{{ order.number }}</strong><small>{{ dateTime(order.createdAt) }} · {{ order.cancelled ? 'Dibatalkan' : order.collected ? 'Diambil' : order.status === 'done' ? 'Selesai' : 'Diproses' }}</small></span>
             <strong>{{ rupiah(order.total) }}</strong><ChevronRight :size="18" />
@@ -231,28 +217,7 @@ onMounted(() => load());
         </AsyncState>
         <div v-if="posMore" class="pagination"><button class="button secondary" :disabled="busy" @click="run(() => loadPosOrders(true))">Muat transaksi berikutnya</button></div>
       </section>
-      <section class="panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Arsip order lama</h2>
-            <p>Order dengan format pencatatan sebelumnya.</p>
-          </div>
-        </div>
-        <AsyncState
-          :empty="!orders.length"
-          empty-title="Belum ada riwayat order"
-          ><OrderCard v-for="order in orders" :key="order.id" :order="order"
-        /></AsyncState>
-        <div v-if="orderMore" class="pagination">
-          <button
-            class="button secondary"
-            :disabled="busy"
-            @click="run(() => loadOrders(true))"
-          >
-            Muat riwayat berikutnya
-          </button>
-        </div>
-      </section></template
+      </template
     >
     <section v-else class="panel">
       <form class="search-bar" @submit.prevent="load()">
