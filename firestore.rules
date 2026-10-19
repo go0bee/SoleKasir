@@ -218,6 +218,10 @@ function posShiftCash(s,id,a,b) {
     allow read: if staff(s);
     allow create: if staff(s)&&posInitial(s,id,request.resource.data);
     allow update: if staff(s)&&posOrderUpdate(s,id,request.resource.data,resource.data);
+    match /invoiceLines/{slot} {
+     allow get: if staff(s); allow list: if false;
+     allow create,update: if staff(s) && invoiceGroupMatches(request.resource.data,s,id,slot);
+    }
     match /lineGroups/{slot} {
      allow read: if staff(s);
      allow create: if staff(s)&&posGroupCreate(s,id,slot,request.resource.data);
@@ -272,7 +276,7 @@ function posShiftCash(s,id,a,b) {
     allow update: if platformAdmin() && validSubscription(request.resource.data)
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','expiresAt','updatedAt','reason']);
    }
-   match /invoiceLinks/{o} {
+   match /posInvoiceLinks/{o} {
     allow get: if staff(s); allow list: if false;
     allow create,update: if staff(s) && request.resource.data.keys().hasAll(['token']) && request.resource.data.keys().hasOnly(['token'])
      && request.resource.data.token.matches('[a-f0-9]{64}')
@@ -399,17 +403,30 @@ function posShiftCash(s,id,a,b) {
       && getAfter(/databases/$(database)/documents/stores/$(request.resource.data.storeId)/subscription/access).data.ownerUid==uid));
   }
   function publicItem(a,b) {
-   return a.keys().hasAll(['description','color','serviceName','price','dueAt']) && a.keys().hasOnly(['description','color','serviceName','price','dueAt'])
-    && a.description==b.description && a.color==b.color && a.serviceName==b.serviceName && a.price==b.price && a.dueAt==b.dueAt;
+   return a.keys().hasOnly(['name','quantity','unitPrice','serviceNames']) && a.diff(b).affectedKeys().hasOnly(['id','kind','serviceIds','unitCost','notes']);
   }
   function invoiceItem(a,b,n) { return a.size()<=n || publicItem(a[n],b[n]); }
+  function invoiceGroupMatches(d,s,o,slot) {
+   let source=get(/databases/$(database)/documents/stores/$(s)/posOrders/$(o)).data.lines;
+   let offset=int(slot)*5;
+   let lines=source[offset:min2(offset+5,source.size())];
+   return slot in ['0','1','2','3'] && offset<source.size() && d.keys().hasOnly(['lines']) && d.lines is list && d.lines.size()==lines.size()
+    && invoiceItem(d.lines,lines,0) && invoiceItem(d.lines,lines,1) && invoiceItem(d.lines,lines,2) && invoiceItem(d.lines,lines,3) && invoiceItem(d.lines,lines,4);
+  }
+  function invoiceLinesGroup(lines,s,o,n) {
+   return lines.size()<=n*5 || lines[n*5:min2(n*5+5,lines.size())]==getAfter(/databases/$(database)/documents/stores/$(s)/posOrders/$(o)/invoiceLines/$(string(n))).data.lines;
+  }
   function snapshotMatches(d,s,o) {
-   let order=before(s,o); let settings=get(/databases/$(database)/documents/stores/$(s)/settings/general).data;
-   return d.keys().hasAll(['store','number','date','customerName','items','subtotal','discount','total','paid','balance','cancelled','collected'])
-    && d.keys().hasOnly(['store','number','date','customerName','items','subtotal','discount','total','paid','balance','cancelled','collected'])
+   let order=get(/databases/$(database)/documents/stores/$(s)/posOrders/$(o)).data;
+   let settings=get(/databases/$(database)/documents/stores/$(s)/settings/general).data;
+   let channel=order.channel=='outlet'?'Datang ke outlet':(order.channel=='pickup_delivery'?'Antar jemput':'Drop point');
+   return d.keys().hasAll(['store','number','date','customerName','lines','commerce','subtotal','discount','total','paid','balance','cancelled','collected'])
+    && d.keys().hasOnly(['store','number','date','customerName','lines','commerce','subtotal','discount','total','paid','balance','cancelled','collected'])
     && d.store=={'name':settings.name,'address':settings.address,'phone':settings.phone,'hours':settings.hours,'terms':settings.terms}
     && d.number==order.number && d.date==order.createdAt && d.customerName==order.customerName
-    && d.items is list && d.items.size()==order.items.size() && invoiceItem(d.items,order.items,0) && invoiceItem(d.items,order.items,1) && invoiceItem(d.items,order.items,2) && invoiceItem(d.items,order.items,3)
+    && d.commerce=={'dueAt':order.dueAt,'deliveryFee':order.deliveryFee,'notes':'','outletName':order.outletName,'customerAddress':'','channel':channel,'deliveryAddress':'','dropPointName':order.dropPointName}
+    && d.lines is list && d.lines.size()==order.lines.size()
+    && invoiceLinesGroup(d.lines,s,o,0) && invoiceLinesGroup(d.lines,s,o,1) && invoiceLinesGroup(d.lines,s,o,2) && invoiceLinesGroup(d.lines,s,o,3)
     && d.subtotal==order.subtotal && d.discount==order.discount && d.total==order.total && d.paid==order.paid && d.balance==order.balance && d.cancelled==order.cancelled && d.collected==order.collected;
   }
   // Sesuaikan dengan INVOICE_LINK_VALID_DAYS di src/domain/invoice-policy.ts.
@@ -424,7 +441,7 @@ function posShiftCash(s,id,a,b) {
    allow get: if (resource.data.enabled && resource.data.expiresAt>request.time) || staff(resource.data.storeId); allow list: if false;
    allow create: if staff(request.resource.data.storeId) && validShare(request.resource.data,token)
     && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid
-    && getAfter(/databases/$(database)/documents/stores/$(request.resource.data.storeId)/invoiceLinks/$(request.resource.data.orderId)).data.token==token;
+    && getAfter(/databases/$(database)/documents/stores/$(request.resource.data.storeId)/posInvoiceLinks/$(request.resource.data.orderId)).data.token==token;
    allow update: if staff(resource.data.storeId)
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['snapshot','enabled','updatedAt','expiresAt'])
     && (request.resource.data.enabled ? validShare(request.resource.data,token) :

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
-import { ArrowUpRight, Filter, Plus, RefreshCw } from "lucide-vue-next";
+import { Filter, Plus, RefreshCw } from "lucide-vue-next";
 import { listLocations, listPosOrders } from "../data/commerce";
 import type { Location, PosOrder, PosOrderFilters } from "../domain/commerce";
 import { dateTime, rupiah } from "../domain/business";

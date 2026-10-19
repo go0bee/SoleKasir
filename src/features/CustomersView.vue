@@ -13,21 +13,18 @@ import {
   listCustomers,
   saveCustomer,
   getCustomer,
-  listOrders,
 } from "../data/repository";
-import type { Customer, Order } from "../domain/types";
+import type { Customer } from "../domain/types";
 import type { PosOrder } from "../domain/commerce";
 import { listPosOrders } from "../data/commerce";
 import { dateTime, normalizePhone, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask, errorText } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
-import OrderCard from "../components/OrderCard.vue";
 const route = useRoute(),
   router = useRouter(),
   session = useSession(),
   rows = ref<Customer[]>([]),
-  orders = ref<Order[]>([]),
   posOrders = ref<PosOrder[]>([]),
   posCursor = ref<unknown>(),
   posMore = ref(false),
@@ -35,8 +32,6 @@ const route = useRoute(),
   search = ref(""),
   cursor = ref<unknown>(),
   hasMore = ref(false),
-  orderCursor = ref<unknown>(),
-  orderMore = ref(false),
   editing = ref(false),
   form = reactive({ name: "", phone: "", notes: "", address: "", labels: "" }),
   editId = ref<string>(),
@@ -47,7 +42,7 @@ async function load(more = false) {
   await run(async () => {
     if (route.params.id) {
       detail.value = await getCustomer(String(route.params.id));
-      await Promise.all([loadOrders(false), loadPosOrders(false)]);
+      await loadPosOrders(false);
     } else {
       const page = await listCustomers(
         search.value,
@@ -67,15 +62,6 @@ async function loadPosOrders(more = false) {
   posOrders.value = more ? [...posOrders.value, ...page.rows] : page.rows;
   posCursor.value = page.cursor;
   posMore.value = page.hasMore;
-}
-async function loadOrders(more = false) {
-  const page = await listOrders(
-    { customerId: String(route.params.id) },
-    more && orderMore.value ? orderCursor.value : undefined,
-  );
-  orders.value = more ? [...orders.value, ...page.rows] : page.rows;
-  orderCursor.value = page.cursor;
-  orderMore.value = page.hasMore;
 }
 function openForm(customer?: Customer) {
   editId.value = customer?.id;

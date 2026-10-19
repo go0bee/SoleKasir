@@ -79,3 +79,13 @@ export function commerceInvoiceSnapshot(
     collected: order.collected,
   };
 }
+
+// Public links expose billing details only; operational notes and addresses stay private.
+export function publicCommerceInvoiceSnapshot(order: PosOrder, settings: Settings): InvoiceSnapshot {
+  const snapshot = commerceInvoiceSnapshot(order, settings);
+  return {
+    ...snapshot,
+    items: order.lines.map(line => ({ description: line.name, color: '', serviceName: '', quantity: line.quantity, unitPrice: line.unitPrice, serviceNames: [...line.serviceNames], price: line.quantity * line.unitPrice, dueAt: order.dueAt })),
+    commerce: { ...snapshot.commerce!, notes: '', customerAddress: '', deliveryAddress: '' },
+  };
+}

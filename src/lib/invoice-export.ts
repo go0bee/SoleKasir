@@ -1,4 +1,5 @@
 import type { InvoiceSnapshot } from "../domain/invoices";
+import { invoiceItemDescription, invoiceItemServices } from "../domain/invoices";
 import { rupiah, dateTime } from "../domain/business";
 type Line = {
   y: number;
@@ -127,7 +128,8 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
       25,
       true,
     );
-    paragraph(item.serviceName, 22);
+    paragraph(invoiceItemServices(item), 22);
+    if (item.quantity !== undefined) line(`${item.quantity} × ${rupiah(item.unitPrice || 0)}`, 19);
     if (!snapshot.commerce) line("Estimasi " + dateTime(item.dueAt), 19);
     line(rupiah(item.price), 24, true);
     gap(20);

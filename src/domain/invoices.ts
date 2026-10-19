@@ -1,7 +1,7 @@
 import type { Timestamp } from "firebase/firestore";
 import type { Order, Settings } from "./types";
 export interface InvoiceSnapshot {
-  // Local general-POS exports only. Legacy published snapshots retain their shape.
+  // Additional details for general POS invoices.
   commerce?: {
     dueAt: Timestamp;
     deliveryFee: number;
@@ -20,6 +20,9 @@ export interface InvoiceSnapshot {
     description: string;
     color: string;
     serviceName: string;
+    quantity?: number;
+    unitPrice?: number;
+    serviceNames?: string[];
     price: number;
     dueAt: Timestamp;
   }[];
@@ -31,6 +34,12 @@ export interface InvoiceSnapshot {
   cancelled: boolean;
   collected: boolean;
 }
+export function invoiceItemDescription(item: InvoiceSnapshot['items'][number]): string {
+  return item.quantity === undefined ? item.description : `${item.description} × ${item.quantity}`;
+}
+export function invoiceItemServices(item: InvoiceSnapshot['items'][number]): string {
+  return item.serviceNames ? item.serviceNames.join(', ') : item.serviceName;
+}
 export interface SharedInvoice {
   token: string;
   storeId: string;
@@ -41,6 +50,18 @@ export interface SharedInvoice {
   updatedAt: Timestamp;
   expiresAt: Timestamp;
   createdBy: string;
+}
+export type PublishedInvoiceSnapshot = Omit<InvoiceSnapshot, 'items'> & {
+  lines: { name: string; quantity: number; unitPrice: number; serviceNames: string[] }[];
+};
+export function publishedInvoiceSnapshot(snapshot: InvoiceSnapshot): PublishedInvoiceSnapshot {
+  const { items, ...rest } = snapshot;
+  return { ...rest, lines: items.map(item => ({ name: item.description, quantity: item.quantity!, unitPrice: item.unitPrice!, serviceNames: item.serviceNames! })) };
+}
+export function normalizeInvoiceSnapshot(snapshot: InvoiceSnapshot | PublishedInvoiceSnapshot): InvoiceSnapshot {
+  if (!('lines' in snapshot)) return snapshot;
+  const { lines, ...rest } = snapshot;
+  return { ...rest, items: lines.map(line => ({ description: line.name, quantity: line.quantity, unitPrice: line.unitPrice, serviceNames: line.serviceNames, color: '', serviceName: '', price: line.quantity * line.unitPrice, dueAt: rest.commerce!.dueAt })) };
 }
 export function invoiceSnapshot(
   order: Order,
@@ -89,6 +110,9 @@ export function invoiceFingerprint(s: InvoiceSnapshot): string {
       i.serviceName,
       i.price,
       i.dueAt.toMillis(),
+      i.quantity,
+      i.unitPrice,
+      i.serviceNames,
     ]),
     s.subtotal,
     s.discount,
@@ -97,5 +121,6 @@ export function invoiceFingerprint(s: InvoiceSnapshot): string {
     s.balance,
     s.cancelled,
     s.collected,
+    s.commerce ? [s.commerce.dueAt.toMillis(), s.commerce.deliveryFee, s.commerce.notes, s.commerce.outletName, s.commerce.customerAddress, s.commerce.channel, s.commerce.deliveryAddress, s.commerce.dropPointName] : null,
   ]);
 }

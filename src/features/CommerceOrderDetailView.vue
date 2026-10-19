@@ -37,6 +37,7 @@ import { errorText, useSettings, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
 import CommerceInvoice from "./CommerceInvoice.vue";
+import OrderInvoiceLink from "../components/OrderInvoiceLink.vue";
 import { useSession } from "../stores/session";
 import {
   channelLabel,
