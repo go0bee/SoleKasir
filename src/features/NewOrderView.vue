@@ -230,7 +230,7 @@ async function save() {
   submitError.value = "";
   try {
     const id = await createOrder(input(), operationId);
-    await router.push("/orders/" + id);
+    await router.push("/legacy/orders/" + id);
   } catch (e) {
     submitError.value = errorText(e);
   } finally {
@@ -253,7 +253,7 @@ onMounted(load);
       Belum ada layanan aktif. Pemilik toko perlu menambahkan layanan sebelum
       order dapat dibuat.<RouterLink
         v-if="session.owner"
-        to="/services"
+        to="/legacy/services"
         class="text-link"
         >Kelola layanan <ArrowRight :size="16"
       /></RouterLink>

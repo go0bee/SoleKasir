@@ -15,11 +15,11 @@ export const defaultSettings: Settings = {
   phone: "",
   hours: "09.00–18.00 WIB",
   terms:
-    "Periksa kondisi sepatu saat pengambilan. Simpan nota sebagai bukti pengambilan.",
+    "Periksa kondisi barang saat pengambilan. Simpan nota sebagai bukti pengambilan.",
   receivedTemplate:
     "Halo {nama}, order {order} sudah kami terima. Estimasi selesai {estimasi}. Total {total}, sisa tagihan {sisa}. Terima kasih! — {toko}",
   readyTemplate:
-    "Halo {nama}, sepatu untuk order {order} sudah siap diambil. Sisa tagihan {sisa}. Sampai jumpa di {toko}!",
+    "Halo {nama}, order {order} sudah selesai dan siap diambil. Sisa tagihan {sisa}. Sampai jumpa di {toko}!",
   prefix: "SK",
 };
 export function rupiah(value: number) {

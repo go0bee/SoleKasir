@@ -16,6 +16,8 @@ Konfigurasi ditanam ke aplikasi **saat build**. Mengubah environment di dashboar
 
 Rewrite diperlukan agar membuka atau refresh URL seperti `/login`, `/signup`, `/admin/subscriptions`, dan `/invoice/{token}` langsung dari browser/chat tidak menghasilkan 404 Vercel. File aset yang tersedia tetap dilayani oleh Vercel. Sesudah deployment baru, uji `/login` dan `/signup` di tab privat agar pengujian tidak dipengaruhi versi PWA lama. Jika tab privat bekerja tetapi tab biasa masih menampilkan konfigurasi Firebase belum tersedia, hapus data situs **khusus domain aplikasi ini**, lalu buka ulang; tindakan ini dapat meminta login lagi. Header no-cache pada HTML dan script service worker membantu pemeriksaan versi terbaru, tetapi tidak menghapus cache PWA yang sudah terpasang.
 
+Halaman utama `/` mengenalkan SoleKasir dan terbuka untuk pengunjung maupun pengguna yang sudah masuk. Dashboard operasional berada di `/app`; halaman itu tetap memerlukan akun dan akses usaha aktif. Metadata, `robots.txt`, dan `sitemap.xml` mengenalkan hanya halaman utama kepada mesin pencari, sementara URL akun, ruang kerja, dan invoice memiliki pembatasan indeks. Ini bukan pengganti Firebase Auth/Security Rules dan tidak menjamin kapan halaman muncul di pencarian.
+
 Build berhenti dan menyebut nama variabel yang kurang jika salah satu dari empat konfigurasi web kosong. Nilainya tidak dicetak ke log. Emulator hanya aktif bila `VITE_USE_EMULATORS=true`; deployment Vercel menolak mode emulator karena alamat localhost tidak tersedia di perangkat pelanggan.
 
 Tambahkan hostname aplikasi ke Firebase Authentication → Settings → Authorized domains. Setelah deployment sukses, buka kembali aplikasi dan muat pembaruan jika PWA masih menampilkan versi sebelumnya.

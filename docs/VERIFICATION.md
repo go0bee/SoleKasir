@@ -1,5 +1,20 @@
 # Verifikasi aktual — 13 Oktober 2026
 
+## 19 Oktober 2026: POS jasa umum
+
+- Implementasi baru: item ringkas, 20 baris per order/999 unit per baris, 10 layanan per item, paket bundling, produk, diskon nominal/persen/promo, estimasi per order, status Diproses/Selesai, alamat dan label pelanggan, beberapa outlet/drop point, antar-jemput, 7 metode pembayaran manual, shift dan printer.
+- Build produksi dan TypeScript final lulus. Peringatan bundle utama sekitar 662 kB masih ada; PWA terbentuk. `npm test`: 31/31 lulus (perhitungan lama, Auth, konfigurasi, guard rute baru/lama, adapter invoice).
+- Emulator: regresi 43/43 lulus (5 file, termasuk 13 tes POS baru); setelah penguatan validasi label/list, 14/14 tes POS/schema lulus di project emulator terpisah. Tidak menjalankan pengujian terhadap data produksi.
+- Kasus maksimum berhasil: 20 baris × 999 unit dengan DP tunai, promo bertanggal, dan drop point. Rules menolak manipulasi nominal/grup item, perubahan ledger, akses kasir ke laporan global, anggota/toko asing, koreksi berulang, dan uang shift tanpa event terkait. Pembayaran retry dan race tutup shift/pembayaran diuji.
+- Browser lokal emulator pada 375×844 dan 1440×1000: login owner; buka shift100.000; buat order multi-layanan 3×100.000, bundling85.000, produk2×25.000; subtotal435.000 − promo10%43.500 + ongkir10.000 =401.500; DP100.000 dengan uang150.000/kembalian50.000; pelunasan transfer301.500; status selesai; pengambilan lunas.
+- Pengeluaran tunai20.000 tercatat. Laporan semua order demo: nilai521.500, penerimaan441.500, biaya order144.000, estimasi laba kotor377.500, surplus421.500, tagihan aktif80.000. CSV diunduh dan nilai/kolom dibaca kembali. PDF nota153.972 byte berhasil diunduh, dirender ulang satu halaman, dan diperiksa visual: total401.500, pembayaran401.500, saldo0, ongkir10.000, diskon43.500 dan footer lengkap. PNG memiliki aksi ekspor dan adapter teruji, tetapi file PNG akhir tidak dikonfirmasi tersimpan pada filesystem dalam sesi ini.
+- Tutup shift browser: saldo awal100.000 + tunai masuk100.000 − tunai keluar20.000 =180.000; hasil hitung180.000; selisih0; riwayat penutupan tampil. Pengaturan printer58/80mm tersimpan. Nota58/80mm diperiksa visual setelah perbaikan kolom angka; halaman375px tidak meluber.
+- Evaluasi desain terpisah: PASS setelah perbaikan kontras kartu hijau, grafik mobile, header referensi, nama petugas, dan angka nota. Bukti utama `artifacts/general-dashboard-*.jpg`, `general-order-*.jpg`, `general-completed-*.jpg`, `general-reports-mobile-final.jpg`, `general-invoice58-final.jpg`, `general-invoice80-final.jpg`, `general-shift-closed-mobile.jpg`; evaluasi `artifacts/general-evaluation-2.md`.
+- Batas: belum deploy aplikasi/rules/indeks; belum menguji printer fisik atau instalasi perangkat nyata. Ekspor PDF/cetak browser berbeda dari akses Bluetooth langsung. Link invoice publik lama tetap untuk arsip; order baru berbagi file/teks. OAuth/SMS/WhatsApp produksi dan pembayaran nyata tidak dilakukan.
+- Pemeriksaan terakhir setelah perapian: build produksi lulus, unit31/31 lulus, POS/schema14/14 lulus pada dua project emulator terpisah, dan `git diff --check` bersih. Indeks total179 termasuk indeks lama. Pratinjau ditinggalkan di dashboard dengan data demo, viewport browser dikembalikan ke ukuran semula.
+
+Pemeriksaan historis di bawah berlaku pada alur format lama.
+
 | Pemeriksaan | Hasil |
 | --- | --- |
 | Unit domain + integrasi + Security Rules (Firestore/Auth Emulator) | 22/22 lulus; project demo-solekasir, Firestore8181, Auth9099, Java21 |
@@ -59,3 +74,13 @@ Bukti visual: dashboard-desktop.jpg, dashboard-mobile.jpg, login-desktop.jpg, mo
 
 - Evaluasi visual auth PASS. Setelah evaluasi, redirect-error ditampilkan juga pada penautan dan key RouterView memakai UID agar profil tidak terbawa saat pergantian akun; tipe/build diverifikasi ulang. Server QA/emulator berakhir sebelum pemeriksaan final, sehingga routing terakhir tidak diuji kembali secara browser. SMS/OAuth produksi serta deployment rules tetap tugas konfigurasi terpisah.
 - Pratinjau utama dijalankan ulang pada port5173 dengan konfigurasi pengguna. Pemeriksaan tab utama terhalang kebijakan browser karena tab sebelumnya berada pada halaman error internal; pengujian visual menggunakan bukti QA yang telah diambil, bukan klaim login/SMS produksi.
+
+## Perubahan 13 Oktober 2026: landing page publik
+
+- `/` sekarang halaman pengenalan SoleKasir, terbuka untuk tamu dan pengguna yang sudah masuk tanpa menunggu kesiapan Firebase. Dashboard operasional pindah ke `/app`; link login, signup, persetujuan, sidebar dan brand ruang kerja telah disesuaikan.
+- `npm test`: 27/27 lulus. Sembilan pengujian rute baru memeriksa landing tanpa menunggu auth, homepage pengguna aktif, tamu pada workspace, arah login/signup, usaha pending/rejected/expired, admin persetujuan, invoice publik, dan laporan khusus owner. Pengujian rute memakai session tiruan; tidak membuat akun atau transaksi produksi.
+- `npm run build`: lulus sesudah perbaikan akhir. PWA mempertahankan `id=/` dengan `start_url=/app`. Bundle utama sekitar 660 kB (gzip 200 kB) masih memuat Firebase; peringatan ukuran bukan kegagalan build.
+- Metadata landing, robots.txt, sitemap.xml dan header noindex untuk URL akun/operasional/invoice telah diperiksa pada konfigurasi dan hasil build. Indeks mesin pencari tidak dijamin dan tidak menggantikan Auth/Security Rules.
+- Evaluasi browser eksternal pertama PASS pada desktop 1440, tablet 768, serta mobile 390/375/320: tanpa overflow horizontal, kontrol >=44px, signup/login/kembali, anchor, FAQ dan fokus keyboard berfungsi. Spasi judul FAQ mobile yang ditemukan sudah diperbaiki. Ini uji viewport browser, bukan iPhone/Android fisik.
+- Tidak melakukan deploy, pendaftaran nyata, login produksi, pengiriman SMS, atau perubahan data toko. Pratinjau lokal: http://127.0.0.1:5174/.
+- Evaluasi akhir kedua PASS setelah perbaikan spasi FAQ. Screenshot desktop/mobile dengan animasi selesai dan FAQ390/320 diambil melalui browser parent lalu diperiksa evaluator independen: `artifacts/landing-usejcs2o.oo5/final-desktop-1440.jpg`, `final-mobile-390.jpg`, `final-faq-390.jpg`, `final-faq-320.jpg`. Viewport pratinjau dikembalikan ke ukuran awal.

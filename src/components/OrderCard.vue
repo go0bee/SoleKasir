@@ -5,7 +5,7 @@ import { rupiah, dateTime, orderStatus } from "../domain/business";
 defineProps<{ order: Order }>();
 </script>
 <template>
-  <RouterLink :to="'/orders/' + order.id" class="order-row">
+  <RouterLink :to="'/legacy/orders/' + order.id" class="order-row">
     <span class="order-symbol"><Footprints :size="20" /></span>
     <span class="order-identity"
       ><strong>{{ order.customerName }}</strong

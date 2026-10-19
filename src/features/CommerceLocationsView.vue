@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+import { Plus, Pencil, MapPin, Store, Info } from "lucide-vue-next";
+import { listLocations, saveLocation } from "../data/commerce";
+import type { Location } from "../domain/commerce";
+import { useSession } from "../stores/session";
+import { useTask } from "../components/state";
+import AsyncState from "../components/AsyncState.vue";
+import "../commerce-management.css";
+const session = useSession(), task = useTask(), saveTask = useTask();
+const rows = ref<Location[]>([]), tab = ref<Location['kind']>("outlet"), search = ref(""), editing = ref(false), editId = ref<string>();
+const form = reactive<Omit<Location, 'id'>>({ kind: "outlet", name: "", address: "", phone: "", active: true });
+const label = computed(() => tab.value === "outlet" ? "outlet" : "drop point");
+const filtered = computed(() => rows.value.filter(r => r.kind === tab.value && [r.name, r.address, r.phone].join(" ").toLocaleLowerCase("id").includes(search.value.trim().toLocaleLowerCase("id"))));
+async function load() { if (session.owner) await task.run(async () => { rows.value = await listLocations(); }); }
+function changeTab(value: Location['kind']) { tab.value = value; editing.value = false; search.value = ""; }
+function edit(row?: Location) {
+  editId.value = row?.id;
+  Object.assign(form, { kind: row?.kind || tab.value, name: row?.name || "", address: row?.address || "", phone: row?.phone || "", active: row?.active ?? true });
+  saveTask.error.value = ""; saveTask.success.value = ""; editing.value = true;
+}
+async function save() {
+  const ok = await saveTask.run(async () => { await saveLocation({ ...form, name: form.name.trim(), address: form.address.trim(), phone: form.phone.trim() }, editId.value); return true; }, "Lokasi berhasil disimpan.");
+  if (ok) { editing.value = false; await load(); }
+}
+onMounted(load);
+</script>
+<template>
+  <div class="commerce-page">
+    <header class="page-heading"><div><span class="eyebrow">DEKAT DENGAN PELANGGAN</span><h1>Outlet & drop point</h1><p>Kelola lokasi pengerjaan dan titik penerimaan barang.</p></div><button v-if="session.owner" class="button" :disabled="!session.online" @click="edit()"><Plus :size="18" />Tambah {{ label }}</button></header>
+    <p v-if="saveTask.success.value" class="success-message" role="status">{{ saveTask.success.value }}</p>
+    <div class="cm-tabs" role="tablist" aria-label="Jenis lokasi"><button role="tab" :aria-selected="tab === 'outlet'" :disabled="saveTask.busy.value" @click="changeTab('outlet')">Outlet</button><button role="tab" :aria-selected="tab === 'drop_point'" :disabled="saveTask.busy.value" @click="changeTab('drop_point')">Drop point</button></div>
+    <section v-if="editing && session.owner" class="panel cm-panel cm-editor"><div class="cm-panel-heading"><div><span class="cm-kicker">{{ editId ? 'PERBARUI LOKASI' : 'LOKASI BARU' }}</span><h2>{{ editId ? 'Edit' : 'Tambah' }} {{ label }}</h2></div><button class="button quiet" :disabled="saveTask.busy.value" @click="editing = false">Tutup</button></div>
+      <form @submit.prevent="save"><div class="form-grid"><label>Nama {{ label }}<input v-model="form.name" maxlength="160" required placeholder="Contoh: Cabang Selatan" /></label><label>Nomor telepon <small class="cm-muted">Opsional</small><input v-model="form.phone" type="tel" maxlength="80" placeholder="Contoh: 081234567890" /></label><label class="span-2">Alamat<textarea v-model="form.address" maxlength="1000" placeholder="Jalan, nomor, dan petunjuk lokasi" /></label><label class="check-label span-2"><input v-model="form.active" type="checkbox" />Aktif dan dapat dipilih pada order baru</label></div><p v-if="saveTask.error.value" class="form-error" role="alert">{{ saveTask.error.value }}</p><div class="form-actions"><button type="button" class="button secondary" :disabled="saveTask.busy.value" @click="editing = false">Batal</button><button class="button" :disabled="saveTask.busy.value || !session.online">{{ saveTask.busy.value ? 'Menyimpan…' : 'Simpan lokasi' }}</button></div></form>
+    </section>
+    <section class="panel cm-panel"><label>Cari {{ label }}<input v-model="search" type="search" placeholder="Cari nama, alamat, atau nomor telepon…" /></label></section>
+    <AsyncState :loading="task.busy.value" :error="task.error.value" :empty="!filtered.length" :empty-title="search ? 'Lokasi tidak ditemukan' : 'Belum ada ' + label" :empty-text="search ? 'Coba pencarian lainnya.' : 'Tambahkan lokasi pertama agar bisa dipilih saat membuat order.'" @retry="load"><section class="panel cm-panel cm-record-list"><article v-for="row in filtered" :key="row.id" class="cm-record"><span class="cm-record-icon"><component :is="row.kind === 'outlet' ? Store : MapPin" :size="21" /></span><div class="cm-record-copy"><h2>{{ row.name }}<span class="badge" :class="row.active ? 'green' : 'neutral'">{{ row.active ? 'Aktif' : 'Nonaktif' }}</span></h2><p>{{ row.address || 'Alamat belum diisi.' }}</p><small>{{ row.phone || 'Nomor telepon belum diisi' }}</small></div><button class="button secondary" :aria-label="'Edit ' + row.name" :disabled="!session.online" @click="edit(row)"><Pencil :size="16" />Edit</button></article></section></AsyncState>
+    <p class="cm-note"><Info :size="16" /><span>Outlet memiliki transaksi dan shift kasir sendiri. Drop point adalah titik penitipan; transaksi tetap dicatat pada outlet yang mengerjakannya. Lokasi nonaktif tetap tersimpan dalam riwayat.</span></p>
+  </div>
+</template>

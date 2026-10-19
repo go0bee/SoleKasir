@@ -16,7 +16,9 @@ import {
   listOrders,
 } from "../data/repository";
 import type { Customer, Order } from "../domain/types";
-import { dateTime, normalizePhone } from "../domain/business";
+import type { PosOrder } from "../domain/commerce";
+import { listPosOrders } from "../data/commerce";
+import { dateTime, normalizePhone, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask, errorText } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
@@ -26,6 +28,9 @@ const route = useRoute(),
   session = useSession(),
   rows = ref<Customer[]>([]),
   orders = ref<Order[]>([]),
+  posOrders = ref<PosOrder[]>([]),
+  posCursor = ref<unknown>(),
+  posMore = ref(false),
   detail = ref<Customer>(),
   search = ref(""),
   cursor = ref<unknown>(),
@@ -33,7 +38,7 @@ const route = useRoute(),
   orderCursor = ref<unknown>(),
   orderMore = ref(false),
   editing = ref(false),
-  form = reactive({ name: "", phone: "", notes: "" }),
+  form = reactive({ name: "", phone: "", notes: "", address: "", labels: "" }),
   editId = ref<string>(),
   saving = ref(false),
   formError = ref("");
@@ -42,7 +47,7 @@ async function load(more = false) {
   await run(async () => {
     if (route.params.id) {
       detail.value = await getCustomer(String(route.params.id));
-      await loadOrders(false);
+      await Promise.all([loadOrders(false), loadPosOrders(false)]);
     } else {
       const page = await listCustomers(
         search.value,
@@ -53,6 +58,12 @@ async function load(more = false) {
       hasMore.value = page.hasMore;
     }
   });
+}
+async function loadPosOrders(more = false) {
+  const page = await listPosOrders({ customerId: String(route.params.id) }, more ? posCursor.value : undefined);
+  posOrders.value = more ? [...posOrders.value, ...page.rows] : page.rows;
+  posCursor.value = page.cursor;
+  posMore.value = page.hasMore;
 }
 async function loadOrders(more = false) {
   const page = await listOrders(
@@ -69,6 +80,8 @@ function openForm(customer?: Customer) {
     name: customer?.name || "",
     phone: customer?.phone || "",
     notes: customer?.notes || "",
+    address: customer?.address || "",
+    labels: (customer?.labels || []).join(", "),
   });
   formError.value = "";
   editing.value = true;
@@ -83,6 +96,8 @@ async function save() {
         name: form.name.trim(),
         phone: normalizePhone(form.phone),
         notes: form.notes.trim(),
+        address: form.address.trim(),
+        labels: [...new Set(form.labels.split(",").map(label => label.trim()).filter(Boolean))],
       },
       editId.value,
     );
@@ -110,7 +125,7 @@ onMounted(() => load());
   >
   <section class="page-heading">
     <div>
-      <span class="eyebrow">KENALI PEMILIK SETIAP PASANG</span>
+      <span class="eyebrow">PELANGGAN & LANGGANAN</span>
       <h1>{{ detail ? detail.name : "Pelanggan" }}</h1>
       <p>
         {{
@@ -151,7 +166,9 @@ onMounted(() => load());
             required
             inputmode="tel"
             placeholder="081234567890" /></label
-        ><label class="span-2"
+        ><label class="span-2">Alamat<textarea v-model="form.address" maxlength="500" placeholder="Alamat pelanggan atau tujuan pengantaran" /></label>
+        <label class="span-2">Label khusus<input v-model="form.labels" maxlength="810" placeholder="Contoh: VIP, Langganan, Reseller" /><small class="field-help">Pisahkan dengan koma. Maksimal 10 label, masing-masing 80 karakter.</small></label>
+        <label class="span-2"
           >Catatan<textarea
             v-model="form.notes"
             maxlength="1000"
@@ -195,6 +212,8 @@ onMounted(() => load());
           >
           <p class="muted">Pelanggan sejak {{ dateTime(detail.createdAt) }}</p>
           <p v-if="detail.notes">{{ detail.notes }}</p>
+          <p v-if="detail.address">{{ detail.address }}</p>
+          <p v-if="detail.labels?.length"><span v-for="label in detail.labels" :key="label" class="badge neutral customer-label">{{ label }}</span></p>
         </div>
         <RouterLink
           :to="'/orders/new?customer=' + detail.id"
@@ -203,10 +222,20 @@ onMounted(() => load());
         >
       </section>
       <section class="panel">
+        <div class="panel-heading"><div><h2>Riwayat transaksi</h2><p>Order layanan, bundling, dan produk.</p></div></div>
+        <AsyncState :empty="!posOrders.length" empty-title="Belum ada transaksi baru">
+          <RouterLink v-for="order in posOrders" :key="order.id" :to="'/orders/' + order.id" class="customer-row">
+            <span><strong>{{ order.number }}</strong><small>{{ dateTime(order.createdAt) }} · {{ order.cancelled ? 'Dibatalkan' : order.collected ? 'Diambil' : order.status === 'done' ? 'Selesai' : 'Diproses' }}</small></span>
+            <strong>{{ rupiah(order.total) }}</strong><ChevronRight :size="18" />
+          </RouterLink>
+        </AsyncState>
+        <div v-if="posMore" class="pagination"><button class="button secondary" :disabled="busy" @click="run(() => loadPosOrders(true))">Muat transaksi berikutnya</button></div>
+      </section>
+      <section class="panel">
         <div class="panel-heading">
           <div>
-            <h2>Riwayat order</h2>
-            <p>Semua order milik {{ detail.name }}.</p>
+            <h2>Arsip order lama</h2>
+            <p>Order dengan format pencatatan sebelumnya.</p>
           </div>
         </div>
         <AsyncState
@@ -250,7 +279,7 @@ onMounted(() => load());
           }}</span
           ><span
             ><strong>{{ customer.name }}</strong
-            ><small>+{{ customer.phone }}</small></span
+            ><small>+{{ customer.phone }}</small><small v-if="customer.labels?.length">{{ customer.labels.join(' · ') }}</small></span
           ><ChevronRight :size="18" /></RouterLink
       ></AsyncState>
       <div v-if="hasMore" class="pagination">

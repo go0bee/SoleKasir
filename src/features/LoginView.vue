@@ -16,7 +16,7 @@ const session = useSession(),
 async function authenticated() {
   await router.push(
     session.member && session.accessState === "active"
-      ? "/"
+      ? "/app"
       : session.platformAdmin
         ? "/admin/subscriptions"
         : "/pending",
@@ -39,15 +39,15 @@ async function submit() {
 <template>
   <main class="login-page">
     <section class="login-story">
-      <div class="brand">
+      <RouterLink to="/" class="brand">
         <span class="brand-mark"><Footprints :size="28" /></span
-        ><span>SoleKasir<small>Rapi sepatu, rapi usaha.</small></span>
-      </div>
+        ><span>SoleKasir<small>Jasa, barang, dan usaha.</small></span>
+      </RouterLink>
       <div>
         <span class="eyebrow">RUANG KERJA USAHA ANDA</span>
-        <h1>Setiap pasang,<br />dikelola dengan<br /><em>lebih tenang.</em></h1>
+        <h1>Setiap order,<br />dikelola dengan<br /><em>lebih tenang.</em></h1>
         <p>
-          Dari sepatu diterima sampai kembali ke pemiliknya. Satu tempat untuk
+          Dari order masuk sampai pekerjaan selesai. Satu tempat untuk
           mengurus semuanya.
         </p>
       </div>
@@ -116,6 +116,7 @@ async function submit() {
         </button>
       </form>
       <p class="login-help">
+        <RouterLink to="/" class="text-link">Tentang SoleKasir</RouterLink><br />
         Pemilik usaha baru?
         <RouterLink to="/signup" class="text-link">Daftarkan usaha</RouterLink
         ><br />Lupa kata sandi? Hubungi pengelola SoleKasir atau pemilik toko.

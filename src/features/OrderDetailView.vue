@@ -418,7 +418,7 @@ watch(
 </script>
 <template>
   <div class="no-print">
-    <RouterLink to="/orders" class="back-link"
+    <RouterLink to="/legacy/orders" class="back-link"
       ><ArrowLeft :size="17" />Semua order</RouterLink
     >
   </div>

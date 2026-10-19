@@ -13,8 +13,8 @@ export default defineConfig(({ command, mode }) => {
       registerType: 'prompt', includeAssets: ['icons/*.png'],
       manifest: {
         name: 'SoleKasir', short_name: 'SoleKasir',
-        description: 'Kasir dan pengelolaan usaha cuci sepatu',
-        theme_color: '#155b48', background_color: '#f6f7f4', display: 'standalone', start_url: '/',
+        description: 'Kasir layanan, bundling, produk, outlet, dan shift usaha jasa',
+        theme_color: '#155b48', background_color: '#f6f7f4', display: 'standalone', id: '/', start_url: '/app',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },

@@ -1,6 +1,17 @@
 import type { Timestamp } from "firebase/firestore";
 import type { Order, Settings } from "./types";
 export interface InvoiceSnapshot {
+  // Local general-POS exports only. Legacy published snapshots retain their shape.
+  commerce?: {
+    dueAt: Timestamp;
+    deliveryFee: number;
+    notes: string;
+    outletName: string;
+    customerAddress: string;
+    channel: string;
+    deliveryAddress: string;
+    dropPointName: string;
+  };
   store: Pick<Settings, "name" | "address" | "phone" | "hours" | "terms">;
   number: string;
   date: Timestamp;

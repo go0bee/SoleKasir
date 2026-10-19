@@ -369,13 +369,15 @@ export function createOperations(ctx: Context) {
     });
   }
   async function saveCustomer(
-    value: { name: string; phone: string; notes: string },
+    value: { name: string; phone: string; notes: string; address?: string; labels?: string[] },
     id: string = crypto.randomUUID(),
   ) {
     guard();
     const phone = normalizePhone(value.phone),
       name = value.name.trim();
     if (!name) throw new Error("Nama pelanggan wajib diisi.");
+    if ((value.address?.length ?? 0)>1000 || value.labels && (value.labels.length>10 || value.labels.some(label=>typeof label!=='string'||label.length>80)))
+      throw new Error('Alamat maksimal 1000 karakter. Maksimal 10 label, masing-masing 80 karakter.');
     await runTransaction(ctx.db, async (tx) => {
       const old = await tx.get(ref(`customers/${id}`)),
         lock = await tx.get(ref(`phones/${phone}`));
@@ -388,6 +390,8 @@ export function createOperations(ctx: Context) {
         nameLower: name.toLowerCase(),
         phone,
         notes: value.notes,
+        address: (value.address ?? (old.exists() ? old.data().address : '') ?? '').trim(),
+        labels: value.labels ?? (old.exists() ? old.data().labels : []) ?? [],
         createdAt: old.exists() ? old.data().createdAt : serverTimestamp(),
       });
       if (!old.exists() || old.data().phone !== phone) {

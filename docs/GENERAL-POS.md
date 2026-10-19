@@ -1,0 +1,53 @@
+# SoleKasir untuk usaha jasa dan produk
+
+Alur operasional baru memakai istilah barang/item, layanan, bundling, dan produk. Nama merek SoleKasir tetap dipertahankan. Pembayaran seluruhnya manual: aplikasi mencatat uang yang sudah diterima atau dikembalikan, tidak memproses pembayaran bank atau kartu.
+
+## Mulai menggunakan
+
+1. Buka **Lainnya → Outlet & drop point**, buat minimal satu outlet aktif. Tambahkan outlet cabang dan titik titip jika diperlukan.
+2. Buka **Katalog & promosi**. Tambahkan layanan beserta kategori, harga, dan harga pokok. Tombol **Salin layanan lama** menyalin katalog lama dengan ID tetap tanpa menimpa entri yang sudah disalin; lengkapi harga pokok setelah impor.
+3. Buat bundling dari layanan yang ada dan tentukan harga paket. Harga paket dihitung sekali. Tambahkan produk di tab Produk; fitur ini mencatat penjualan, belum mengelola persediaan bahan atau stok otomatis.
+4. Buat promosi nominal atau persentase dengan kode, minimum belanja, tanggal mulai/akhir, dan status aktif. Promo berlaku pada subtotal item, sebelum ongkos antar-jemput. Diskon persentase dibulatkan ke bawah ke rupiah bulat. Satu promo atau satu diskon manual per order.
+5. Buka **Shift kasir**, pilih outlet, masukkan saldo awal laci. Satu outlet memiliki satu shift terbuka di seluruh perangkat. Pencatatan uang tunai membutuhkan shift terbuka.
+6. Buat transaksi: pilih pelanggan, outlet/jalur penerimaan, satu estimasi selesai untuk seluruh order, lalu item dan layanan/paket/produk. Isi nama, jumlah, dan catatan bila perlu. Pilih pembayaran awal bila ada, periksa ringkasan, lalu simpan.
+7. Pengerjaan cukup **Diproses → Selesai**. Pengambilan dicatat terpisah setelah selesai dan lunas. Mengembalikan status ke Diproses memerlukan owner dan alasan.
+8. Tutup shift dengan menghitung uang fisik. Aplikasi menyimpan jumlah seharusnya, hasil hitung, dan selisih. Pembuka shift atau owner dapat menutup shift.
+
+## Pelanggan dan pembayaran
+
+Profil pelanggan berisi nama, nomor WhatsApp, alamat opsional, catatan, dan maksimal 10 label khusus. Riwayat baru dan arsip lama ditampilkan terpisah. Nomor pelanggan tetap unik per usaha.
+
+Metode pencatatan: tunai, transfer bank, QRIS, e-wallet, kartu debit, kartu kredit, dan lainnya. DP dan pembayaran lanjutan mengurangi sisa tagihan. Penerimaan tunai menghitung kembalian dari uang diserahkan. Hanya nominal yang diterapkan ke pembayaran masuk saldo shift, bukan seluruh uang diserahkan.
+
+Refund mencatat dana yang dikembalikan. Koreksi membalik pembayaran keliru sepenuhnya satu kali dengan alasan. Kedua aksi hanya untuk owner. Riwayat asli tetap tersimpan. Refund/koreksi tunai dan pengeluaran tunai memengaruhi shift yang sedang terbuka pada outlet order. Semua metode lain tidak memengaruhi uang laci.
+
+## Dashboard dan laporan
+
+Dashboard menyediakan ringkasan hari ini, 7 hari terakhir, bulan ini, pemilihan outlet, penjualan, pengeluaran, surplus kas, estimasi laba kotor, antrean, tunggakan, dan shift aktif. Keuangan keseluruhan hanya untuk owner; kasir melihat operasional dan shift.
+
+Laporan memiliki tab Penjualan, Keuangan, Operasional, grafik harian, kalender, layanan/produk populer, pembagian jalur pesanan, metode pembayaran, dan CSV. Nilai penjualan/harga pokok mengikuti tanggal order masuk; penerimaan/refund/koreksi/pengeluaran mengikuti tanggal pencatatannya. Estimasi laba kotor = nilai order setelah diskon dan ongkir dikurangi harga pokok tersimpan, belum laba bersih akuntansi. Surplus kas = penerimaan − refund − koreksi − pengeluaran seluruh metode. Tagihan periode adalah saldo terkini order pada periode yang belum batal/diambil.
+
+## Printer dan nota
+
+Menu **Printer & nota** mengatur format thermal 58 mm, 80 mm, atau A4; syarat pada nota; 1–3 salinan; dan uji cetak. Printer dipilih melalui dialog cetak sistem perangkat. Pada printer thermal pilih ukuran kertas yang sesuai, skala 100%, nonaktifkan header/footer browser. Salinan sudah disusun aplikasi; gunakan 1 salinan pada dialog sistem agar tidak tercetak berulang ganda.
+
+Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan tautan WhatsApp untuk diperiksa/dikirim manual. PNG/PDF memakai layout dokumen tersendiri; format thermal berlaku untuk cetak browser. Printer fisik/Bluetooth langsung tidak diklaim terhubung. Invoice publik format lama tetap tersedia untuk order lama; order baru berbagi file atau teks nota.
+
+## Data lama dan batas
+
+- Koleksi order, layanan, pembayaran, dan invoice lama tetap dipertahankan. Menu **Arsip order lama**, **Laporan format lama**, dan **Katalog format lama** membukanya. Bookmark detail order lama diteruskan ke arsip jika ditemukan. Tidak ada penghapusan atau migrasi transaksi otomatis.
+- Laporan baru menghitung transaksi format baru; keuangan arsip tetap pada laporan format lama. Pelanggan digunakan bersama agar tidak perlu didaftarkan ulang.
+- Satu order maksimal 20 baris, masing-masing hingga 999 unit dan 10 layanan. Banyak barang serupa memakai jumlah, tanpa detail per pasang. Maksimal nominal per order/subtotal/harga pokok Rp100.000.000.
+- Harga per unit bisa disepakati manual. Snapshot nama, layanan, harga, biaya, pelanggan, dan outlet pada order tidak berubah ketika katalog diperbarui.
+- Penyimpanan tetap memerlukan internet. Tidak ada verifikasi pembayaran otomatis, gateway, pengiriman WhatsApp otomatis, routing kurir, atau manajemen stok otomatis.
+- Pembacaan laporan dibatasi agar tidak menampilkan total parsial; jika periode terlalu besar, aplikasi meminta periode/outlet lebih kecil.
+
+## Penyimpanan dan penerapan
+
+Koleksi baru pada `stores/{storeId}`: `posOrders`, `posCatalog`, `posLocations`, `posPromotions`, `posPayments`, `posExpenses`, `posShifts`, `posActiveShifts`, dan `posSettings/printer`. Pelanggan lama mendapat field opsional `address` dan `labels`. Order baru menyimpan satu `dueAt` dan status `processing`/`done`; pengambilan/pembatalan tetap terpisah.
+
+Untuk menjaga batas evaluasi Firestore, item dibagi menjadi grup immutable maksimal tiga baris dalam `posOrders/{id}/lineGroups/{0–6}`. Order header, grup item, audit, pembayaran, dan saldo shift disimpan atomik. Rules memvalidasi bentuk item, kuantitas, subtotal, diskon, harga pokok, saldo, dan hubungan antar dokumen. Global ledger owner memiliki mirror per order untuk akses kasir.
+
+Jalankan build dan pengujian sebelum penerapan. Rilis perlu menyertakan **Firestore Rules dan indeks baru** bersama aplikasi; tunggu indeks selesai dibangun. File indeks mempertahankan indeks lama. `node scripts/pos-indexes.mjs` menghasilkan tambahan indeks POS secara idempotent. Pengujian emulator tidak membuktikan indeks produksi atau printer fisik.
+
+Untuk pratinjau demo: jalankan emulator lokal, `npm run seed`, kemudian `npm run seed:pos`. Kedua seed hanya memakai emulator loopback `demo-solekasir`, tidak menyentuh produksi. Jangan menjalankan seed selama pengujian rules karena fixture pengujian mengosongkan data emulator.

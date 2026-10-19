@@ -123,7 +123,137 @@ service cloud.firestore {
       && (!collect || (b.allReady && b.balance==0 && a.collected && !a.active))
       && itemMirror(s,o,a.items,0) && itemMirror(s,o,a.items,1) && itemMirror(s,o,a.items,2) && itemMirror(s,o,a.items,3)));
   }
+// General service POS. Legacy collections retain their original contracts.
+function posDoc(s,c,id) { return /databases/$(database)/documents/stores/$(s)/$(c)/$(id); }
+function posMethod(m) { return m in ['tunai','transfer','qris','ewallet','debit','credit','other']; }
+function posStrings(a,n,length) {let joined=a.join('~|~');return a is list && a.size()<=n && joined.size()<=n*length && (a.size()==0||joined.split('~[|]~')==a);}
+function posLabelAt(a,n) {return a.size()<=n||text(a[n],80);}
+function posLabels(a) {return a is list && a.size()<=10 && posLabelAt(a,0) && posLabelAt(a,1) && posLabelAt(a,2) && posLabelAt(a,3) && posLabelAt(a,4) && posLabelAt(a,5) && posLabelAt(a,6) && posLabelAt(a,7) && posLabelAt(a,8) && posLabelAt(a,9);}
+function posDiscount(d,subtotal) { return d.keys().hasAll(['kind','value','label','promotionId']) && d.keys().hasOnly(['kind','value','label','promotionId']) && d.kind in ['fixed','percent'] && amount(d.value) && (d.kind!='percent'||d.value<=100) && text(d.label,160) && text(d.promotionId,80); }
+function posLine(l) { return l.keys().hasOnly(['id','kind','name','quantity','serviceIds','serviceNames','unitPrice','unitCost','notes']) && l.id.matches('[A-Za-z0-9_-]{1,80}') && l.kind in ['service','bundle','product'] && l.name.matches('[^\\r\\n]{1,160}') && l.quantity is int && l.quantity>=1 && l.quantity<=999 && l.unitPrice is int && l.unitPrice>=0 && l.unitCost is int && l.unitCost>=0 && text(l.notes,1000) && posStrings(l.serviceIds,10,100) && posStrings(l.serviceNames,10,160) && l.serviceNames.size()==l.serviceIds.size(); }
+function posAt(a,n) { return a.size()<=n || posLine(a[n]); }
+function posPrice(a,n) { return a.size()>n ? a[n].quantity*a[n].unitPrice : 0; }
+function posCost(a,n) { return a.size()>n ? a[n].quantity*a[n].unitCost : 0; }
+function posOrderShape(d) {
+ return d.keys().hasOnly(['number','customerId','customerName','customerPhone','customerAddress','customerLabels','lines','outletId','outletName','channel','dropPointId','dropPointName','deliveryAddress','deliveryFee','dueAt','status','collected','cancelled','subtotal','discount','discountInput','total','costTotal','paid','balance','notes','createdAt','updatedAt','createdBy','version','lastEventId'])
+ && text(d.number,100) && text(d.customerId,80) && text(d.customerName,160) && text(d.customerPhone,80) && text(d.customerAddress,1000) && posStrings(d.customerLabels,10,80) && d.lines is list && d.lines.size()>=1 && d.lines.size()<=20
+
+ && d.status in ['processing','done'] && d.collected is bool && d.cancelled is bool && d.dueAt is timestamp && d.dueAt>=request.time-duration.value(1,'m') && text(d.notes,1000) && d.version==1 && d.createdBy==request.auth.uid && d.createdAt==request.time && d.updatedAt==request.time && text(d.lastEventId,80)
+ && text(d.outletId,80) && text(d.outletName,160) && d.channel in ['outlet','pickup_delivery','drop_point'] && text(d.dropPointId,80) && text(d.dropPointName,160) && text(d.deliveryAddress,1000) && (d.channel!='pickup_delivery'||d.deliveryAddress.size()>0);
+}
+function posOrderMoney(d) { return amount(d.subtotal) && amount(d.costTotal)
+ && posDiscount(d.discountInput,d.subtotal) && amount(d.discount) && d.discount<=d.subtotal && d.discount==(d.discountInput.kind=='percent'?int(math.floor(d.subtotal*d.discountInput.value / 100)):d.discountInput.value)
+ && amount(d.deliveryFee) && amount(d.total) && d.total==d.subtotal-d.discount+d.deliveryFee && amount(d.paid) && d.paid<=d.total && d.balance==d.total-d.paid; }
+function posGroup(s,id,n,a) {return a.size()>n*3?getAfter(/databases/$(database)/documents/stores/$(s)/posOrders/$(id)/lineGroups/$(string(n))).data:{'lines':[],'subtotal':0,'costTotal':0};}
+function posLines(s,id,d) {
+let g0=posGroup(s,id,0,d.lines); let g1=posGroup(s,id,1,d.lines); let g2=posGroup(s,id,2,d.lines); let g3=posGroup(s,id,3,d.lines); let g4=posGroup(s,id,4,d.lines); let g5=posGroup(s,id,5,d.lines); let g6=posGroup(s,id,6,d.lines);
+ return g0.lines==d.lines[0:min2(3,d.lines.size())] && (d.lines.size()<=3||g1.lines==d.lines[3:min2(6,d.lines.size())]) && (d.lines.size()<=6||g2.lines==d.lines[6:min2(9,d.lines.size())]) && (d.lines.size()<=9||g3.lines==d.lines[9:min2(12,d.lines.size())]) && (d.lines.size()<=12||g4.lines==d.lines[12:min2(15,d.lines.size())]) && (d.lines.size()<=15||g5.lines==d.lines[15:min2(18,d.lines.size())]) && (d.lines.size()<=18||g6.lines==d.lines[18:min2(21,d.lines.size())]) && d.subtotal==g0.subtotal+g1.subtotal+g2.subtotal+g3.subtotal+g4.subtotal+g5.subtotal+g6.subtotal && d.costTotal==g0.costTotal+g1.costTotal+g2.costTotal+g3.costTotal+g4.costTotal+g5.costTotal+g6.costTotal;
+}
+function posGroupShape(d) {return d.keys().hasOnly(['lines','subtotal','costTotal']) && d.lines is list && d.lines.size()>0 && d.lines.size()<=3 && posAt(d.lines,0) && posAt(d.lines,1) && posAt(d.lines,2) && amount(d.subtotal) && amount(d.costTotal) && d.subtotal==posPrice(d.lines,0)+posPrice(d.lines,1)+posPrice(d.lines,2) && d.costTotal==posCost(d.lines,0)+posCost(d.lines,1)+posCost(d.lines,2);}
+function posGroupCreate(s,id,slot,d) {let o=posAfter(s,id);return slot in ['0','1','2','3','4','5','6']&&posGroupShape(d)&&o.version==1&&o.createdAt==request.time&&o.lines.size()>int(slot)*3&&d.lines==o.lines[int(slot)*3:min2(int(slot)*3+3,o.lines.size())];}
+function posEvent(s,o,id) { return getAfter(/databases/$(database)/documents/stores/$(s)/posOrders/$(o)/events/$(id)).data; }
+function posPay(s,id) { return getAfter(posDoc(s,'posPayments',id)).data; }
+function posBefore(s,o) { return get(posDoc(s,'posOrders',o)).data; }
+function posAfter(s,o) { return getAfter(posDoc(s,'posOrders',o)).data; }
+function posEventShape(e) {return e.keys().hasOnly(['kind','reason','paymentId','actor','createdAt','beforeVersion','afterVersion']) && e.kind in ['create','payment','refund','void','status','collect','cancel'] && text(e.reason,1000) && text(e.paymentId,80) && e.actor==request.auth.uid && e.createdAt==request.time && e.beforeVersion is int && e.afterVersion==e.beforeVersion+1;}
+function posPromo(s,d) {
+ let p=get(posDoc(s,'posPromotions',d.discountInput.promotionId)).data;
+ let start=p.startsOn==''?request.time:timestamp.date(int(p.startsOn[0:4]),int(p.startsOn[5:7]),int(p.startsOn[8:10]))-duration.value(7,'h');
+ let end=p.endsOn==''?request.time:timestamp.date(int(p.endsOn[0:4]),int(p.endsOn[5:7]),int(p.endsOn[8:10]))+duration.value(17,'h');
+ return p.active && p.minimum<=d.subtotal && p.kind==d.discountInput.kind && p.value==d.discountInput.value && p.name==d.discountInput.label && start<=request.time && (p.endsOn==''||end>request.time);
+}
+function posInitial(s,id,d) {
+ let e=posEvent(s,id,d.lastEventId);
+ return posLines(s,id,d) && posOrderMoney(d) && d.number=='POS-'+id.upper() && !d.collected && !d.cancelled && d.status=='processing' && e.kind=='create' && e.beforeVersion==0 && e.afterVersion==1 && e.actor==request.auth.uid && e.createdAt==request.time && e.reason=='';
+}
+function posCreateEvent(s,id,e) {
+ let d=posAfter(s,id);let c=get(posDoc(s,'customers',d.customerId)).data;let outlet=get(posDoc(s,'posLocations',d.outletId)).data;
+ let drop=d.channel=='drop_point'?get(posDoc(s,'posLocations',d.dropPointId)).data:{'active':true,'kind':'drop_point','name':''};
+ let p=d.paid>0?posPay(s,e.paymentId):{'kind':'payment','amount':0,'orderId':id,'orderVersion':1};
+ return posOrderShape(d) && c.name==d.customerName && c.phone==d.customerPhone && c.get('address','')==d.customerAddress && c.get('labels',[])==d.customerLabels && outlet.active && outlet.kind=='outlet' && outlet.name==d.outletName && (d.channel=='drop_point'?(drop.active&&drop.kind=='drop_point'&&drop.name==d.dropPointName):(d.dropPointId==''&&d.dropPointName=='')) && (d.discountInput.promotionId==''||posPromo(s,d)) && (d.paid==0?e.paymentId=='':(e.paymentId==d.lastEventId && p.kind=='payment' && p.amount==d.paid && p.orderId==id && p.orderVersion==1));
+}
+function posOrderUpdate(s,id,a,b) {
+ let e=posEvent(s,id,a.lastEventId);
+ return a.updatedAt==request.time && a.version==b.version+1 && e.actor==request.auth.uid && e.createdAt==request.time && e.beforeVersion==b.version && e.afterVersion==a.version
+ && ((e.kind in ['payment','refund','void'] && a.diff(b).affectedKeys().hasOnly(['paid','balance','version','lastEventId','updatedAt']) && posPaymentChange(s,id,a,b,e))
+ || (e.kind=='status' && !b.collected && !b.cancelled && e.paymentId=='' && a.diff(b).affectedKeys().hasOnly(['status','version','lastEventId','updatedAt']) && a.status in ['processing','done'] && (b.status!='done'||a.status=='done'||(owner(s)&&e.reason.size()>0)))
+ || (e.kind=='collect' && !b.cancelled && !b.collected && b.status=='done' && b.balance==0 && a.collected && e.paymentId=='' && a.diff(b).affectedKeys().hasOnly(['collected','version','lastEventId','updatedAt']))
+ || (e.kind=='cancel' && owner(s) && !b.cancelled && !b.collected && a.cancelled && e.reason.size()>0 && e.paymentId=='' && a.diff(b).affectedKeys().hasOnly(['cancelled','version','lastEventId','updatedAt'])));
+}
+function posPaymentChange(s,id,a,b,e) {
+ let p=posPay(s,e.paymentId);
+ return amount(a.paid) && a.paid<=b.total && a.balance==b.total-a.paid && e.paymentId==a.lastEventId && !exists(posDoc(s,'posPayments',e.paymentId)) && p.orderId==id && p.orderVersion==a.version && p.kind==e.kind && p.reason==e.reason && (p.kind=='payment'?(!b.cancelled&&!b.collected&&a.paid==b.paid+p.amount):(owner(s)&&a.paid==b.paid-p.amount));
+}
+function posCash(s,p,id,kind) {
+ let a=getAfter(posDoc(s,'posShifts',p.shiftId)).data; let b=get(posDoc(s,'posShifts',p.shiftId)).data;
+ return b.status=='open' && a.status=='open' && b.outletId==p.outletId && get(posDoc(s,'posActiveShifts',p.outletId)).data.shiftId==p.shiftId && a.lastOperationId==id && a.lastOperationKind==kind
+ && (kind=='expense'||p.kind!='payment' ? (a.cashOut==b.cashOut+p.amount && a.cashIn==b.cashIn):(a.cashIn==b.cashIn+p.amount && a.cashOut==b.cashOut));
+}
+function posPaymentShape(s,id,p) {
+ let o=posAfter(s,p.orderId);let e=posEvent(s,p.orderId,id);
+ return p.keys().hasOnly(['orderId','kind','amount','method','tendered','change','reason','refId','outletId','shiftId','orderVersion','createdAt','createdBy']) && p.kind in ['payment','refund','void'] && amount(p.amount) && p.amount>0 && posMethod(p.method) && text(p.orderId,80) && text(p.outletId,80) && text(p.shiftId,80) && text(p.reason,1000) && text(p.refId,80) && p.createdAt==request.time && p.createdBy==request.auth.uid && p.orderVersion==o.version && o.lastEventId==id && o.outletId==p.outletId && e.paymentId==id
+ && (p.kind=='payment'?(p.refId==''&&amount(p.tendered)&&amount(p.change)&&p.tendered>=p.amount&&p.change==p.tendered-p.amount&&(p.method=='tunai'||p.tendered==p.amount)):(owner(s)&&p.reason.size()>0&&p.tendered==p.amount&&p.change==0&&(p.kind=='refund'?p.refId=='':posVoid(s,id,p)))) && (p.method=='tunai'?posCash(s,p,id,'payment'):p.shiftId=='')
+ && (o.version==1?(e.kind=='create'&&o.paid==p.amount&&p.kind=='payment'):e.kind==p.kind);
+}
+function posVoid(s,id,p) {
+ let original=get(posDoc(s,'posPayments',p.refId)).data; let marker=getAfter(posDoc(s,'posVoids',p.refId)).data;
+ return !posBefore(s,p.orderId).collected && original.kind=='payment' && original.orderId==p.orderId && original.amount==p.amount && original.method==p.method && !exists(posDoc(s,'posVoids',p.refId)) && marker.reversalId==id && marker.orderId==p.orderId;
+}
+function posCatalogShape(d) {return d.keys().hasAll(['kind','name','description','category','price','cost','active','serviceIds']) && d.keys().hasOnly(['kind','name','description','category','price','cost','active','serviceIds']) && d.kind in ['service','bundle','product'] && text(d.name,160) && d.name.size()>0 && text(d.description,1000) && text(d.category,100) && amount(d.price) && amount(d.cost) && d.active is bool && posStrings(d.serviceIds,10,100) && (d.kind=='bundle'?d.serviceIds.size()>0:d.serviceIds==[]);}
+function posLocationShape(d) {return d.keys().hasAll(['kind','name','address','phone','active']) && d.keys().hasOnly(['kind','name','address','phone','active']) && d.kind in ['outlet','drop_point'] && text(d.name,160) && d.name.size()>0 && text(d.address,1000) && text(d.phone,80) && d.active is bool;}
+function posDate(x) {return x==''||(x is string && x.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && int(x[5:7])>=1 && int(x[5:7])<=12 && int(x[8:10])>=1 && int(x[8:10])<=31);}
+function posPromotionShape(d) {return d.keys().hasAll(['name','code','kind','value','minimum','startsOn','endsOn','active']) && d.keys().hasOnly(['name','code','kind','value','minimum','startsOn','endsOn','active']) && text(d.name,160) && d.name.size()>0 && text(d.code,80) && d.kind in ['fixed','percent'] && amount(d.value) && (d.kind!='percent'||d.value<=100) && amount(d.minimum) && posDate(d.startsOn) && posDate(d.endsOn) && (d.startsOn==''||d.endsOn==''||d.startsOn<=d.endsOn) && d.active is bool;}
+function posShiftShape(d) {return d.keys().hasAll(['outletId','outletName','openedBy','openedAt','openingCash','cashIn','cashOut','status','closedAt','closedBy','countedCash','expectedCash','difference','notes','lastOperationId','lastOperationKind']) && d.keys().hasOnly(['outletId','outletName','openedBy','openedAt','openingCash','cashIn','cashOut','status','closedAt','closedBy','countedCash','expectedCash','difference','notes','lastOperationId','lastOperationKind']) && text(d.outletId,80) && text(d.outletName,160) && amount(d.openingCash) && d.cashIn is int && d.cashIn>=0 && d.cashOut is int && d.cashOut>=0 && d.expectedCash==d.openingCash+d.cashIn-d.cashOut && amount(d.countedCash) && text(d.notes,1000);}
+function posShiftCash(s,id,a,b) {
+ let operation=getAfter(posDoc(s,a.lastOperationKind=='payment'?'posPayments':'posExpenses',a.lastOperationId)).data;
+ return a.lastOperationKind in ['payment','expense'] && !exists(posDoc(s,a.lastOperationKind=='payment'?'posPayments':'posExpenses',a.lastOperationId)) && operation.shiftId==id && operation.outletId==b.outletId && operation.method=='tunai' && operation.createdAt==request.time && posCash(s,operation,a.lastOperationId,a.lastOperationKind);
+}
+
   match /stores/{s} {
+   match /posCatalog/{id} { allow read: if staff(s); allow create,update: if owner(s)&&posCatalogShape(request.resource.data); }
+   match /posLocations/{id} { allow read: if staff(s); allow create: if owner(s)&&posLocationShape(request.resource.data); allow update: if owner(s)&&posLocationShape(request.resource.data)&&(!exists(posDoc(s,'posActiveShifts',id))||(request.resource.data.active&&request.resource.data.kind=='outlet')); }
+   match /posPromotions/{id} { allow read: if staff(s); allow create,update: if owner(s)&&posPromotionShape(request.resource.data); }
+   match /posSettings/printer { allow read: if staff(s); allow create,update: if owner(s)&&request.resource.data.keys().hasAll(['format','showTerms','copies'])&&request.resource.data.keys().hasOnly(['format','showTerms','copies'])&&request.resource.data.format in ['58mm','80mm','a4']&&request.resource.data.showTerms is bool&&request.resource.data.copies is int&&request.resource.data.copies>=1&&request.resource.data.copies<=3; }
+   match /posOrders/{id} {
+    allow read: if staff(s);
+    allow create: if staff(s)&&posInitial(s,id,request.resource.data);
+    allow update: if staff(s)&&posOrderUpdate(s,id,request.resource.data,resource.data);
+    match /lineGroups/{slot} {
+     allow read: if staff(s);
+     allow create: if staff(s)&&posGroupCreate(s,id,slot,request.resource.data);
+    }
+    match /payments/{pid} {
+     allow read: if staff(s);
+     allow create: if staff(s)&&request.resource.data==posPay(s,pid)&&request.resource.data.orderId==id&&posAfter(s,id).lastEventId==pid&&posAfter(s,id).version==request.resource.data.orderVersion;
+    }
+    match /events/{eid} {
+     allow read: if staff(s);
+     allow create: if staff(s)&&posEventShape(request.resource.data)&&posAfter(s,id).lastEventId==eid&&posAfter(s,id).version==request.resource.data.afterVersion&&(request.resource.data.kind!='create'||posCreateEvent(s,id,request.resource.data));
+    }
+   }
+   match /posPayments/{id} {
+    allow read: if owner(s);
+    allow create: if staff(s)&&posPaymentShape(s,id,request.resource.data)&&getAfter(/databases/$(database)/documents/stores/$(s)/posOrders/$(request.resource.data.orderId)/payments/$(id)).data==request.resource.data;
+   }
+   match /posVoids/{id} {
+    allow read: if owner(s);
+    allow create: if owner(s)&&request.resource.data.keys().hasAll(['orderId','reversalId','createdAt'])&&request.resource.data.keys().hasOnly(['orderId','reversalId','createdAt'])&&request.resource.data.createdAt==request.time&&posPay(s,request.resource.data.reversalId).kind=='void'&&posPay(s,request.resource.data.reversalId).refId==id&&posPay(s,request.resource.data.reversalId).orderId==request.resource.data.orderId;
+   }
+   match /posExpenses/{id} {
+    allow read: if owner(s);
+    allow create: if owner(s)&&request.resource.data.keys().hasAll(['description','amount','method','outletId','shiftId','createdAt','createdBy'])&&request.resource.data.keys().hasOnly(['description','amount','method','outletId','shiftId','createdAt','createdBy'])&&text(request.resource.data.description,500)&&request.resource.data.description.size()>0&&amount(request.resource.data.amount)&&request.resource.data.amount>0&&posMethod(request.resource.data.method)&&text(request.resource.data.outletId,80)&&text(request.resource.data.shiftId,80)&&request.resource.data.createdAt==request.time&&request.resource.data.createdBy==request.auth.uid&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.active&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.kind=='outlet'&&(request.resource.data.method=='tunai'?posCash(s,request.resource.data,id,'expense'):request.resource.data.shiftId=='');
+   }
+   match /posActiveShifts/{outlet} {
+    allow read: if staff(s);
+    allow create: if staff(s)&&request.resource.data.keys().hasAll(['shiftId'])&&request.resource.data.keys().hasOnly(['shiftId'])&&getAfter(posDoc(s,'posShifts',request.resource.data.shiftId)).data.outletId==outlet&&getAfter(posDoc(s,'posShifts',request.resource.data.shiftId)).data.status=='open'&&getAfter(posDoc(s,'posShifts',request.resource.data.shiftId)).data.openedAt==request.time;
+    allow delete: if staff(s)&&getAfter(posDoc(s,'posShifts',resource.data.shiftId)).data.status=='closed'&&getAfter(posDoc(s,'posShifts',resource.data.shiftId)).data.closedAt==request.time;
+   }
+   match /posShifts/{id} {
+    allow read: if staff(s);
+    allow create: if staff(s)&&posShiftShape(request.resource.data)&&request.resource.data.openedBy==request.auth.uid&&request.resource.data.openedAt==request.time&&request.resource.data.status=='open'&&request.resource.data.cashIn==0&&request.resource.data.cashOut==0&&request.resource.data.closedAt==null&&request.resource.data.closedBy==''&&request.resource.data.countedCash==0&&request.resource.data.difference==0&&request.resource.data.lastOperationId==''&&request.resource.data.lastOperationKind==''&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.active&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.kind=='outlet'&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.name==request.resource.data.outletName&&!exists(posDoc(s,'posActiveShifts',request.resource.data.outletId))&&getAfter(posDoc(s,'posActiveShifts',request.resource.data.outletId)).data.shiftId==id;
+    allow update: if staff(s)&&resource.data.status=='open'&&posShiftShape(request.resource.data)&&((request.resource.data.status=='open'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cashIn','cashOut','expectedCash','lastOperationId','lastOperationKind'])&&posShiftCash(s,id,request.resource.data,resource.data))||(request.resource.data.status=='closed'&&(owner(s)||resource.data.openedBy==request.auth.uid)&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','closedAt','closedBy','countedCash','expectedCash','difference','notes'])&&request.resource.data.closedAt==request.time&&request.resource.data.closedBy==request.auth.uid&&request.resource.data.difference==request.resource.data.countedCash-request.resource.data.expectedCash&&get(posDoc(s,'posActiveShifts',resource.data.outletId)).data.shiftId==id&&!existsAfter(posDoc(s,'posActiveShifts',resource.data.outletId))));
+   }
+
    allow read,write: if false;
    match /members/{uid} {
     allow get: if request.auth!=null && request.auth.uid==uid; allow list: if false;
@@ -168,7 +298,7 @@ service cloud.firestore {
    match /customers/{id} {
     allow read: if staff(s);
     allow create,update: if staff(s) && request.resource.data.keys().hasAll(['name','nameLower','phone','notes','createdAt'])
-     && request.resource.data.keys().hasOnly(['name','nameLower','phone','notes','createdAt']) && text(request.resource.data.name,160)
+     && request.resource.data.keys().hasOnly(['name','nameLower','phone','notes','createdAt','address','labels']) && text(request.resource.data.get('address',''),1000) && posLabels(request.resource.data.get('labels',[])) && text(request.resource.data.name,160)
      && request.resource.data.name.size()>0 && request.resource.data.nameLower==request.resource.data.name.lower()
      && request.resource.data.phone.matches('628[0-9]{8,11}') && text(request.resource.data.notes,1000)
      && (!exists(/databases/$(database)/documents/stores/$(s)/customers/$(id)) ? request.resource.data.createdAt==request.time : request.resource.data.createdAt==resource.data.createdAt)

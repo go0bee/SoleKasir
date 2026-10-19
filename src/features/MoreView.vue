@@ -12,6 +12,11 @@ import {
   Smartphone,
   ShieldCheck,
   Store,
+  Printer,
+  MapPin,
+  Wallet,
+  Archive,
+  Users,
 } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { useSettings, useTask } from "../components/state";
@@ -47,7 +52,7 @@ async function logout() {
           <small>{{ settings.hours }}</small>
         </div>
         <span class="badge green">{{
-          emulator ? "Emulator" : "Satu outlet"
+          emulator ? "Emulator" : "Usaha aktif"
         }}</span>
       </section>
       <section v-if="session.owner" class="panel more-links">
@@ -57,19 +62,28 @@ async function logout() {
             ><strong>Laporan toko</strong
             ><small>Arus uang, order, dan pengeluaran</small></span
           ><ChevronRight :size="20" /></RouterLink
-        ><RouterLink to="/services"
+        ><RouterLink to="/catalog"
           ><span class="menu-icon"><Layers :size="22" /></span
           ><span
-            ><strong>Layanan & harga</strong
-            ><small>Perawatan sepatu dan estimasi</small></span
+            ><strong>Katalog & promosi</strong
+            ><small>Layanan, bundling, produk, dan diskon</small></span
           ><ChevronRight :size="20" /></RouterLink
-        ><RouterLink to="/settings"
+        ><RouterLink to="/locations"><span class="menu-icon"><MapPin :size="22" /></span><span><strong>Outlet & drop point</strong><small>Lokasi penerimaan dan pengerjaan</small></span><ChevronRight :size="20" /></RouterLink>
+        <RouterLink to="/settings"
           ><span class="menu-icon"><SlidersHorizontal :size="22" /></span
           ><span
             ><strong>Pengaturan toko</strong
             ><small>Identitas, ketentuan, dan template pesan</small></span
           ><ChevronRight :size="20"
         /></RouterLink>
+      </section>
+      <section class="panel more-links">
+        <RouterLink to="/shifts"><span class="menu-icon"><Wallet :size="22" /></span><span><strong>Shift kasir</strong><small>Buka kasir, uang laci, dan tutup shift</small></span><ChevronRight :size="20" /></RouterLink>
+        <RouterLink to="/customers"><span class="menu-icon"><Users :size="22" /></span><span><strong>Pelanggan</strong><small>Kontak, alamat, label, dan riwayat</small></span><ChevronRight :size="20" /></RouterLink>
+        <RouterLink to="/printer"><span class="menu-icon"><Printer :size="22" /></span><span><strong>Printer & nota</strong><small>Ukuran kertas dan pengaturan cetak</small></span><ChevronRight :size="20" /></RouterLink>
+        <RouterLink to="/legacy/orders"><span class="menu-icon"><Archive :size="22" /></span><span><strong>Arsip order lama</strong><small>Order dengan format sebelumnya</small></span><ChevronRight :size="20" /></RouterLink>
+        <RouterLink v-if="session.owner" to="/legacy/reports"><span class="menu-icon"><Archive :size="22" /></span><span><strong>Laporan format lama</strong><small>Keuangan dari arsip order sebelumnya</small></span><ChevronRight :size="20" /></RouterLink>
+        <RouterLink v-if="session.owner" to="/legacy/services"><span class="menu-icon"><Layers :size="22" /></span><span><strong>Katalog format lama</strong><small>Harga layanan untuk arsip sebelumnya</small></span><ChevronRight :size="20" /></RouterLink>
       </section>
       <section class="panel form-panel">
         <div class="step-heading">

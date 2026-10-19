@@ -7,10 +7,11 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "vitest run tests/domain.test.ts tests/auth-methods.test.ts tests/firebase-config.test.ts",
+    "test": "vitest run tests/domain.test.ts tests/auth-methods.test.ts tests/firebase-config.test.ts tests/landing-routes.test.ts tests/commerce-invoice.test.ts",
     "test:rules": "node scripts/emulators.mjs test",
     "emulators": "node scripts/emulators.mjs",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "seed:pos": "node scripts/seed-pos.mjs"
   },
   "dependencies": {
     "firebase": "^12.19.0",

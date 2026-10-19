@@ -1,6 +1,8 @@
 # SoleKasir
 
-Kasir cuci sepatu dengan satu outlet per usaha dan pendaftaran langganan manual, bahasa Indonesia, rupiah integer, zona waktu Asia/Jakarta. Vue 3 Composition API + TypeScript + Vite, Tailwind, Router, Pinia, Firebase email/password, Firestore Standard, Firebase Hosting, PWA. Data persisten utama **hanya Firestore**. Tidak memakai server/VPS, Functions, Storage, App Hosting atau gateway. Login email/password, Google, dan nomor melalui Firebase Auth tersedia; SMS OTP asli membutuhkan Blaze. Pengiriman WhatsApp manual melalui wa.me; transfer/QRIS diverifikasi petugas.
+> Alur terbaru mendukung usaha jasa umum: item ringkas, beberapa layanan, bundling, produk, promosi, outlet/drop point, estimasi per order, progres sederhana, pembayaran manual, shift, laporan, dan printer. Lihat [panduan POS umum](docs/GENERAL-POS.md). Transaksi format lama dipertahankan sebagai arsip. Bagian arsitektur lama di bawah berlaku untuk koleksi order format sebelumnya.
+
+Kasir usaha jasa dan produk dengan beberapa outlet/drop point, shift kasir, dan pendaftaran langganan manual, bahasa Indonesia, rupiah integer, zona waktu Asia/Jakarta. Vue 3 Composition API + TypeScript + Vite, Tailwind, Router, Pinia, Firebase email/password, Firestore Standard, Firebase Hosting, PWA. Data persisten utama **hanya Firestore**. Tidak memakai server/VPS, Functions, Storage, App Hosting atau gateway. Login email/password, Google, dan nomor melalui Firebase Auth tersedia; SMS OTP asli membutuhkan Blaze. Pengiriman WhatsApp manual melalui wa.me; seluruh metode pembayaran diverifikasi petugas.
 
 ## Mulai lokal
 
@@ -22,7 +24,7 @@ npm run seed
 npm run dev
 ```
 
-Buka http://127.0.0.1:5173. UI emulator: http://127.0.0.1:4000.
+Buka http://127.0.0.1:5173 untuk halaman pengenalan SoleKasir. Tombol Masuk membuka `/login`, Daftarkan usaha membuka `/signup`, dan dashboard setelah login berada di `/app`. UI emulator: http://127.0.0.1:4000.
 
 | Akun demo lokal | Password | Role |
 | --- | --- | --- |

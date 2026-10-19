@@ -23,7 +23,7 @@ const password = ref(""),
 async function authenticated() {
   await router.replace(
     session.member && session.accessState === "active"
-      ? "/"
+      ? "/app"
       : session.platformAdmin
         ? "/admin/subscriptions"
         : "/pending",
@@ -58,10 +58,10 @@ async function submit() {
 <template>
   <main class="login-page signup-page">
     <section class="login-story">
-      <RouterLink to="/login" class="brand"
+      <RouterLink to="/" class="brand"
         ><span class="brand-mark"><Footprints :size="28" /></span
         ><span
-          >SoleKasir<small>Rapi sepatu, rapi usaha.</small></span
+          >SoleKasir<small>Jasa, barang, dan usaha.</small></span
         ></RouterLink
       >
       <div>
@@ -184,6 +184,7 @@ async function submit() {
         </button>
       </form>
       <p class="login-help">
+        <RouterLink to="/" class="text-link">Tentang SoleKasir</RouterLink><br />
         Sudah punya akun?
         <RouterLink to="/login" class="text-link"
           >Masuk ke SoleKasir</RouterLink

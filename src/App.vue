@@ -19,26 +19,26 @@ watch(() => [routeReady.value, session.loading, session.accessState, session.use
  if (!routeReady.value || !route.matched.length || session.loading) return
  if (route.meta.account && !session.user) { void router.replace('/login'); return }
  if (session.user && (route.path === '/login' || route.path === '/signup' || (route.path === '/pending' && ((session.member && session.accessState === 'active') || session.platformAdmin)))) {
-  void router.replace(session.member && session.accessState === 'active' ? '/' : session.platformAdmin ? '/admin/subscriptions' : '/pending')
+  void router.replace(session.member && session.accessState === 'active' ? '/app' : session.platformAdmin ? '/admin/subscriptions' : '/pending')
   return
  }
  if (!route.meta.public && !route.meta.account && !route.meta.admin && (!session.user || !session.member || session.accessState !== 'active')) void router.replace(session.user ? '/pending' : '/login')
  if (route.meta.admin && !session.platformAdmin) void router.replace(session.user ? '/pending' : '/login')
 })
-const navigation = [ {to:'/',label:'Beranda',icon:House}, {to:'/orders',label:'Order',icon:ClipboardList}, {to:'/orders/new',label:'Buat Order',icon:Plus}, {to:'/customers',label:'Pelanggan',icon:Users}, {to:'/more',label:'Lainnya',icon:Menu} ]
+const navigation = [ {to:'/app',label:'Beranda',icon:House}, {to:'/orders',label:'Order',icon:ClipboardList}, {to:'/orders/new',label:'Buat Order',icon:Plus}, {to:'/customers',label:'Pelanggan',icon:Users}, {to:'/more',label:'Lainnya',icon:Menu} ]
 const initials = computed(() => (session.member?.name || session.user?.email || 'S').split(' ').map(x => x[0]).slice(0,2).join('').toUpperCase())
-function active(to: string) { return to === '/' ? route.path === '/' : to === '/orders' ? route.path.startsWith('/orders') && route.path !== '/orders/new' : route.path.startsWith(to) }
+function active(to: string) { return to === '/app' ? route.path === '/app' : to === '/orders' ? route.path.startsWith('/orders') && route.path !== '/orders/new' : route.path.startsWith(to) }
 </script>
 <template>
  <RouterView v-if="standalone" :key="route.fullPath + session.activeStoreId + (session.user?.uid || 'guest')" />
  <div v-else-if="session.member && session.accessState === 'active'" class="app-shell">
   <aside class="sidebar no-print">
-   <RouterLink to="/" class="brand"><span class="brand-mark"><Footprints :size="25" /></span><span>{{ settings.name }}<small>Rapi sepatu, rapi usaha.</small></span></RouterLink>
+   <RouterLink to="/app" class="brand"><span class="brand-mark"><Footprints :size="25" /></span><span>{{ settings.name }}<small>Jasa, barang, dan usaha.</small></span></RouterLink>
    <span class="nav-label">RUANG KERJA</span>
    <nav aria-label="Navigasi utama"><RouterLink v-for="nav in navigation" :key="nav.to" :to="nav.to" :class="{active:active(nav.to), 'new-nav':nav.to==='/orders/new'}"><component :is="nav.icon" :size="20" />{{ nav.label }}</RouterLink></nav>
-   <template v-if="session.owner"><span class="nav-label manage-label">KELOLA TOKO</span><nav aria-label="Pengelolaan toko"><RouterLink to="/reports" :class="{active:route.path==='/reports'}"><ChartNoAxesCombined :size="20" />Laporan</RouterLink><RouterLink to="/services" :class="{active:route.path==='/services'}"><Layers :size="20" />Layanan</RouterLink><RouterLink to="/settings" :class="{active:route.path==='/settings'}"><SlidersHorizontal :size="20" />Pengaturan</RouterLink></nav></template>
+   <template v-if="session.owner"><span class="nav-label manage-label">KELOLA TOKO</span><nav aria-label="Pengelolaan toko"><RouterLink to="/reports" :class="{active:route.path==='/reports'}"><ChartNoAxesCombined :size="20" />Laporan</RouterLink><RouterLink to="/catalog" :class="{active:route.path==='/catalog'}"><Layers :size="20" />Katalog & promosi</RouterLink><RouterLink to="/settings" :class="{active:route.path==='/settings'}"><SlidersHorizontal :size="20" />Pengaturan</RouterLink></nav></template>
    <nav v-if="session.platformAdmin" class="platform-nav" aria-label="Administrasi platform"><RouterLink to="/admin/subscriptions" :class="{active:route.meta.admin}"><ShieldCheck :size="20" />Persetujuan langganan</RouterLink></nav>
-   <div class="sidebar-note"><span class="tiny-label">SATU LANGKAH LEBIH RAPI</span><p>Semua sepatu dan transaksi,<br />dalam satu tempat.</p><Footprints :size="32" /></div>
+   <div class="sidebar-note"><span class="tiny-label">SATU LANGKAH LEBIH RAPI</span><p>Semua layanan dan transaksi,<br />dalam satu tempat.</p><Footprints :size="32" /></div>
    <div class="sidebar-account"><span class="avatar">{{ initials }}</span><span><strong>{{ session.member?.name || 'Tim toko' }}</strong><small>{{ session.owner ? 'Pemilik toko' : 'Kasir' }}</small></span></div>
   </aside>
   <div class="workspace">

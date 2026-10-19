@@ -64,7 +64,7 @@ async function refresh() {
   await task.run(async () => {
     await session.refresh();
     if (session.member && session.accessState === "active")
-      await router.replace("/");
+      await router.replace("/app");
     else if (session.platformAdmin)
       await router.replace("/admin/subscriptions");
   }, "Status langganan telah diperiksa.");
@@ -90,7 +90,7 @@ async function logout() {
   <main class="account-page">
     <RouterLink to="/pending" class="brand"
       ><span class="brand-mark"><Footprints :size="25" /></span
-      ><span>SoleKasir<small>Rapi sepatu, rapi usaha.</small></span></RouterLink
+      ><span>SoleKasir<small>Jasa, barang, dan usaha.</small></span></RouterLink
     >
     <section class="panel approval-status">
       <span class="status-illustration"

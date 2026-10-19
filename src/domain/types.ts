@@ -17,6 +17,8 @@ export interface Customer {
   id: string;
   name: string;
   nameLower: string;
+  address?: string;
+  labels?: string[];
   phone: string;
   notes: string;
   createdAt: Timestamp;
