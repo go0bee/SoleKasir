@@ -144,6 +144,29 @@
   color: var(--green);
   font-weight: 600;
 }
+.co-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.co-table th {
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.co-item-row {
+  border-bottom: 1px solid var(--line);
+}
+.co-item-row td {
+  padding: 12px 6px;
+  vertical-align: top;
+}
+.co-item-row td:first-child {
+  font-weight: 600;
+  color: var(--muted);
+  width: 44px;
+}
 .co-summary {
   position: sticky;
   top: 24px;
