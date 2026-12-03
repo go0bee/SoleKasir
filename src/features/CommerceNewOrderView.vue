@@ -652,22 +652,22 @@ onMounted(load);
               >
               sebelum membuat order.
             </div>
-            <article
-              v-for="(line, index) in lines"
-              :key="line.id"
-              class="co-item"
-            >
-              <div class="co-item-heading">
-                <strong><Package :size="17" />Item {{ index + 1 }}</strong
-                ><button
-                  type="button"
-                  class="icon-button"
-                  :aria-label="'Hapus item ' + (index + 1)"
-                  @click="lines.splice(index, 1)"
+            <table class="co-table">
+              <thead>
+                <tr>
+                  <th style="width: 44px">#</th>
+                  <th>Detail</th>
+                  <th style="width: 56px">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(line, index) in lines"
+                  :key="line.id"
+                  class="co-item-row"
                 >
-                  <Trash2 :size="18" />
-                </button>
-              </div>
+                  <td>{{ index + 1 }}</td>
+                  <td>
               <div class="co-fields">
                 <label
                   >Jenis item<select
@@ -784,7 +784,9 @@ onMounted(load);
                   )
                 }}
               </p>
-            </article>
+            </td></tr>
+              </tbody>
+            </table>
             <div class="co-actions">
               <button
                 type="button"
@@ -792,14 +794,7 @@ onMounted(load);
                 :disabled="lines.length >= 20"
                 @click="addLine()"
               >
-                <Plus :size="17" />Tambah barang</button
-              ><button
-                type="button"
-                class="button secondary"
-                :disabled="lines.length >= 20"
-                @click="addLine('product')"
-              >
-                <Plus :size="17" />Tambah produk
+                <Plus :size="17" />Tambah baris
               </button>
             </div>
           </section>
