@@ -668,123 +668,76 @@ onMounted(load);
                 >
                   <td>{{ index + 1 }}</td>
                   <td>
-              <div class="co-fields">
-                <label
-                  >Jenis item<select
-                    v-model="line.kind"
-                    @change="changeKind(line)"
-                  >
-                    <option value="service">Barang dengan layanan</option>
-                    <option value="bundle">Barang dengan bundling</option>
-                    <option value="product">Produk jual</option>
-                  </select></label
-                ><label
-                  >Jumlah<input
-                    v-model.number="line.quantity"
-                    type="number"
-                    required
-                    min="1"
-                    max="999"
-                    step="1" /></label
-                ><label v-if="line.kind !== 'product'" class="co-full"
-                  >Nama barang<input
-                    v-model="line.name"
-                    required
-                    maxlength="160"
-                    placeholder="Contoh: Sepatu putih / tas kulit"
-                /></label>
-                <label v-if="line.kind !== 'service'" class="co-full"
-                  >{{ line.kind === "bundle" ? "Paket bundling" : "Produk"
-                  }}<select
-                    v-model="line.catalogId"
-                    required
-                    @change="selectCatalog(line)"
-                  >
-                    <option value="" disabled>
-                      Pilih {{ line.kind === "bundle" ? "bundling" : "produk" }}
-                    </option>
-                    <option
-                      v-for="entry in line.kind === 'bundle'
-                        ? bundles
-                        : products"
-                      :key="entry.id"
-                      :value="entry.id"
-                    >
-                      {{ entry.name }} · {{ rupiah(entry.price) }}
-                    </option></select
-                  ><small
-                    v-if="line.kind === 'bundle' && line.serviceNames.length"
-                    class="field-help"
-                    >Termasuk {{ line.serviceNames.join(", ") }}. Harga paket
-                    dihitung sekali.</small
-                  ></label
-                >
-              </div>
-              <fieldset
-                v-if="line.kind === 'service'"
-                style="border: 0; padding: 0; margin: 0"
-              >
-                <legend style="font-weight: 600; margin-bottom: 10px">
-                  Pilih layanan <small>({{ line.serviceIds.length }}/10)</small>
-                </legend>
-                <div class="co-service-options">
-                  <label
-                    v-for="service in services"
-                    :key="service.id"
-                    class="co-service-option"
-                    ><input
-                      v-model="line.serviceIds"
-                      type="checkbox"
-                      :value="service.id"
-                      :disabled="
-                        !line.serviceIds.includes(service.id) &&
-                        line.serviceIds.length >= 10
-                      "
-                      @change="selectServices(line)"
-                    /><span
-                      >{{ service.name
-                      }}<small
-                        >{{ service.category ? service.category + " · " : ""
-                        }}{{ rupiah(service.price) }}</small
-                      ></span
-                    ></label
-                  >
-                </div>
-                <p v-if="!services.length" class="co-note">
-                  Belum ada layanan aktif di katalog.
-                </p>
-              </fieldset>
-              <div class="co-fields">
-                <label
-                  >Harga per unit (Rp)<input
-                    v-model.number="line.unitPrice"
-                    type="number"
-                    required
-                    min="0"
-                    max="100000000"
-                    step="1"
-                  /><small class="field-help"
-                    >Dapat disesuaikan sesuai kesepakatan.</small
-                  ></label
-                ><label
-                  >Catatan barang <small class="field-help">Opsional</small
-                  ><input
-                    v-model="line.notes"
-                    maxlength="1000"
-                    placeholder="Kondisi atau permintaan khusus"
-                /></label>
-              </div>
-              <p class="co-item-total">
-                {{ line.quantity || 0 }} ×
-                {{ rupiah(Number(line.unitPrice) || 0) }} =
-                {{
-                  rupiah(
-                    (Number(line.quantity) || 0) *
-                      (Number(line.unitPrice) || 0),
-                  )
-                }}
-              </p>
-            </td></tr>
+                    <div class="co-fields">
+                      <label
+                        >Jenis item<select
+                          v-model="line.kind"
+                          @change="changeKind(line)"
+                        >
+                          <option value="service">Layanan</option>
+                          <option value="product">Produk</option>
+                        </select></label
+                      ><label
+                        >Qty<input
+                          v-model.number="line.quantity"
+                          type="number"
+                          required
+                          min="1"
+                          max="999"
+                          step="1" /></label
+                      ><label v-if="line.kind === 'product'" class="co-full"
+                        >Produk<select
+                          v-model="line.catalogId"
+                          required
+                          @change="selectCatalog(line)"
+                        >
+                          <option value="" disabled>Pilih produk</option>
+                          <option
+                            v-for="entry in products"
+                            :key="entry.id"
+                            :value="entry.id"
+                          >
+                            {{ entry.name }} · {{ rupiah(entry.price) }}
+                          </option></select
+                        ></label
+                      ><label v-if="line.kind === 'service'" class="co-full"
+                        >Nama layanan<input
+                          v-model="line.name"
+                          required
+                          maxlength="160"
+                          placeholder="Contoh: Cuci sepatu"
+                      /></label
+                      >
+                    </div>
+                    <div class="co-fields">
+                      <label
+                        >Harga (Rp)<input
+                          v-model.number="line.unitPrice"
+                          type="number"
+                          required
+                          min="0"
+                          max="100000000"
+                          step="1"
+                        /></label
+                      ><label
+                        >Catatan <input
+                          v-model="line.notes"
+                          maxlength="1000"
+                          placeholder="Opsional"
+                      /></label>
+                    </div>
+                    <p class="co-item-total">
+                      {{ line.quantity || 0 }} ×
+                      {{ rupiah(Number(line.unitPrice) || 0) }} =
+                      {{
+                        rupiah(
+                          (Number(line.quantity) || 0) *
+                            (Number(line.unitPrice) || 0),
+                        )
+                      }}
+                    </p>
+                  </td>
+                </tr>
               </tbody>
             </table>
             <div class="co-actions">
