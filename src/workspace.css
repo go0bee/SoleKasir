@@ -707,3 +707,9 @@ label.ws-option > span {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Pesan yang menghentikan pekerjaan kasir harus terlihat sebagai kesalahan. */
+.notice[role="alert"] {
+  background: var(--destructive-soft);
+  border-color: var(--destructive-border);
+  color: var(--destructive);
+}

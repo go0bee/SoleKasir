@@ -479,6 +479,7 @@
   white-space: nowrap;
 }
 .cm-confirm {
+  margin-top: 16px;
   padding: 18px;
   border: 1px solid var(--warn-border);
   border-radius: 8px;

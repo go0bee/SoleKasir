@@ -46,6 +46,7 @@ import {
   posStatusLabel,
 } from "../lib/commerce-order-presentation";
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
+import { cashSuggestions } from "../lib/counter-shortcuts";
 import "../commerce-orders.css";
 
 const route = useRoute(),
@@ -840,7 +841,25 @@ const stage = computed(() =>
                 :min="payment.amount"
                 max="100000000"
                 step="1"
-                required /></label
+                required /></label>
+            <div
+              v-if="payment.kind === 'payment' && payment.method === 'tunai'"
+              class="ws-quick"
+              role="group"
+              aria-label="Uang diterima"
+            >
+              <button
+                v-for="amount in cashSuggestions(Number(payment.amount))"
+                :key="amount"
+                type="button"
+                :aria-pressed="Number(payment.tendered) === amount"
+                @click="payment.tendered = amount"
+              >
+                {{
+                  amount === Number(payment.amount) ? "Uang pas" : rupiah(amount)
+                }}
+              </button>
+            </div
             ><label v-if="payment.kind !== 'payment'"
               >Alasan<textarea
                 v-model="payment.reason"
