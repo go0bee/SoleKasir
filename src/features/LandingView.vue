@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Check, ChevronDown, Footprints, Layers, MessageCircle, Printer, ReceiptText, ShieldCheck, Store, Users, Wallet } from 'lucide-vue-next'
+import { ArrowRight, Boxes, Check, ChevronDown, Footprints, Gift, IdCard, Layers, MessageCircle, Printer, ReceiptText, ShieldCheck, Store, Users, Wallet } from 'lucide-vue-next'
 import NotaPreview from '../components/NotaPreview.vue'
 
 const questions = [
@@ -15,6 +15,9 @@ const features = [
   { icon: Printer, title: 'Cetak 58 mm, 80 mm, atau A4', text: 'Cetak dari dialog printer perangkat, dengan jumlah salinan yang Anda atur.' },
   { icon: Users, title: 'Pelanggan dan riwayatnya', text: 'Kontak, alamat, label khusus, dan semua order pelanggan dalam satu halaman.' },
   { icon: Store, title: 'Banyak outlet dan drop point', text: 'Pisahkan order, uang laci, dan laporan untuk setiap lokasi.' },
+  { icon: Boxes, title: 'Stok bahan yang berkurang sendiri', text: 'Tentukan takaran tiap layanan. Sabun dan cat terpotong saat order disimpan.' },
+  { icon: IdCard, title: 'Tugas, komisi, dan gaji', text: 'Bagikan barang ke teknisi. Komisinya terkumpul sampai slip gaji akhir bulan.' },
+  { icon: Gift, title: 'Member dan poin', text: 'Jual paket member atau beri poin supaya pelanggan datang lagi.' },
   { icon: ShieldCheck, title: 'Akses pemilik dan kasir', text: 'Kasir mengurus transaksi. Laporan, katalog, dan pengaturan khusus pemilik.' },
 ]
 const steps = [
@@ -57,7 +60,7 @@ const steps = [
               <h3>Satu barang, beberapa layanan</h3>
               <p>Pilih layanan dari katalog, pakai paket, atau tambahkan produk. Harga dihitung per unit dan masih bisa disesuaikan.</p>
               <ul class="landing-chips" aria-label="Contoh layanan">
-                <li class="on"><Check :size="15" />Deep Clean</li><li class="on"><Check :size="15" />Perbaikan ringan</li><li>Fast Clean</li><li>Unyellowing</li>
+                <li class="on"><Check :size="15" />Cuci mendalam</li><li class="on"><Check :size="15" />Perbaikan ringan</li><li>Cuci cepat</li><li>Putihkan sol</li>
               </ul>
             </article>
             <article>
@@ -89,7 +92,7 @@ const steps = [
 
       <section class="landing-width" aria-labelledby="landing-final-title">
         <div class="landing-final on-brand">
-          <div><h2 id="landing-final-title">Rapikan catatan toko mulai hari ini.</h2><p>Sudah punya akun? <RouterLink to="/login">Masuk ke toko</RouterLink></p></div>
+          <div><h2 id="landing-final-title">Tutup buku nota. Buka toko lebih tenang.</h2><p>Sudah punya akun? <RouterLink to="/login">Masuk ke toko</RouterLink></p></div>
           <RouterLink to="/signup" class="button">Daftarkan usaha<ArrowRight :size="18" /></RouterLink>
         </div>
       </section>

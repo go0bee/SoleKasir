@@ -10,7 +10,7 @@ export function useSettings() {
 export function errorText(e: unknown) {
   return e instanceof Error
     ? e.message
-    : "Terjadi kesalahan. Silakan coba lagi.";
+    : "Belum berhasil. Periksa internet, lalu coba lagi.";
 }
 export function useTask() {
   const busy = ref(false),

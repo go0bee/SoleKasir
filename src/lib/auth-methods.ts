@@ -71,7 +71,7 @@ export function authErrorText(error: unknown): string {
       ? "Proses masuk belum berhasil. Periksa data atau coba metode lain."
       : error instanceof Error
         ? error.message
-        : "Terjadi kesalahan. Silakan coba lagi.")
+        : "Belum berhasil. Periksa internet, lalu coba lagi.")
   );
 }
 export function createAuthMethods({

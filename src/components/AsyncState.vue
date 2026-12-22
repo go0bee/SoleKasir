@@ -11,18 +11,18 @@ defineEmits<{ retry: [] }>();
 </script>
 <template>
   <div v-if="loading" class="state-block" role="status">
-    <LoaderCircle class="spin" :size="28" /><strong>Memuat data toko…</strong
-    ><span>Sebentar, kami mengambil data terbaru.</span>
+    <LoaderCircle class="spin" :size="28" /><strong>Mengambil catatan toko…</strong
+    ><span>Biasanya hanya beberapa detik.</span>
   </div>
   <div v-else-if="error" class="state-block error-state" role="alert">
-    <AlertCircle :size="28" /><strong>Data belum dapat dimuat</strong
+    <AlertCircle :size="28" /><strong>Catatan belum terambil</strong
     ><span>{{ error }}</span
     ><button class="button secondary" @click="$emit('retry')">Coba lagi</button>
   </div>
   <div v-else-if="empty" class="state-block">
     <span class="empty-icon"><Inbox :size="28" /></span
-    ><strong>{{ emptyTitle || "Belum ada data" }}</strong
-    ><span>{{ emptyText || "Data yang ditambahkan akan muncul di sini." }}</span
+    ><strong>{{ emptyTitle || "Masih kosong" }}</strong
+    ><span>{{ emptyText || "Isinya muncul setelah ada yang dicatat." }}</span
     ><slot name="action" />
   </div>
   <slot v-else />

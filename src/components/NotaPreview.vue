@@ -18,7 +18,7 @@ const stages = [
       <span class="badge neutral">Data contoh</span>
     </div>
     <div class="nota-row">
-      <div><strong>Sneakers putih</strong><span>Deep Clean</span></div>
+      <div><strong>Sneakers putih</strong><span>Cuci mendalam</span></div>
       <span class="nota-mono">Rp 60.000</span>
     </div>
     <div class="nota-row">

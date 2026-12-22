@@ -25,8 +25,8 @@
 
 /*
  * Nama token mengikuti shadcn/ui (https://ui.shadcn.com/docs/theming), nilainya milik SoleKasir.
- * Tiga permukaan: halaman terang, .on-brand (biru tua: halaman publik dan masuk),
- * dan .on-light untuk kertas nota yang diletakkan di atas biru tua.
+ * Tiga permukaan: halaman terang, .on-brand (hijau pinus: halaman publik dan masuk),
+ * dan .on-light untuk kertas nota yang diletakkan di atas hijau pinus.
  */
 :root,
 .on-light {
@@ -36,8 +36,8 @@
   --card-foreground: #0d1117;
   --popover: #ffffff;
   --popover-foreground: #0d1117;
-  --primary: #0b68a6;
-  --primary-hover: #09578b;
+  --primary: #155b48;
+  --primary-hover: #0f4637;
   --primary-foreground: #ffffff;
   --secondary: #f3f4f5;
   --secondary-foreground: #0d1117;
@@ -47,28 +47,28 @@
   --accent-foreground: #0d1117;
   --border: #e6e8ea;
   --input: #d3d7da;
-  --ring: #5b9cc8;
+  --ring: #4d8a76;
   --sidebar: #fafafa;
-  --chart-1: #0b68a6;
+  --chart-1: #155b48;
 }
 .on-brand {
-  --background: #0a2a43;
-  --foreground: #f4f8fb;
-  --card: #103852;
-  --card-foreground: #f4f8fb;
-  --primary: #a8dcff;
-  --primary-hover: #c6e8ff;
-  --primary-foreground: #0a2a43;
-  --secondary: #174663;
-  --secondary-foreground: #f4f8fb;
-  --muted: #174663;
-  --muted-foreground: #a9c0d0;
-  --accent: #174663;
-  --accent-foreground: #f4f8fb;
+  --background: #0e2a22;
+  --foreground: #f5f8f3;
+  --card: #15372d;
+  --card-foreground: #f5f8f3;
+  --primary: #d6e88b;
+  --primary-hover: #e4f1ab;
+  --primary-foreground: #0e2a22;
+  --secondary: #1b4338;
+  --secondary-foreground: #f5f8f3;
+  --muted: #1b4338;
+  --muted-foreground: #a9beb4;
+  --accent: #1b4338;
+  --accent-foreground: #f5f8f3;
   --border: #ffffff1f;
   --input: #ffffff3d;
-  --ring: #a8dcff;
-  --sidebar: #0a2a43;
+  --ring: #d6e88b;
+  --sidebar: #0e2a22;
 }
 .on-brand,
 .on-light {
@@ -78,7 +78,7 @@
   --destructive: #a8201a;
   --destructive-soft: #fdf3f1;
   --destructive-border: #f1c9c3;
-  --brand: #0b68a6;
+  --brand: #155b48;
   --brand-foreground: #ffffff;
   /* Status order */
   --warn: #7d4b00;
@@ -92,7 +92,7 @@
   --radius-sm: calc(var(--radius) - 2px);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-pill: 999px;
-  --primary-soft: #e8f3fb;
+  --primary-soft: #e9f3ee;
   --bar: 57px;
   --shadow-xs: none;
   --shadow: 0 1px 2px 0 #10241d0a;
