@@ -6,7 +6,7 @@ Alur operasional baru memakai istilah barang/item, layanan, bundling, dan produk
 
 1. Buka **Lainnya → Outlet & drop point**, buat minimal satu outlet aktif. Tambahkan outlet cabang dan titik titip jika diperlukan.
 2. Buka **Katalog & promosi**. Tambahkan layanan beserta kategori, harga, dan harga pokok. Tombol **Salin layanan lama** menyalin katalog lama dengan ID tetap tanpa menimpa entri yang sudah disalin; lengkapi harga pokok setelah impor.
-3. Buat bundling dari layanan yang ada dan tentukan harga paket. Harga paket dihitung sekali. Tambahkan produk di tab Produk; fitur ini mencatat penjualan, belum mengelola persediaan bahan atau stok otomatis.
+3. Buat bundling dari layanan yang ada dan tentukan harga paket. Harga paket dihitung sekali. Tambahkan produk di tab Produk; stok produk dan bahan dikelola di halaman Stok (lihat Pengelolaan toko).
 4. Buat promosi nominal atau persentase dengan kode, minimum belanja, tanggal mulai/akhir, dan status aktif. Promo berlaku pada subtotal item, sebelum ongkos antar-jemput. Diskon persentase dibulatkan ke bawah ke rupiah bulat. Satu promo atau satu diskon manual per order.
 5. Buka **Shift kasir**, pilih outlet, masukkan saldo awal laci. Satu outlet memiliki satu shift terbuka di seluruh perangkat. Pencatatan uang tunai membutuhkan shift terbuka.
 6. Buat transaksi: pilih pelanggan, outlet/jalur penerimaan, satu estimasi selesai untuk seluruh order, lalu item dan layanan/paket/produk. Isi nama, jumlah, dan catatan bila perlu. Pilih pembayaran awal bila ada, periksa ringkasan, lalu simpan.
@@ -33,13 +33,25 @@ Menu **Printer & nota** mengatur format thermal 58 mm, 80 mm, atau A4; syarat pa
 
 Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan tautan WhatsApp untuk diperiksa/dikirim manual. PNG/PDF memakai layout dokumen tersendiri; format thermal berlaku untuk cetak browser. Printer fisik/Bluetooth langsung tidak diklaim terhubung. Invoice publik format lama tetap tersedia untuk order lama; order baru berbagi file atau teks nota.
 
+## Pengelolaan toko
+
+- **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja, bukan akun masuk; akun tetap dibuat pengelola.
+- **Pekerjaan** (semua staf): petugas dipilih per barang di kasir atau detail order. Menandai order selesai ikut menyelesaikan pekerjaannya. Pekerjaan yang selesai tidak dapat dibuka lagi supaya komisi tidak terhitung dua kali.
+- **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Draf → terkunci → dibayar. Menandai dibayar mencatat satu pengeluaran dengan ID `gaji-YYYY-MM`.
+- **Stok** (pemilik): bahan, produk jual, takaran per layanan, dan riwayat. Stok dipotong tepat setelah order tersimpan, satu transaksi per barang. Bila langkah ini gagal, detail order menampilkan Coba lagi; bila halaman ditutup sebelum itu, koreksi lewat Hitung ulang. Stok boleh minus. Paket (bundling) memotong bahan dari semua layanan di dalamnya.
+- **Member & poin** (pemilik): paket member dijual dari profil pelanggan sebagai order lunas. Poin masuk saat barang lunas diambil dan ditukar sebagai potongan di kasir. Satu order memakai satu jenis potongan. Poin tidak kedaluwarsa.
+- **Pengeluaran** dan **Langganan** (pemilik): pencatatan uang keluar dan masa aktif toko.
+- Kasir dapat menyimpan satu draf keranjang per akun di perangkat, serta mencetak nota dan label otomatis.
+
+Belum ada: foto barang, akun teknisi/kurir, absensi, kedaluwarsa poin, kuota promo, pindai QR, dan halaman publik member.
+
 ## Data lama dan batas
 
 - Koleksi order, layanan, pembayaran, dan invoice lama tetap dipertahankan. Menu **Arsip order lama**, **Laporan format lama**, dan **Katalog format lama** membukanya. Bookmark detail order lama diteruskan ke arsip jika ditemukan. Tidak ada penghapusan atau migrasi transaksi otomatis.
 - Laporan baru menghitung transaksi format baru; keuangan arsip tetap pada laporan format lama. Pelanggan digunakan bersama agar tidak perlu didaftarkan ulang.
 - Satu order maksimal 20 baris, masing-masing hingga 999 unit dan 10 layanan. Banyak barang serupa memakai jumlah, tanpa detail per pasang. Maksimal nominal per order/subtotal/harga pokok Rp100.000.000.
 - Harga per unit bisa disepakati manual. Snapshot nama, layanan, harga, biaya, pelanggan, dan outlet pada order tidak berubah ketika katalog diperbarui.
-- Penyimpanan tetap memerlukan internet. Tidak ada verifikasi pembayaran otomatis, gateway, pengiriman WhatsApp otomatis, routing kurir, atau manajemen stok otomatis.
+- Penyimpanan tetap memerlukan internet. Tidak ada verifikasi pembayaran otomatis, gateway, pengiriman WhatsApp otomatis, atau routing kurir.
 - Pembacaan laporan dibatasi agar tidak menampilkan total parsial; jika periode terlalu besar, aplikasi meminta periode/outlet lebih kecil.
 
 ## Penyimpanan dan penerapan

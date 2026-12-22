@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { Minus, Plus, Search, X } from "lucide-vue-next";
 import type { CatalogEntry } from "../domain/commerce";
+import type { Employee } from "../domain/backoffice";
 import { rupiah } from "../domain/business";
 import {
   hasCondition,
@@ -22,6 +23,7 @@ const props = defineProps<{
   line: DraftLine;
   catalog: CatalogEntry[];
   editing: boolean;
+  workers: Employee[];
 }>();
 const emit = defineEmits<{ save: [line: DraftLine]; close: [] }>();
 const draft = ref<DraftLine>({
@@ -216,6 +218,18 @@ function save() {
               Kembalikan ke {{ rupiah(catalogPrice) }}
             </button>
           </div>
+          <label v-if="draft.kind !== 'product' && workers.length"
+            >Dikerjakan oleh<select v-model="draft.workerId">
+              <option value="">Tentukan nanti</option>
+              <option
+                v-for="worker in workers"
+                :key="worker.id"
+                :value="worker.id"
+              >
+                {{ worker.name }}
+              </option>
+            </select></label
+          >
         </div>
         <section
           v-if="draft.kind === 'service'"

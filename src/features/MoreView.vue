@@ -16,6 +16,13 @@ import {
   MapPin,
   Wallet,
   Users,
+  Banknote,
+  Boxes,
+  CalendarCheck,
+  Gift,
+  Hammer,
+  IdCard,
+  Receipt,
 } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { useSettings, useTask } from "../components/state";
@@ -67,6 +74,41 @@ async function logout() {
             ><small>Layanan, bundling, produk, dan diskon</small></span
           ><ChevronRight :size="20" /></RouterLink
         ><RouterLink to="/locations"><span class="menu-icon"><MapPin :size="22" /></span><span><strong>Outlet & drop point</strong><small>Lokasi penerimaan dan pengerjaan</small></span><ChevronRight :size="20" /></RouterLink>
+        <RouterLink to="/expenses"
+          ><span class="menu-icon"><Receipt :size="22" /></span
+          ><span
+            ><strong>Pengeluaran</strong
+            ><small>Catat dan telusuri uang keluar</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
+        <RouterLink to="/stock"
+          ><span class="menu-icon"><Boxes :size="22" /></span
+          ><span
+            ><strong>Stok</strong
+            ><small>Bahan, produk, dan takaran layanan</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
+        <RouterLink to="/membership"
+          ><span class="menu-icon"><Gift :size="22" /></span
+          ><span
+            ><strong>Member & poin</strong
+            ><small>Paket member dan poin pelanggan</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
+        <RouterLink to="/staff"
+          ><span class="menu-icon"><IdCard :size="22" /></span
+          ><span
+            ><strong>Karyawan</strong
+            ><small>Peran, penempatan, dan komponen gaji</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
+        <RouterLink to="/payroll"
+          ><span class="menu-icon"><Banknote :size="22" /></span
+          ><span
+            ><strong>Gaji</strong
+            ><small>Hitung, kunci, dan cetak slip</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
         <RouterLink to="/settings"
           ><span class="menu-icon"><SlidersHorizontal :size="22" /></span
           ><span
@@ -74,8 +116,22 @@ async function logout() {
             ><small>Identitas, ketentuan, dan template pesan</small></span
           ><ChevronRight :size="20"
         /></RouterLink>
+        <RouterLink to="/plan"
+          ><span class="menu-icon"><CalendarCheck :size="22" /></span
+          ><span
+            ><strong>Langganan</strong
+            ><small>Masa aktif SoleKasir</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
       </section>
       <section class="panel more-links">
+        <RouterLink to="/tasks"
+          ><span class="menu-icon"><Hammer :size="22" /></span
+          ><span
+            ><strong>Pekerjaan</strong
+            ><small>Barang yang sedang dikerjakan tim</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
         <RouterLink to="/shifts"><span class="menu-icon"><Wallet :size="22" /></span><span><strong>Shift kasir</strong><small>Buka kasir, uang laci, dan tutup shift</small></span><ChevronRight :size="20" /></RouterLink>
         <RouterLink to="/customers"><span class="menu-icon"><Users :size="22" /></span><span><strong>Pelanggan</strong><small>Kontak, alamat, label, dan riwayat</small></span><ChevronRight :size="20" /></RouterLink>
         <RouterLink to="/printer"><span class="menu-icon"><Printer :size="22" /></span><span><strong>Printer & nota</strong><small>Ukuran kertas dan pengaturan cetak</small></span><ChevronRight :size="20" /></RouterLink>

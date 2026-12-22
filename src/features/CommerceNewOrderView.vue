@@ -46,6 +46,21 @@ import type {
   Shift,
 } from "../domain/commerce";
 import type { Customer } from "../domain/types";
+import { backoffice } from "../data/backoffice";
+import {
+  defaultPointSettings,
+  memberActive,
+  memberDiscount,
+  pointDiscount,
+  pointsUsable,
+  productLineId,
+} from "../domain/backoffice";
+import type { Employee, Membership } from "../domain/backoffice";
+import {
+  afterCreate,
+  readAutoPrint,
+  saveAutoPrint,
+} from "../lib/order-aftercare";
 import { dateKey, dateTime, normalizePhone, rupiah } from "../domain/business";
 import { errorText, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
@@ -65,12 +80,14 @@ import {
   maxLines,
   type DraftLine,
 } from "../lib/pos-cart";
+import { useSession } from "../stores/session";
 import PosItemDialog from "../components/PosItemDialog.vue";
 import "../commerce-orders.css";
 import "../pos.css";
 
 const router = useRouter(),
   route = useRoute(),
+  session = useSession(),
   task = useTask();
 const catalog = ref<CatalogEntry[]>([]),
   locations = ref<Location[]>([]),
@@ -130,7 +147,50 @@ const eligiblePromotions = computed(() =>
     promotionApplies(promotion, rawSubtotal.value, dateKey()),
   ),
 );
+// Hak pelanggan terpilih: potongan member dan poin.
+const employees = ref<Employee[]>([]),
+  member = ref<Membership | null>(null),
+  pointRate = ref({ ...defaultPointSettings }),
+  pointBalance = ref(0),
+  pointCount = ref(0);
+const usablePoints = computed(() =>
+  pointsUsable(pointBalance.value, rawSubtotal.value, pointRate.value),
+);
+watch(usablePoints, (value) => {
+  if (pointCount.value > value) pointCount.value = value;
+});
+watch(
+  () => customer.value?.id,
+  async (id) => {
+    member.value = null;
+    pointBalance.value = 0;
+    pointCount.value = 0;
+    if (["member", "points"].includes(discountMode.value))
+      discountMode.value = "none";
+    if (!id) return;
+    try {
+      const [current, balance, rate] = await Promise.all([
+        backoffice().getMembership(id),
+        backoffice().getPoints(id),
+        backoffice().getPointSettings(),
+      ]);
+      if (customer.value?.id !== id) return;
+      pointBalance.value = balance?.balance || 0;
+      pointRate.value = rate;
+      if (memberActive(current)) {
+        member.value = current;
+        if (discountMode.value === "none") discountMode.value = "member";
+      }
+    } catch {
+      // Tanpa data member, order tetap bisa dibuat dengan harga biasa.
+    }
+  },
+);
 const discountInput = computed<DiscountInput>(() => {
+  if (discountMode.value === "member" && member.value)
+    return memberDiscount(member.value, rawSubtotal.value);
+  if (discountMode.value === "points" && Number(pointCount.value))
+    return pointDiscount(Number(pointCount.value), pointRate.value);
   if (discountMode.value === "manual")
     return {
       kind: discountKind.value,
@@ -277,7 +337,9 @@ async function load() {
       listCatalog(),
       listLocations(),
       listPromotions(),
+      backoffice().listEmployees(),
     ]);
+    employees.value = result[3].filter((person) => person.active);
     catalog.value = result[0];
     locations.value = result[1];
     promotions.value = result[2];
@@ -412,7 +474,7 @@ function input(): PosOrderInput {
     throw new Error("Pilih estimasi selesai yang belum lewat.");
   if (!lines.value.length)
     throw new Error("Pilih layanan atau produk dari katalog dulu.");
-  const cleanedLines = lines.value.map(({ catalogId, ...line }) => {
+  const cleanedLines = lines.value.map(({ catalogId, workerId, ...line }, index) => {
     if (line.kind === "service" && !line.serviceIds.length)
       throw new Error(
         `Pilih layanan untuk ${line.name || "item"} terlebih dahulu.`,
@@ -421,6 +483,7 @@ function input(): PosOrderInput {
       throw new Error("Pilih bundling atau produk dari katalog.");
     return {
       ...line,
+      id: line.kind === "product" ? productLineId(catalogId, index) : line.id,
       name: line.name.trim(),
       notes: line.notes.trim(),
       quantity: Number(line.quantity),
@@ -445,6 +508,12 @@ function input(): PosOrderInput {
     throw new Error(
       "Pilih promo yang berlaku untuk subtotal dan tanggal hari ini.",
     );
+  const points = discountMode.value === "points" ? Number(pointCount.value) : 0;
+  if (
+    discountMode.value === "points" &&
+    (!Number.isInteger(points) || points < 1 || points > usablePoints.value)
+  )
+    throw new Error(`Isi 1 sampai ${usablePoints.value} poin.`);
   posMoney(Number(initialPayment.value), "Pembayaran awal");
   if (payMode.value === "part" && !Number(initialPayment.value))
     throw new Error("Isi nominal DP lebih dari 0.");
@@ -477,6 +546,7 @@ function input(): PosOrderInput {
       method.value === "tunai" && Number(initialPayment.value) > 0
         ? Number(tendered.value)
         : Number(initialPayment.value),
+    points,
   };
 }
 function review() {
@@ -496,13 +566,79 @@ async function submit() {
   submitError.value = "";
   try {
     const id = await createPosOrder(input(), operationId);
+    const failed = await afterCreate(
+      id,
+      lines.value.map((line) => line.workerId),
+    );
+    dropDraft();
     confirmation.value = false;
-    await router.push(`/orders/${id}`);
+    await router.push({
+      path: `/orders/${id}`,
+      query: {
+        ...(autoPrint.receipt ? { nota: "1" } : {}),
+        ...(autoPrint.label ? { label: "1" } : {}),
+        ...(failed.length ? { susulan: failed.join(",") } : {}),
+      },
+    });
   } catch (error) {
     submitError.value = errorText(error);
   } finally {
     saving.value = false;
   }
+}
+const autoPrint = reactive(readAutoPrint());
+watch(autoPrint, (value) => saveAutoPrint({ ...value }));
+
+// Draf keranjang di perangkat ini. Data pelanggan tidak ikut, hanya ID-nya.
+const draftKey = `solekasir:draf:${session.activeStoreId}:${session.user?.uid}`;
+const readDraft = (): {
+  lines: DraftLine[];
+  notes: string;
+  customerId: string;
+} | null => {
+  try {
+    return JSON.parse(localStorage.getItem(draftKey) || "null");
+  } catch {
+    return null;
+  }
+};
+const draft = ref(readDraft()),
+  draftStatus = ref("");
+function dropDraft() {
+  draft.value = null;
+  try {
+    localStorage.removeItem(draftKey);
+  } catch {
+    // Tidak ada draf yang bisa dihapus.
+  }
+}
+function saveDraft() {
+  try {
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        lines: lines.value,
+        notes: notes.value,
+        customerId: customer.value?.id || "",
+      }),
+    );
+    draftStatus.value = "Draf disimpan di perangkat ini.";
+  } catch {
+    draftStatus.value = "Perangkat menolak menyimpan draf.";
+  }
+}
+async function openDraft() {
+  const saved = draft.value;
+  if (!saved) return;
+  draft.value = null;
+  lines.value = saved.lines;
+  notes.value = saved.notes;
+  if (saved.customerId)
+    try {
+      chooseCustomer(await getCustomer(saved.customerId));
+    } catch {
+      draftStatus.value = "Pelanggan draf tidak ditemukan, pilih lagi.";
+    }
 }
 onMounted(load);
 </script>
@@ -645,6 +781,15 @@ onMounted(load);
           </div>
 
           <div v-show="tab === 'order'" class="pos-panel-body">
+            <p v-if="draft && !lines.length" class="notice compact">
+              Ada draf {{ draft.lines.length }} barang.
+              <button type="button" class="text-link" @click="openDraft">
+                Lanjutkan
+              </button>
+              <button type="button" class="text-link" @click="dropDraft">
+                Buang
+              </button>
+            </p>
             <section class="pos-block">
               <button
                 type="button"
@@ -895,6 +1040,10 @@ onMounted(load);
                     }}
                   </p>
                   <p v-if="line.notes">{{ line.notes }}</p>
+                  <p v-if="line.workerId">
+                    Dikerjakan
+                    {{ employees.find((e) => e.id === line.workerId)?.name }}
+                  </p>
                   <p class="pos-line-total">
                     <span>{{ line.quantity }} × {{ rupiah(line.unitPrice) }}</span
                     ><b>{{ rupiah(lineTotal(line)) }}</b>
@@ -908,6 +1057,12 @@ onMounted(load);
               >
                 <Plus :size="17" />Barang lain
               </button>
+              <button type="button" class="text-link" @click="saveDraft">
+                Simpan sebagai draf
+              </button>
+              <p v-if="draftStatus" class="co-note" role="status">
+                {{ draftStatus }}
+              </p>
             </template>
             <button
               v-else
@@ -1043,9 +1198,28 @@ onMounted(load);
               <label
                 >Potongan harga<select v-model="discountMode">
                   <option value="none">Tidak ada</option>
+                  <option v-if="member" value="member">
+                    Member {{ member.planName }}
+                  </option>
+                  <option v-if="usablePoints" value="points">
+                    Tukar poin ({{ pointBalance }})
+                  </option>
                   <option value="promotion">Promo toko</option>
                   <option value="manual">Isi sendiri</option>
                 </select></label
+              >
+              <label v-if="discountMode === 'points'"
+                >Poin ditukar, paling banyak {{ usablePoints
+                }}<input
+                  v-model.number="pointCount"
+                  type="number"
+                  min="1"
+                  :max="usablePoints"
+                  step="1"
+                  inputmode="numeric"
+                /><small class="field-help"
+                  >1 poin = {{ rupiah(pointRate.value) }}</small
+                ></label
               >
               <label v-if="discountMode === 'promotion'"
                 >Promo<select v-model="promotionId">
@@ -1098,6 +1272,15 @@ onMounted(load);
                   maxlength="1000"
                 ></textarea>
               </label>
+              <fieldset class="pos-print">
+                <legend>Cetak begitu tersimpan</legend>
+                <label class="check-label"
+                  ><input v-model="autoPrint.receipt" type="checkbox" />Nota</label
+                ><label class="check-label"
+                  ><input v-model="autoPrint.label" type="checkbox" />Label
+                  barang</label
+                >
+              </fieldset>
             </section>
           </div>
 
@@ -1172,6 +1355,7 @@ onMounted(load);
       :line="dialog.line"
       :catalog="catalog"
       :editing="dialog.editing"
+      :workers="employees"
       @save="saveLine"
       @close="dialog = null"
     />
@@ -1224,7 +1408,7 @@ onMounted(load);
             :disabled="saving"
             @click="submit"
           >
-            {{ saving ? "Menyimpan…" : "Ya, buat order" }}
+            {{ saving ? "Menyimpan…" : "Sudah pas, simpan" }}
           </button>
         </div>
       </section>

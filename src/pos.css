@@ -731,3 +731,16 @@
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
   }
 }
+.pos-print {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pos-print legend {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 500;
+}

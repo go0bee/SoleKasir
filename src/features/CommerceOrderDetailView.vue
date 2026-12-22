@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Printer,
   RefreshCw,
+  Tag,
   Wallet,
 } from "lucide-vue-next";
 import {
@@ -47,6 +48,11 @@ import {
 } from "../lib/commerce-order-presentation";
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import { cashSuggestions } from "../lib/counter-shortcuts";
+import { printNow } from "../lib/order-aftercare";
+import OrderLabels from "../components/OrderLabels.vue";
+import { backoffice } from "../data/backoffice";
+import { productOfLine } from "../domain/backoffice";
+import type { Employee, Work } from "../domain/backoffice";
 import "../commerce-orders.css";
 
 const route = useRoute(),
@@ -129,6 +135,94 @@ const eventActorLabel = (actor?: string) =>
   actor && actor === session.user?.uid
     ? session.member?.name || "Petugas toko"
     : "Petugas toko";
+// Pembagian kerja, stok, dan poin menempel di order lewat modul pengelolaan.
+const work = ref<Work[]>([]),
+  employees = ref<Employee[]>([]),
+  workTask = useTask(),
+  aftercare = ref(""),
+  printLabels = ref(false);
+const workOf = (index: number) =>
+  work.value.find((entry) => entry.lineIndex === index);
+const isJob = (line: PosOrder["lines"][number]) => line.kind !== "product";
+const needsMembership = ref(false);
+async function loadWork(id: string) {
+  try {
+    const [jobs, people] = await Promise.all([
+      backoffice().listOrderWork(id),
+      backoffice().listEmployees(),
+    ]);
+    if (id !== actionId.value) return;
+    work.value = jobs;
+    employees.value = people.filter((person) => person.active);
+    const first = order.value?.lines[0];
+    needsMembership.value = false;
+    if (
+      first?.kind === "product" &&
+      !productOfLine(first) &&
+      !order.value!.cancelled &&
+      (await backoffice().listMemberPlans()).some((p) => p.id === first.id)
+    )
+      needsMembership.value =
+        (await backoffice().getMembership(order.value!.customerId))?.orderId !==
+        id;
+  } catch (error) {
+    workTask.error.value = errorText(error);
+  }
+}
+async function assign(index: number, event: Event) {
+  const employeeId = (event.target as HTMLSelectElement).value;
+  if (!employeeId) return;
+  await workTask.run(() =>
+    backoffice().assignWork(actionId.value, index, employeeId),
+  );
+  const failed = workTask.error.value;
+  await loadWork(actionId.value);
+  if (failed) workTask.error.value = failed;
+}
+async function finish(entry: Work) {
+  if (
+    (await workTask.run(async () => {
+      await backoffice().finishWork(entry.id);
+      return true;
+    })) === true
+  )
+    await loadWork(actionId.value);
+}
+/** Susulan aman diulang: stok dan poin hanya bergerak sekali per order. */
+async function runAftercare(action: string) {
+  aftercare.value = "";
+  try {
+    const office = backoffice();
+    if (action === "done")
+      for (const entry of work.value.filter((job) => !job.done))
+        await office.finishWork(entry.id);
+    else if (action === "collect") await office.earnPoints(actionId.value);
+    else if (action === "cancel") await office.restoreOrder(actionId.value);
+    else if (action === "stok") await office.applyOrderStock(actionId.value);
+  } catch {
+    aftercare.value = action;
+  }
+}
+const aftercareText = computed(
+  () =>
+    (
+      ({
+        done: "Pekerjaan tim belum ikut ditandai selesai.",
+        collect: "Poin pelanggan belum masuk.",
+        cancel: "Stok, poin, dan pembagian kerja order ini belum dikembalikan.",
+        stok: "Stok belum dipotong untuk order ini.",
+      }) as Record<string, string>
+    )[aftercare.value],
+);
+async function activateMember() {
+  if (
+    (await workTask.run(async () => {
+      await backoffice().activateMembership(actionId.value);
+      return true;
+    })) === true
+  )
+    needsMembership.value = false;
+}
 async function fetchOrder() {
   const id = actionId.value;
   const value = await getPosOrder(id);
@@ -158,6 +252,7 @@ async function fetchOrder() {
 }
 async function load() {
   await task.run(fetchOrder);
+  if (order.value) await loadWork(actionId.value);
 }
 function openPayment(kind: PosPaymentInput["kind"]) {
   Object.assign(payment, {
@@ -261,6 +356,7 @@ function confirmAction(action: "done" | "processing" | "collect" | "cancel") {
   mutation.success.value = "";
 }
 async function commitAction() {
+  const action = actionDialog.value;
   const result = await mutation.run(async () => {
     if (actionDialog.value === "collect") await collectPosOrder(actionId.value);
     else if (actionDialog.value === "cancel") {
@@ -279,6 +375,7 @@ async function commitAction() {
   }, "Order berhasil diperbarui.");
   if (result) {
     actionDialog.value = undefined;
+    if (action) await runAftercare(action);
     await load();
   }
 }
@@ -298,14 +395,16 @@ async function exportInvoice(format: "png" | "pdf") {
     else await downloadInvoicePDF(snapshot);
   }, "Nota berhasil diunduh.");
 }
-async function printInvoice() {
+async function printInvoice(labels = false) {
   await exportTask.run(async () => {
     await fetchOrder();
     settings.value = await getSettings();
     printer.value = await getPrinterPreferences();
     showInvoice.value = true;
+    printLabels.value = labels;
     await nextTick();
-    window.print();
+    await printNow();
+    printLabels.value = false;
   });
 }
 const receiptText = computed(() => {
@@ -361,7 +460,17 @@ watch(
     showInvoice.value = false;
     paymentOpen.value = false;
     actionDialog.value = undefined;
-    void load();
+    void load().then(async () => {
+      const { nota, label, susulan } = route.query;
+      if (!nota && !label && !susulan) return;
+      if (String(susulan || "").includes("stok")) aftercare.value = "stok";
+      if (String(susulan || "").includes("petugas"))
+        workTask.error.value = "Petugas belum tersimpan. Pilih lagi di bawah.";
+      // Hapus penanda supaya muat ulang halaman tidak mencetak lagi.
+      history.replaceState(history.state, "", route.path);
+      if (nota && order.value) await printInvoice();
+      if (label && order.value) await printInvoice(true);
+    });
   },
   { immediate: true },
 );
@@ -416,6 +525,27 @@ const stage = computed(() =>
       ><template v-if="order">
         <p v-if="mutation.success.value" class="notice compact" role="status">
           {{ mutation.success.value }}
+        </p>
+        <p v-if="aftercare" class="notice" role="alert">
+          {{ aftercareText }}
+          <button
+            type="button"
+            class="text-link"
+            @click="runAftercare(aftercare)"
+          >
+            Coba lagi
+          </button>
+        </p>
+        <p v-if="needsMembership" class="notice">
+          Pembelian member ini belum diaktifkan.
+          <button
+            type="button"
+            class="text-link"
+            :disabled="workTask.busy.value || order.balance > 0"
+            @click="activateMember"
+          >
+            Aktifkan
+          </button>
         </p>
         <p
           v-if="mutation.error.value && !actionDialog && !paymentOpen"
@@ -489,11 +619,11 @@ const stage = computed(() =>
               <h2>Barang, layanan & produk</h2>
               <div>
                 <article
-                  v-for="line in order.lines"
+                  v-for="(line, index) in order.lines"
                   :key="line.id"
                   class="co-detail-line"
                 >
-                  <div>
+                  <div class="co-line-copy">
                     <strong>{{ line.name }}</strong>
                     <p>
                       {{
@@ -505,10 +635,45 @@ const stage = computed(() =>
                     </p>
                     <p>{{ line.quantity }} × {{ rupiah(line.unitPrice) }}</p>
                     <p v-if="line.notes">{{ line.notes }}</p>
+                    <div
+                      v-if="isJob(line) && (employees.length || workOf(index))"
+                      class="co-worker"
+                    >
+                      <span v-if="workOf(index)?.done" class="badge green"
+                        >Dikerjakan {{ workOf(index)!.employeeName }}</span
+                      ><template v-else-if="!order.cancelled"
+                        ><select
+                          :aria-label="'Petugas untuk ' + line.name"
+                          :value="workOf(index)?.employeeId || ''"
+                          :disabled="workTask.busy.value || !session.online"
+                          @change="assign(index, $event)"
+                        >
+                          <option value="" disabled>Pilih petugas</option>
+                          <option
+                            v-for="person in employees"
+                            :key="person.id"
+                            :value="person.id"
+                          >
+                            {{ person.name }}
+                          </option></select
+                        ><button
+                          v-if="workOf(index)"
+                          type="button"
+                          class="text-link"
+                          :disabled="workTask.busy.value"
+                          @click="finish(workOf(index)!)"
+                        >
+                          Sudah dikerjakan
+                        </button></template
+                      >
+                    </div>
                   </div>
                   <strong>{{ rupiah(line.quantity * line.unitPrice) }}</strong>
                 </article>
               </div>
+              <p v-if="workTask.error.value" class="notice" role="alert">
+                {{ workTask.error.value }}
+              </p>
               <p v-if="order.notes" class="notice compact">{{ order.notes }}</p>
             </section>
             <section class="panel co-section">
@@ -695,9 +860,16 @@ const stage = computed(() =>
               type="button"
               class="button"
               :disabled="exportTask.busy.value"
-              @click="printInvoice"
+              @click="printInvoice()"
             >
               <Printer :size="17" />Cetak nota</button
+            ><button
+              type="button"
+              class="button secondary"
+              :disabled="exportTask.busy.value"
+              @click="printInvoice(true)"
+            >
+              <Tag :size="17" />Cetak label</button
             ><button
               type="button"
               class="button secondary"
@@ -744,9 +916,11 @@ const stage = computed(() =>
           </p>
           <OrderInvoiceLink :order="order" :settings="settings" />
           <div class="co-print-area co-invoice-wrap">
+            <OrderLabels v-if="printLabels" :order="order" />
             <div
               v-for="copy in printer.copies"
               :key="copy"
+              v-show="!printLabels"
               class="co-print-copy"
               :class="{ 'co-print-only': copy > 1 }"
             >

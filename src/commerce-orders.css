@@ -583,8 +583,9 @@
 
 /* Daftar order: satu baris per nota. */
 .co-order {
+  position: relative;
   grid-template-columns:
-    minmax(130px, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr)
+    20px minmax(130px, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr)
     minmax(110px, 0.8fr) minmax(100px, 0.7fr);
   gap: 18px;
   padding: 14px 24px;
@@ -657,4 +658,57 @@
     justify-content: space-between;
     gap: 12px;
   }
+}
+.co-line-copy {
+  min-width: 0;
+}
+.co-worker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.co-worker select {
+  width: auto;
+  max-width: 240px;
+}
+.co-label {
+  max-width: 58mm;
+  padding: 3mm;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.co-label strong {
+  font-size: 16px;
+}
+/* Seluruh baris membuka order; kotak pilih tetap di atas tautannya. */
+.co-order-link {
+  position: absolute;
+  inset: 0;
+}
+.co-pick {
+  z-index: 1;
+}
+@media (max-width: 1100px) {
+  .co-order {
+    padding-left: 48px;
+  }
+  .co-pick {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+  }
+}
+.co-sort {
+  width: auto;
+}
+@media screen {
+  .co-bulk {
+    display: none;
+  }
+}
+.co-search {
+  padding: 8px 10px 8px 18px;
 }

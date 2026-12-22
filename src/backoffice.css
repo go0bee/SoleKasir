@@ -1,0 +1,291 @@
+/* Layar pengelolaan: karyawan, gaji, stok, membership, pengeluaran. */
+.bo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.bo-table th {
+  padding: 11px 16px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.bo-table td {
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.bo-table td small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.bo-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.bo-table td.act {
+  text-align: right;
+  white-space: nowrap;
+}
+.bo-table td strong {
+  overflow-wrap: anywhere;
+}
+.bo-table td:first-child {
+  min-width: 150px;
+}
+.bo-table .num input {
+  width: 100px;
+  text-align: right;
+}
+.bo-scroll {
+  overflow-x: auto;
+}
+.bo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.bo-tools > input,
+.bo-tools > select {
+  width: auto;
+}
+.bo-tools > input[type="search"] {
+  flex: 1 1 220px;
+}
+.bo-tools > .button {
+  margin-left: auto;
+}
+.bo-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bo-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bo-checks legend {
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.bo-checks label {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.bo-checks label:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.bo-checks b,
+.bo-checks small {
+  display: block;
+}
+.bo-checks b {
+  font-weight: 500;
+}
+.bo-checks small {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.bo-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.bo-row > label {
+  flex: 1;
+  min-width: 0;
+}
+.bo-stack {
+  display: grid;
+  gap: 14px;
+}
+.bo-low {
+  color: var(--destructive);
+}
+.bo-hero {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+}
+.bo-hero-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.bo-hero-head p {
+  color: var(--muted-foreground);
+}
+.bo-hero-head strong {
+  display: block;
+  font-size: 36px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.bo-spark {
+  width: 180px;
+  height: 52px;
+  overflow: visible;
+}
+.bo-spark polyline {
+  fill: none;
+  stroke: var(--chart-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.bo-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.bo-tiles > div {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bo-tiles dt {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.bo-tiles dd {
+  margin: 2px 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bo-tiles small {
+  color: var(--muted-foreground);
+}
+.bo-alerts {
+  display: grid;
+}
+.bo-alerts a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+}
+.bo-alerts a:hover {
+  background: var(--muted);
+}
+.bo-alerts span {
+  flex: 1;
+  min-width: 0;
+}
+.bo-alerts small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.bo-alerts b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.bo-plan-days {
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.bo-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bo-features li {
+  display: flex;
+  gap: 10px;
+}
+.bo-features svg {
+  margin-top: 3px;
+  color: var(--primary);
+}
+.bo-slip-paper {
+  display: none;
+}
+@media (max-width: 640px) {
+  .bo-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bo-spark {
+    width: 110px;
+  }
+  .bo-hero-head strong {
+    font-size: 28px;
+  }
+  .bo-row {
+    flex-wrap: wrap;
+  }
+  /* Baris tabel menjadi kartu; label kolom ikut di tiap nilai. */
+  .bo-cards thead {
+    display: none;
+  }
+  .bo-cards tr {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+  }
+  .bo-cards td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    text-align: right;
+  }
+  .bo-cards td::before {
+    content: attr(data-label);
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .bo-cards td:first-child {
+    text-align: left;
+  }
+  .bo-cards td:first-child::before {
+    display: none;
+  }
+  .bo-cards td.act {
+    justify-content: flex-end;
+  }
+  .bo-cards td.act::before {
+    display: none;
+  }
+}
+@media print {
+  /* Hanya slip yang tercetak, tanpa menu dan tabel. */
+  body:has(.bo-slip-paper) * {
+    visibility: hidden;
+  }
+  .bo-slip-paper,
+  .bo-slip-paper * {
+    visibility: visible !important;
+  }
+  .bo-slip-paper {
+    display: block;
+    position: fixed;
+    inset: 0;
+    max-width: 120mm;
+    padding: 8mm;
+  }
+}

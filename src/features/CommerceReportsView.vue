@@ -10,12 +10,10 @@ import {
 import {
   getPosReport,
   listLocations,
-  recordPosExpense,
 } from "../data/commerce";
 import {
   channelLabels,
   methodLabels,
-  paymentMethods,
 } from "../domain/commerce";
 import type { Location, PosMethod, PosReport } from "../domain/commerce";
 import { csv, dateKey, dateTime, rupiah } from "../domain/business";
@@ -26,8 +24,7 @@ import SalesChart from "../components/SalesChart.vue";
 import "../commerce-management.css";
 const route = useRoute(),
   session = useSession(),
-  task = useTask(),
-  expenseTask = useTask();
+  task = useTask();
 const queryDate = (key: string, fallback: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(String(route.query[key] || ""))
     ? String(route.query[key])
@@ -45,19 +42,9 @@ const report = ref<PosReport>(),
   }),
   tab = ref<"sales" | "finance" | "operations">("sales"),
   month = ref(dateKey().slice(0, 7));
-const expenseOpen = ref(false),
-  confirmExpense = ref(false),
-  expenseId = ref(crypto.randomUUID());
-const expense = reactive<{
-  description: string;
-  amount: number;
-  method: PosMethod;
-  outletId: string;
-}>({ description: "", amount: 0, method: "tunai", outletId: "" });
 const outlets = computed(() =>
   locations.value.filter((l) => l.kind === "outlet"),
 );
-const activeOutlets = computed(() => outlets.value.filter((o) => o.active));
 const maxChannel = computed(() =>
   Math.max(1, ...(report.value?.channels.map((c) => c.count) || [])),
 );
@@ -167,39 +154,6 @@ async function load(initial = false) {
     });
     month.value = selection.from.slice(0, 7);
   });
-}
-function openExpense() {
-  expenseOpen.value = true;
-  confirmExpense.value = false;
-  expenseId.value = crypto.randomUUID();
-  Object.assign(expense, {
-    description: "",
-    amount: 0,
-    method: "tunai",
-    outletId: activeOutlets.value.some((o) => o.id === loaded.outletId)
-      ? loaded.outletId
-      : activeOutlets.value[0]?.id || "",
-  });
-  expenseTask.error.value = "";
-  expenseTask.success.value = "";
-}
-async function saveExpense() {
-  if (!confirmExpense.value) {
-    confirmExpense.value = true;
-    return;
-  }
-  const ok = await expenseTask.run(async () => {
-    await recordPosExpense(
-      { ...expense, description: expense.description.trim() },
-      expenseId.value,
-    );
-    return true;
-  }, "Pengeluaran dicatat untuk hari ini. Tampilkan periode hari ini untuk melihatnya di laporan.");
-  if (ok) {
-    expenseOpen.value = false;
-    confirmExpense.value = false;
-    await load();
-  }
 }
 function exportCsv() {
   if (!report.value) return;
@@ -346,13 +300,9 @@ onMounted(() => {
           @click="exportCsv"
         >
           <Download :size="17" />Ekspor CSV</button
-        ><button
-          class="button"
-          :disabled="!session.online || !activeOutlets.length"
-          @click="openExpense"
+        ><RouterLink to="/expenses?baru=1" class="button"
+          ><Plus :size="17" />Pengeluaran</RouterLink
         >
-          <Plus :size="17" />Pengeluaran
-        </button>
       </div>
     </header>
     <section class="panel cm-panel">
@@ -381,109 +331,6 @@ onMounted(() => {
         ><button class="button secondary" :disabled="task.busy.value">
           Tampilkan
         </button>
-      </form>
-    </section>
-    <p v-if="expenseTask.success.value" class="success-message" role="status">
-      {{ expenseTask.success.value }}
-    </p>
-    <section v-if="expenseOpen" class="panel cm-panel cm-editor">
-      <div class="cm-panel-heading">
-        <div>
-          <h2>Catat pengeluaran</h2>
-          <p>Dicatat hari ini · {{ dateKey() }} · Asia/Jakarta</p>
-        </div>
-        <button
-          class="button quiet"
-          :disabled="expenseTask.busy.value"
-          @click="expenseOpen = false"
-        >
-          Tutup
-        </button>
-      </div>
-      <form @submit.prevent="saveExpense">
-        <div class="form-grid">
-          <label class="span-2"
-            >Keperluan<input
-              v-model="expense.description"
-              maxlength="500"
-              required
-              placeholder="Contoh: Beli bahan pembersih"
-              :disabled="confirmExpense" /></label
-          ><label
-            >Nominal (Rp)<input
-              v-model.number="expense.amount"
-              type="number"
-              min="1"
-              max="100000000"
-              step="1"
-              inputmode="numeric"
-              required
-              :disabled="confirmExpense" /></label
-          ><label
-            >Metode pembayaran<select
-              v-model="expense.method"
-              :disabled="confirmExpense"
-            >
-              <option
-                v-for="m in paymentMethods"
-                :key="m.value"
-                :value="m.value"
-              >
-                {{ m.label }}
-              </option>
-            </select></label
-          ><label class="span-2"
-            >Outlet<select
-              v-model="expense.outletId"
-              required
-              :disabled="confirmExpense"
-            >
-              <option value="" disabled>Pilih outlet</option>
-              <option v-for="o in activeOutlets" :key="o.id" :value="o.id">
-                {{ o.name }}
-              </option>
-            </select></label
-          >
-        </div>
-        <p class="field-help" style="margin-top: 16px">
-          Pengeluaran tunai memerlukan shift terbuka dan mengurangi uang laci
-          outlet terpilih.
-        </p>
-        <div v-if="confirmExpense" class="cm-confirm" style="margin-top: 16px">
-          <strong
-            >Catat {{ rupiah(expense.amount) }} melalui
-            {{ methodName(expense.method) }}?</strong
-          >
-          <p>
-            {{ expense.description }} ·
-            {{ outlets.find((o) => o.id === expense.outletId)?.name }}
-          </p>
-        </div>
-        <p v-if="expenseTask.error.value" class="form-error" role="alert">
-          {{ expenseTask.error.value }}
-        </p>
-        <div class="form-actions">
-          <button
-            v-if="confirmExpense"
-            type="button"
-            class="button secondary"
-            :disabled="expenseTask.busy.value"
-            @click="confirmExpense = false"
-          >
-            Periksa lagi</button
-          ><button
-            class="button"
-            :disabled="!session.online || expenseTask.busy.value"
-          >
-            {{
-              expenseTask.busy.value
-                ? "Menyimpan…"
-                : confirmExpense
-                  ? "Ya, catat pengeluaran"
-                  : "Periksa pengeluaran"
-            }}
-          </button>
-        </div>
       </form>
     </section>
     <AsyncState

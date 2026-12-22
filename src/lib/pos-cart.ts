@@ -1,7 +1,7 @@
 import type { CatalogEntry, OrderLine } from "../domain/commerce";
 
 /** Keranjang di layar kasir. Perhitungan akhir tetap diperiksa domain/commerce. */
-export type DraftLine = OrderLine & { catalogId: string };
+export type DraftLine = OrderLine & { catalogId: string; workerId: string };
 export const maxLines = 20;
 export const maxQuantity = 999;
 
@@ -20,6 +20,7 @@ export function emptyLine(
     unitCost: 0,
     notes: "",
     catalogId: "",
+    workerId: "",
   };
 }
 

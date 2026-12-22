@@ -29,6 +29,22 @@ Index file mencakup kombinasi filter equality status/customer, createdAt descend
 Range tambahan pada list order memakai arah DESCENDING mengikuti orderBy(createdAt,desc) SDK, sedangkan aggregate tanpa orderBy memakai ASCENDING. Index juga mencakup active/itemCount/readyCount, active/balance dan kind/createdAt/amount untuk agregasi. Emulator tidak memverifikasi kebutuhan index produksi; deploy index lalu tunggu siap dan lakukan smoke test Firebase project sebenarnya.
 
 
+## Tambahan pengelolaan toko
+Semua di bawah `stores/{storeId}`. Implementasi: `src/data/backoffice.ts`; aturan: fungsi `bo*` di `firestore.rules`.
+
+| Path | Isi / akses |
+| --- | --- |
+| posEmployees/{id} | name,phone,roles[],outletId,active. Baca staf, tulis owner |
+| posSalaries/{employeeId} | base,perItem,percent. Hanya owner |
+| posWork/{orderId}-{baris} | snapshot barang + karyawan, done, doneAt. Staf membagikan dan menyelesaikan; final setelah selesai. Owner menghapus yang belum selesai bila order batal |
+| posPayroll/{YYYY-MM} | status draft→final→paid, slips[], total. Hanya owner |
+| posStock/{id} | kind,name,unit,quantity,minimum,active,lastMoveId. ID produk = ID katalog. quantity hanya berubah bersama posStockMoves |
+| posStockMoves/{moveId} | delta,after,kind,reason,orderId. Append-only; ID deterministik per order supaya tidak ganda |
+| posRecipes/{serviceId} | items[] ≤5 {stockId,quantity} |
+| posMemberPlans/{id}, posMemberships/{customerId} | paket dan masa aktif; aktivasi terikat order lunas |
+| settings poin: posSettings/points | active,spend,value |
+| posPoints/{customerId}, posPointMoves/{id} | saldo dan mutasi; penukaran atomik dengan pembuatan order |
+
 ## Tambahan signup dan invoice
 | Path global | Isi / akses |
 | --- | --- |

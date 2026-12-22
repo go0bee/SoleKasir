@@ -104,6 +104,41 @@ const router = createRouter({
       component: ReportsView,
       meta: { title: "Laporan", owner: true },
     },
+    {
+      path: "/tasks",
+      component: () => import("./features/TasksView.vue"),
+      meta: { title: "Pekerjaan" },
+    },
+    {
+      path: "/expenses",
+      component: () => import("./features/ExpensesView.vue"),
+      meta: { title: "Pengeluaran", owner: true },
+    },
+    {
+      path: "/staff",
+      component: () => import("./features/StaffView.vue"),
+      meta: { title: "Karyawan", owner: true },
+    },
+    {
+      path: "/payroll",
+      component: () => import("./features/PayrollView.vue"),
+      meta: { title: "Gaji", owner: true },
+    },
+    {
+      path: "/stock",
+      component: () => import("./features/StockView.vue"),
+      meta: { title: "Stok", owner: true },
+    },
+    {
+      path: "/membership",
+      component: () => import("./features/MembershipView.vue"),
+      meta: { title: "Member & poin", owner: true },
+    },
+    {
+      path: "/plan",
+      component: () => import("./features/PlanView.vue"),
+      meta: { title: "Langganan", owner: true },
+    },
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 });

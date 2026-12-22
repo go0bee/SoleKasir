@@ -21,6 +21,7 @@ import { dateTime, normalizePhone, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask, errorText } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
+import MemberCard from "../components/MemberCard.vue";
 const route = useRoute(),
   router = useRouter(),
   session = useSession(),
@@ -238,6 +239,11 @@ onMounted(() => load());
           ><Plus :size="18" />Buat order</RouterLink
         >
       </section>
+      <MemberCard
+        :key="detail.id"
+        :customer="detail"
+        @sold="loadPosOrders(false)"
+      />
       <section class="panel">
         <div class="panel-heading">
           <div>
@@ -247,7 +253,8 @@ onMounted(() => load());
         </div>
         <AsyncState
           :empty="!posOrders.length"
-          empty-title="Belum ada transaksi"
+          empty-title="Belum pernah menitipkan barang"
+          empty-text="Order pertamanya akan tercatat di sini."
         >
           <RouterLink
             v-for="order in posOrders"
@@ -299,8 +306,8 @@ onMounted(() => load());
       </p>
       <AsyncState
         :empty="!rows.length"
-        empty-title="Belum ada pelanggan yang cocok"
-        empty-text="Coba awal nama atau nomor yang lain, atau tambahkan pelanggan baru."
+        empty-title="Nama itu belum tercatat"
+        empty-text="Coba awalan nama atau nomor lain, atau tambahkan sebagai pelanggan baru."
         ><RouterLink
           v-for="customer in rows"
           :key="customer.id"

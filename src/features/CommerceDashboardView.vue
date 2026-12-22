@@ -14,6 +14,8 @@ import {
   ChartNoAxesCombined,
   Clock3,
   Info,
+  Boxes,
+  Hammer,
 } from "lucide-vue-next";
 import {
   getPosReport,
@@ -21,6 +23,9 @@ import {
   listLocations,
   listOpenPosShifts,
 } from "../data/commerce";
+import { listWaitingOrders } from "../data/commerce";
+import { backoffice } from "../data/backoffice";
+import { isLow, waitingDays } from "../domain/backoffice";
 import type { Location, PosOrder, PosReport, Shift } from "../domain/commerce";
 import { dateKey, dateTime, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
@@ -28,6 +33,7 @@ import { useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import SalesChart from "../components/SalesChart.vue";
 import "../commerce-management.css";
+import "../backoffice.css";
 const session = useSession(),
   task = useTask(),
   locations = ref<Location[]>([]),
@@ -65,6 +71,21 @@ const salesDays = computed(() => {
     days.push(found.get(date) || { date, value: 0, count: 0 });
   }
   return days;
+});
+// Laba bersih memakai uang yang benar-benar masuk, bukan nilai nota.
+const alerts = ref({ waiting: 0, low: 0, work: 0 });
+const profit = computed(() =>
+  report.value ? report.value.cashSurplus - report.value.costTotal : 0,
+);
+const spark = computed(() => {
+  const days = salesDays.value,
+    top = Math.max(1, ...days.map((day) => day.value));
+  return days
+    .map(
+      (day, index) =>
+        `${(index / Math.max(1, days.length - 1)) * 100},${40 - (day.value / top) * 38}`,
+    )
+    .join(" ");
 });
 const periodLabels = {
   today: "Hari ini",
@@ -115,6 +136,16 @@ async function load(initial = false) {
         ? getPosReport(from, today, selected || undefined)
         : Promise.resolve(undefined),
     ]);
+    const [waitingData, stockData, workData] = await Promise.all([
+      listWaitingOrders(waitingDays, selected || undefined),
+      backoffice().listStock(),
+      backoffice().listOpenWork(),
+    ]);
+    alerts.value = {
+      waiting: waitingData.length,
+      low: stockData.filter(isLow).length,
+      work: workData.length,
+    };
     locations.value = locationData;
     operational.value = orderData;
     orders.value = orderData.recent;
@@ -227,6 +258,37 @@ onMounted(() => {
         </div>
       </section>
       <section
+        v-if="alerts.waiting || alerts.work || (session.owner && alerts.low)"
+        class="panel"
+        aria-labelledby="perhatian"
+      >
+        <div class="panel-heading"><h2 id="perhatian">Perlu dilihat</h2></div>
+        <div class="bo-alerts">
+          <RouterLink
+            v-if="alerts.waiting"
+            :to="statsLink({ menunggu: '1' })"
+            ><Clock3 :size="20" /><span
+              >Order mengendap<small
+                >Masuk lebih dari {{ waitingDays }} hari lalu, belum
+                diambil</small
+              ></span
+            ><b>{{ alerts.waiting }}</b></RouterLink
+          ><RouterLink v-if="alerts.work" to="/tasks"
+            ><Hammer :size="20" /><span
+              >Pekerjaan berjalan<small
+                >Barang yang sedang dipegang tim</small
+              ></span
+            ><b>{{ alerts.work }}</b></RouterLink
+          ><RouterLink
+            v-if="session.owner && alerts.low"
+            to="/stock"
+            ><Boxes :size="20" /><span
+              >Stok menipis<small>Sudah menyentuh batas pengingat</small></span
+            ><b>{{ alerts.low }}</b></RouterLink
+          >
+        </div>
+      </section>
+      <section
         v-if="session.owner && report"
         aria-label="Ringkasan keuangan"
         class="commerce-page"
@@ -242,26 +304,45 @@ onMounted(() => {
             >Rincian <ArrowRight :size="16"
           /></RouterLink>
         </div>
-        <div class="cm-summary">
-          <article class="cm-primary-metric">
-            <span class="cm-kicker">Nilai penjualan</span
-            ><strong>{{ rupiah(report.orderValue) }}</strong
-            ><small
-              >{{ report.orderCount }} transaksi masuk · setelah diskon,
-              termasuk ongkir</small
+        <section class="panel bo-hero">
+          <div class="bo-hero-head">
+            <div>
+              <p>Laba bersih</p>
+              <strong :class="{ 'bo-low': profit < 0 }">{{
+                rupiah(profit)
+              }}</strong>
+              <p>Uang masuk dikurangi pengeluaran dan harga pokok</p>
+            </div>
+            <svg
+              v-if="salesDays.length && report.orderCount"
+              class="bo-spark"
+              viewBox="0 0 100 42"
+              preserveAspectRatio="none"
+              aria-hidden="true"
             >
-          </article>
-          <article>
-            <span class="cm-kicker">Pengeluaran</span
-            ><strong>{{ rupiah(report.expenseTotal) }}</strong
-            ><small>Biaya yang dicatat pada periode ini</small>
-          </article>
-          <article>
-            <span class="cm-kicker">Surplus kas</span
-            ><strong>{{ rupiah(report.cashSurplus) }}</strong
-            ><small>Penerimaan bersih dikurangi pengeluaran</small>
-          </article>
-        </div>
+              <polyline :points="spark" />
+            </svg>
+          </div>
+          <dl class="bo-tiles">
+            <div>
+              <dt>Uang masuk</dt>
+              <dd>{{ rupiah(report.net) }}</dd>
+              <small>Sudah dikurangi refund dan koreksi</small>
+            </div>
+            <div>
+              <dt>Nilai nota</dt>
+              <dd>{{ rupiah(report.orderValue) }}</dd>
+              <small
+                >{{ report.orderCount }} nota, termasuk yang belum lunas</small
+              >
+            </div>
+            <div>
+              <dt>Keluar & harga pokok</dt>
+              <dd>{{ rupiah(report.expenseTotal + report.costTotal) }}</dd>
+              <small>Gaji ikut terhitung setelah ditandai dibayar</small>
+            </div>
+          </dl>
+        </section>
         <section v-if="salesDays.length" class="panel cm-panel">
           <div class="cm-panel-heading">
             <div>
@@ -278,27 +359,6 @@ onMounted(() => {
           />
           <p v-else class="cm-empty-inline">
             Belum ada penjualan pada periode ini.
-          </p>
-        </section>
-        <section class="panel cm-panel">
-          <dl class="cm-facts" style="border: 0; padding-top: 0">
-            <div>
-              <dt>Penerimaan bersih</dt>
-              <dd>{{ rupiah(report.net) }}</dd>
-            </div>
-            <div>
-              <dt>Harga pokok order</dt>
-              <dd>{{ rupiah(report.costTotal) }}</dd>
-            </div>
-            <div>
-              <dt>Estimasi laba kotor</dt>
-              <dd>{{ rupiah(report.estimatedProfit) }}</dd>
-            </div>
-          </dl>
-          <p class="field-help" style="margin-top: 16px">
-            Estimasi laba kotor = nilai order − harga pokok tersimpan. Belum
-            dikurangi pengeluaran, refund, atau koreksi. Penerimaan mengikuti
-            tanggal pembayaran, bukan tanggal order.
           </p>
         </section>
       </section>

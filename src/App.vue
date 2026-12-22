@@ -19,6 +19,13 @@ import {
   ShoppingCart,
   PanelLeft,
   ChevronDown,
+  Banknote,
+  Boxes,
+  CalendarCheck,
+  Gift,
+  Hammer,
+  IdCard,
+  Receipt,
 } from "lucide-vue-next";
 import { useSession } from "./stores/session";
 import { defaultSettings, dateTime } from "./domain/business";
@@ -125,19 +132,28 @@ const daily = [
   { to: "/app", label: "Beranda", icon: House },
   { to: "/orders", label: "Order", icon: ClipboardList },
   { to: "/customers", label: "Pelanggan", icon: Users },
+  { to: "/tasks", label: "Pekerjaan", icon: Hammer },
   { to: "/shifts", label: "Shift kasir", icon: Wallet },
 ];
 const manage = computed(() => [
   ...(session.owner
     ? [
         { to: "/reports", label: "Laporan", icon: ChartNoAxesCombined },
+        { to: "/expenses", label: "Pengeluaran", icon: Receipt },
         { to: "/catalog", label: "Katalog & promosi", icon: Layers },
+        { to: "/stock", label: "Stok", icon: Boxes },
+        { to: "/membership", label: "Member & poin", icon: Gift },
+        { to: "/staff", label: "Karyawan", icon: IdCard },
+        { to: "/payroll", label: "Gaji", icon: Banknote },
         { to: "/locations", label: "Outlet", icon: Store },
       ]
     : []),
   { to: "/printer", label: "Printer & nota", icon: Printer },
   ...(session.owner
-    ? [{ to: "/settings", label: "Pengaturan", icon: SlidersHorizontal }]
+    ? [
+        { to: "/settings", label: "Pengaturan", icon: SlidersHorizontal },
+        { to: "/plan", label: "Langganan", icon: CalendarCheck },
+      ]
     : []),
 ]);
 // Menu samping bisa dilipat; pilihannya diingat di perangkat ini.
