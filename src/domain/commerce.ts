@@ -175,6 +175,8 @@ export interface PosOrderInput {
   initialPayment: number;
   method: PosMethod;
   tendered: number;
+  /** Poin pelanggan yang ditukar; potongannya ada di discountInput. */
+  points?: number;
 }
 export interface PosPaymentInput {
   kind: PosPayment["kind"];

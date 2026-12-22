@@ -43,6 +43,7 @@ import {
   buildPosReport,
   paymentMethods,
 } from "../domain/commerce";
+import type { PointSettings } from "../domain/backoffice";
 import { dayRange, dateKey } from "../domain/business";
 import { db, storeId } from "../lib/firebase";
 import { useSession } from "../stores/session";
@@ -331,7 +332,45 @@ export function createCommerceOperations(ctx: Context) {
           const shift = input.initialPayment
             ? await cashShift(tx, input.outletId, input.method)
             : null;
+          const points = input.points || 0;
+          let balance: DocumentData | undefined;
+          if (points) {
+            const rate = await read<PointSettings>(tx, "posSettings/points");
+            balance = (
+              await tx.get(ref(`posPoints/${input.customer.id}`))
+            ).data();
+            if (
+              !rate.active ||
+              !balance ||
+              !Number.isInteger(points) ||
+              points < 1 ||
+              points > balance.balance ||
+              input.discountInput.kind !== "fixed" ||
+              input.discountInput.promotionId ||
+              input.discountInput.value !== points * rate.value
+            )
+              throw new Error("Poin pelanggan tidak cukup atau sudah berubah.");
+          }
           const timestamp = serverTimestamp();
+          if (balance) {
+            const moveId = `${operationId}-tukar`;
+            tx.set(ref(`posPointMoves/${moveId}`), {
+              customerId: input.customer.id,
+              orderId: operationId,
+              kind: "redeem",
+              points,
+              createdAt: timestamp,
+              createdBy: ctx.uid,
+            });
+            tx.set(ref(`posPoints/${input.customer.id}`), {
+              customerName: customer.name,
+              balance: balance.balance - points,
+              earned: balance.earned,
+              redeemed: balance.redeemed + points,
+              lastMoveId: moveId,
+              updatedAt: timestamp,
+            });
+          }
           tx.set(ref(`posOrders/${operationId}`), {
             number: "POS-" + operationId.toUpperCase(),
             customerId: input.customer.id,
@@ -469,6 +508,54 @@ export function createCommerceOperations(ctx: Context) {
       cursor: snap.docs[24] ?? null,
       hasMore: snap.size > 25,
     };
+  }
+  /** Nomor order dari awal, atau semua order milik pelanggan yang cocok. */
+  async function searchPosOrders(text: string, customerIds: string[]) {
+    guard();
+    const number = text.trim().toUpperCase();
+    const queries = [
+      ...(number.startsWith("POS-")
+        ? [
+            query(
+              col("posOrders"),
+              where("number", ">=", number),
+              where("number", "<=", number + "\uf8ff"),
+              limit(25),
+            ),
+          ]
+        : []),
+      ...customerIds
+        .slice(0, 10)
+        .map((id) =>
+          query(
+            col("posOrders"),
+            where("customerId", "==", id),
+            orderBy("createdAt", "desc"),
+            limit(25),
+          ),
+        ),
+    ];
+    const pages = await Promise.all(queries.map((q) => getDocsFromServer(q)));
+    return pages
+      .flatMap((page) => page.docs)
+      .map((d) => ({ id: d.id, ...d.data() }) as PosOrder)
+      .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+  }
+  /** Order terbuka yang masuk lebih dari sekian hari lalu, terlama dulu. */
+  async function listWaitingOrders(days: number, outletId?: string) {
+    guard();
+    const constraints: QueryConstraint[] = [
+      where("cancelled", "==", false),
+      where("collected", "==", false),
+      where("createdAt", "<", Timestamp.fromMillis(Date.now() - days * 86400000)),
+      orderBy("createdAt", "desc"),
+      limit(100),
+    ];
+    if (outletId) constraints.unshift(where("outletId", "==", outletId));
+    const snap = await getDocsFromServer(query(col("posOrders"), ...constraints));
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }) as PosOrder)
+      .reverse();
   }
   async function recordPosPayment(
     orderId: string,
@@ -859,6 +946,8 @@ export function createCommerceOperations(ctx: Context) {
     createPosOrder,
     getPosOrder,
     listPosOrders,
+    searchPosOrders,
+    listWaitingOrders,
     recordPosPayment,
     setPosStatus,
     collectPosOrder,
@@ -931,3 +1020,7 @@ export const getPosOperationalSummary: Operations["getPosOperationalSummary"] =
   (...args) => operations().getPosOperationalSummary(...args);
 export const listOpenPosShifts: Operations["listOpenPosShifts"] = (...args) =>
   operations().listOpenPosShifts(...args);
+export const searchPosOrders: Operations["searchPosOrders"] = (...args) =>
+  operations().searchPosOrders(...args);
+export const listWaitingOrders: Operations["listWaitingOrders"] = (...args) =>
+  operations().listWaitingOrders(...args);

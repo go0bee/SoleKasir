@@ -209,6 +209,51 @@ function posShiftCash(s,id,a,b) {
  return a.lastOperationKind in ['payment','expense'] && !exists(posDoc(s,a.lastOperationKind=='payment'?'posPayments':'posExpenses',a.lastOperationId)) && operation.shiftId==id && operation.outletId==b.outletId && operation.method=='tunai' && operation.createdAt==request.time && posCash(s,operation,a.lastOperationId,a.lastOperationKind);
 }
 
+  /* Modul pengelolaan: karyawan, gaji, stok, membership, dan poin. */
+  function boExact(d,keys) { return d.keys().hasAll(keys) && d.keys().hasOnly(keys); }
+  function boName(x) { return text(x,160) && x.size()>0; }
+  function boCount(x) { return x is int && x>=-1000000000 && x<=1000000000; }
+  function boEmployee(d) { return boExact(d,['name','phone','roles','outletId','active']) && boName(d.name) && text(d.phone,80) && d.roles is list && d.roles.size()>0 && d.roles.size()<=4 && d.roles.hasOnly(['admin','kasir','teknisi','kurir']) && text(d.outletId,80) && d.active is bool; }
+  function boSalary(d) { return boExact(d,['base','perItem','percent']) && amount(d.base) && amount(d.perItem) && d.percent is int && d.percent>=0 && d.percent<=100; }
+  function boWork(s,id,d) {
+   let order=get(posDoc(s,'posOrders',d.orderId)).data; let line=order.lines[d.lineIndex]; let employee=get(posDoc(s,'posEmployees',d.employeeId)).data;
+   return boExact(d,['orderId','orderNumber','lineIndex','lineName','quantity','amount','employeeId','employeeName','done','doneAt','createdBy']) && id==d.orderId+'-'+string(d.lineIndex) && !order.cancelled
+    && d.orderNumber==order.number && d.lineName==line.name && d.quantity==line.quantity && d.amount==line.quantity*line.unitPrice && employee.active && employee.name==d.employeeName && d.done==false && d.doneAt==null && d.createdBy==request.auth.uid;
+  }
+  function boPayroll(d) { return boExact(d,['status','slips','total','updatedAt','updatedBy']) && d.slips is list && d.slips.size()<=50 && amount(d.total) && d.updatedAt==request.time && d.updatedBy==request.auth.uid; }
+  function boStock(d) { return boExact(d,['kind','name','unit','quantity','minimum','active','lastMoveId','updatedAt']) && d.kind in ['material','product'] && boName(d.name) && d.unit in ['pcs','ml','gr','lembar','pasang'] && boCount(d.quantity) && boCount(d.minimum) && d.minimum>=0 && d.active is bool && text(d.lastMoveId,200) && d.updatedAt==request.time; }
+  function boStockMoved(s,id,a,b) {
+   let move=getAfter(posDoc(s,'posStockMoves',a.lastMoveId)).data;
+   return a.diff(b).affectedKeys().hasOnly(['quantity','lastMoveId','updatedAt']) && a.lastMoveId!=b.lastMoveId && !exists(posDoc(s,'posStockMoves',a.lastMoveId)) && move.stockId==id && a.quantity==b.quantity+move.delta && a.quantity==move.after;
+  }
+  function boMove(s,id,d) {
+   return boExact(d,['stockId','stockName','delta','after','kind','reason','orderId','createdAt','createdBy']) && boCount(d.delta) && d.delta!=0 && boCount(d.after) && text(d.reason,500) && text(d.orderId,80) && d.createdAt==request.time && d.createdBy==request.auth.uid
+    && getAfter(posDoc(s,'posStock',d.stockId)).data.lastMoveId==id && getAfter(posDoc(s,'posStock',d.stockId)).data.name==d.stockName
+    && (d.kind=='use' ? (d.delta<0 && id==d.orderId+'-'+d.stockId+'-pakai' && !get(posDoc(s,'posOrders',d.orderId)).data.cancelled)
+     : (owner(s) && (d.kind=='return' ? (id==d.orderId+'-'+d.stockId+'-kembali' && get(posDoc(s,'posOrders',d.orderId)).data.cancelled && d.delta==-get(posDoc(s,'posStockMoves',d.orderId+'-'+d.stockId+'-pakai')).data.delta)
+      : (d.orderId=='' && (d.kind=='restock' ? d.delta>0 : (d.kind=='adjust' && d.reason.size()>0))))));
+  }
+  function boPlan(d) { return boExact(d,['name','days','price','kind','value','active']) && boName(d.name) && d.days is int && d.days>=1 && d.days<=730 && amount(d.price) && d.kind in ['fixed','percent'] && amount(d.value) && d.value>0 && (d.kind!='percent'||d.value<=100) && d.active is bool; }
+  function boMember(s,id,d) {
+   let order=get(posDoc(s,'posOrders',d.orderId)).data; let plan=get(posDoc(s,'posMemberPlans',d.planId)).data;
+   return boExact(d,['customerName','planId','planName','kind','value','orderId','startsAt','endsAt','createdBy']) && order.customerId==id && order.customerName==d.customerName && !order.cancelled && order.balance==0
+    && order.lines[0].id==d.planId && order.lines[0].kind=='product' && order.lines[0].unitPrice==plan.price && d.planName==plan.name && d.kind==plan.kind && d.value==plan.value
+    && d.startsAt==order.createdAt && d.endsAt==order.createdAt+duration.value(plan.days,'d') && d.createdBy==request.auth.uid;
+  }
+  function boPointSettings(d) { return boExact(d,['active','spend','value']) && d.active is bool && amount(d.spend) && amount(d.value) && d.value>0 && d.spend>=d.value; }
+  function boPoints(s,id,a,b) {
+   let move=getAfter(posDoc(s,'posPointMoves',a.lastMoveId)).data;
+   return boExact(a,['customerName','balance','earned','redeemed','lastMoveId','updatedAt']) && a.updatedAt==request.time && !exists(posDoc(s,'posPointMoves',a.lastMoveId)) && move.customerId==id && a.balance>=0
+    && a.balance==b.balance+(move.kind=='redeem'?-move.points:move.points) && a.earned==b.earned+(move.kind=='earn'?move.points:0) && a.redeemed==b.redeemed+(move.kind=='redeem'?move.points:(move.kind=='return'?-move.points:0));
+  }
+  function boPointMove(s,id,d) {
+   let order=posAfter(s,d.orderId); let rate=get(posDoc(s,'posSettings','points')).data;
+   return boExact(d,['customerId','orderId','kind','points','createdAt','createdBy']) && d.points is int && d.points>0 && d.createdAt==request.time && d.createdBy==request.auth.uid && order.customerId==d.customerId
+    && getAfter(posDoc(s,'posPoints',d.customerId)).data.lastMoveId==id && getAfter(posDoc(s,'posPoints',d.customerId)).data.customerName==order.customerName
+    && (d.kind=='redeem' ? (id==d.orderId+'-tukar' && rate.active && order.createdAt==request.time && order.discountInput.kind=='fixed' && order.discountInput.promotionId=='' && order.discountInput.value==d.points*rate.value)
+     : (d.kind=='earn' ? (id==d.orderId+'-dapat' && rate.active && order.collected && !order.cancelled && d.points==(order.total / rate.spend))
+      : (d.kind=='return' && id==d.orderId+'-kembali' && owner(s) && order.cancelled && d.points==get(posDoc(s,'posPointMoves',d.orderId+'-tukar')).data.points)));
+  }
   match /stores/{s} {
    match /posCatalog/{id} { allow read: if staff(s); allow create,update: if owner(s)&&posCatalogShape(request.resource.data); }
    match /posLocations/{id} { allow read: if staff(s); allow create: if owner(s)&&posLocationShape(request.resource.data); allow update: if owner(s)&&posLocationShape(request.resource.data)&&(!exists(posDoc(s,'posActiveShifts',id))||(request.resource.data.active&&request.resource.data.kind=='outlet')); }
@@ -257,6 +302,38 @@ function posShiftCash(s,id,a,b) {
     allow create: if staff(s)&&posShiftShape(request.resource.data)&&request.resource.data.openedBy==request.auth.uid&&request.resource.data.openedAt==request.time&&request.resource.data.status=='open'&&request.resource.data.cashIn==0&&request.resource.data.cashOut==0&&request.resource.data.closedAt==null&&request.resource.data.closedBy==''&&request.resource.data.countedCash==0&&request.resource.data.difference==0&&request.resource.data.lastOperationId==''&&request.resource.data.lastOperationKind==''&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.active&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.kind=='outlet'&&get(posDoc(s,'posLocations',request.resource.data.outletId)).data.name==request.resource.data.outletName&&!exists(posDoc(s,'posActiveShifts',request.resource.data.outletId))&&getAfter(posDoc(s,'posActiveShifts',request.resource.data.outletId)).data.shiftId==id;
     allow update: if staff(s)&&resource.data.status=='open'&&posShiftShape(request.resource.data)&&((request.resource.data.status=='open'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cashIn','cashOut','expectedCash','lastOperationId','lastOperationKind'])&&posShiftCash(s,id,request.resource.data,resource.data))||(request.resource.data.status=='closed'&&(owner(s)||resource.data.openedBy==request.auth.uid)&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','closedAt','closedBy','countedCash','expectedCash','difference','notes'])&&request.resource.data.closedAt==request.time&&request.resource.data.closedBy==request.auth.uid&&request.resource.data.difference==request.resource.data.countedCash-request.resource.data.expectedCash&&get(posDoc(s,'posActiveShifts',resource.data.outletId)).data.shiftId==id&&!existsAfter(posDoc(s,'posActiveShifts',resource.data.outletId))));
    }
+
+   match /posEmployees/{id} { allow read: if staff(s); allow create,update: if owner(s)&&boEmployee(request.resource.data); }
+   match /posSalaries/{id} { allow read: if owner(s); allow create,update: if owner(s)&&boSalary(request.resource.data); }
+   match /posWork/{id} {
+    allow read: if staff(s);
+    allow create: if staff(s)&&boWork(s,id,request.resource.data);
+    allow update: if staff(s)&&!resource.data.done&&((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done','doneAt'])&&request.resource.data.done==true&&request.resource.data.doneAt==request.time)||boWork(s,id,request.resource.data));
+   }
+   match /posWork/{id} {
+    allow delete: if owner(s)&&!resource.data.done&&get(posDoc(s,'posOrders',resource.data.orderId)).data.cancelled;
+   }
+   match /posPayroll/{id} {
+    allow read: if owner(s);
+    allow create: if owner(s)&&id.matches('[0-9]{4}-(0[1-9]|1[0-2])')&&boPayroll(request.resource.data)&&request.resource.data.status=='draft';
+    allow update: if owner(s)&&boPayroll(request.resource.data)&&(resource.data.status=='draft'?request.resource.data.status in ['draft','final']:(resource.data.status=='final'&&request.resource.data.status=='paid'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','updatedBy'])));
+   }
+   match /posStock/{id} {
+    allow read: if staff(s);
+    allow create: if owner(s)&&boStock(request.resource.data)&&request.resource.data.quantity==0&&request.resource.data.lastMoveId=='';
+    allow update: if staff(s)&&boStock(request.resource.data)&&((owner(s)&&request.resource.data.quantity==resource.data.quantity&&request.resource.data.lastMoveId==resource.data.lastMoveId&&request.resource.data.kind==resource.data.kind)||boStockMoved(s,id,request.resource.data,resource.data));
+   }
+   match /posStockMoves/{id} { allow read: if staff(s); allow create: if staff(s)&&boMove(s,id,request.resource.data); }
+   match /posRecipes/{id} { allow read: if staff(s); allow create,update: if owner(s)&&boExact(request.resource.data,['items'])&&request.resource.data.items is list&&request.resource.data.items.size()<=5; }
+   match /posMemberPlans/{id} { allow read: if staff(s); allow create,update: if owner(s)&&boPlan(request.resource.data); }
+   match /posMemberships/{id} { allow read: if staff(s); allow create,update: if staff(s)&&boMember(s,id,request.resource.data); allow delete: if owner(s); }
+   match /posSettings/points { allow read: if staff(s); allow create,update: if owner(s)&&boPointSettings(request.resource.data); }
+   match /posPoints/{id} {
+    allow read: if staff(s);
+    allow create: if staff(s)&&boPoints(s,id,request.resource.data,{'balance':0,'earned':0,'redeemed':0});
+    allow update: if staff(s)&&boPoints(s,id,request.resource.data,resource.data);
+   }
+   match /posPointMoves/{id} { allow read: if staff(s); allow create: if staff(s)&&boPointMove(s,id,request.resource.data); }
 
    allow read,write: if false;
    match /members/{uid} {
