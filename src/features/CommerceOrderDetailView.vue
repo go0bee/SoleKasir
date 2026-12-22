@@ -610,7 +610,7 @@ const stage = computed(() =>
               <span>Pembayaran bersih</span
               ><strong>{{ rupiah(order.paid) }}</strong>
             </div>
-            <div class="ws-total on-brand">
+            <div class="ws-total">
               <span>{{ order.balance ? "Sisa tagihan" : "Sudah lunas" }}</span
               ><strong>{{ rupiah(order.balance || order.total) }}</strong>
             </div>

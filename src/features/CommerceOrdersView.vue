@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
-import { ChevronDown, Filter, RefreshCw } from "lucide-vue-next";
+import { ChevronDown, Filter, Plus, RefreshCw } from "lucide-vue-next";
 import { listLocations, listPosOrders } from "../data/commerce";
 import type { Location, PosOrder, PosOrderFilters } from "../domain/commerce";
 import { dateTime, rupiah } from "../domain/business";
@@ -75,8 +75,11 @@ onMounted(() => load());
     <section class="page-heading">
       <div>
         <h1>Order</h1>
-        <p>Dari penerimaan sampai selesai, cukup satu tempat.</p>
+        <p>Semua barang pelanggan, dari diterima sampai diambil.</p>
       </div>
+      <RouterLink to="/orders/new" class="button"
+        ><Plus :size="18" />Buat order</RouterLink
+      >
     </section>
     <div class="ws-chips" role="group" aria-label="Saring status order">
       <button
@@ -177,20 +180,30 @@ onMounted(() => load());
         empty-text="Buat order pertama atau sesuaikan filter untuk melihat transaksi lain."
         @retry="load()"
         ><div class="co-results">
+          <div class="co-order co-order-head" aria-hidden="true">
+            <span>No. order</span><span>Pelanggan</span><span>Barang</span
+            ><span>Pengerjaan</span><span>Pembayaran</span><span>Total</span>
+          </div>
           <RouterLink
             v-for="order in rows"
             :key="order.id"
             :to="'/orders/' + order.id"
             class="co-order"
-            ><div class="co-order-main">
-              <strong>{{ order.customerName }}</strong>
+            ><div class="co-order-number">
+              <strong class="ws-mono">{{ order.number }}</strong
+              ><small>{{ dateTime(order.createdAt) }}</small>
+            </div>
+            <div class="co-order-main">
+              <strong>{{ order.customerName }}</strong
+              ><small>{{ order.outletName }}</small>
+            </div>
+            <div class="co-order-items">
               <span
                 >{{
                   order.lines.reduce((sum, line) => sum + line.quantity, 0)
                 }}
-                unit · {{ order.lines.map((line) => line.name).join(", ") }}</span
-              ><small>{{ order.outletName }} · {{ dateTime(order.createdAt) }}</small
-              ><small class="ws-mono">{{ order.number }}</small>
+                unit</span
+              ><small>{{ order.lines.map((line) => line.name).join(", ") }}</small>
             </div>
             <div class="co-order-status">
               <span
@@ -201,15 +214,20 @@ onMounted(() => load());
                 }"
                 >{{ posStatusLabel(order) }}</span
               ><small :class="{ late: late(order) }"
-                >{{ late(order) ? "Lewat estimasi" : "Estimasi" }}
+                >{{ late(order) ? "Lewat" : "Janji" }}
                 {{ dateTime(order.dueAt) }}</small
               >
             </div>
+            <div class="co-order-paid">
+              <span class="badge" :class="order.balance > 0 ? '' : 'green'">{{
+                order.balance > 0 ? "Belum lunas" : "Lunas"
+              }}</span
+              ><small v-if="order.balance > 0" class="due"
+                >Sisa {{ rupiah(order.balance) }}</small
+              >
+            </div>
             <div class="co-order-finance">
-              <strong>{{ rupiah(order.total) }}</strong
-              ><small :class="order.balance > 0 ? 'due' : 'paid'">{{
-                order.balance > 0 ? "Sisa " + rupiah(order.balance) : "Lunas"
-              }}</small>
+              <strong>{{ rupiah(order.total) }}</strong>
             </div></RouterLink
           >
         </div></AsyncState

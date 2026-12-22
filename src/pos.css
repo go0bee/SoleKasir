@@ -1,0 +1,733 @@
+/* Layar kasir: katalog di kiri, pesanan dan pembayaran di kanan. */
+.pos-page {
+  gap: 0;
+}
+.pos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 392px;
+  height: calc(100dvh - var(--bar) - 18px);
+  min-height: 480px;
+}
+.pos-catalog {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 18px 20px 28px;
+  overflow-y: auto;
+  min-width: 0;
+}
+.pos-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.pos-search > svg {
+  flex-shrink: 0;
+}
+.pos-search :is(input, select):not([type="checkbox"]) {
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+}
+.pos-search input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0 8px;
+}
+.pos-search input:focus,
+.pos-search select:focus {
+  box-shadow: none;
+}
+.pos-search:focus-within {
+  outline: 2px solid var(--ring);
+}
+.pos-search select {
+  width: auto;
+  max-width: 40%;
+  background: var(--border);
+}
+.pos-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--muted);
+}
+.pos-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.pos-tabs button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow);
+}
+.pos-tabs em {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 20px;
+}
+.pos-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--destructive);
+}
+.pos-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.pos-chips.wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.pos-chips button {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 4px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.pos-chips button:hover {
+  background: var(--accent);
+}
+.pos-chips button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.pos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 12px;
+}
+.pos-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 2px 10px;
+  min-height: 112px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+}
+.pos-card:hover {
+  border-color: var(--primary);
+}
+.pos-card strong,
+.pos-card small {
+  grid-column: 1 / -1;
+  align-self: start;
+}
+.pos-card strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.pos-card small {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.pos-card b {
+  align-self: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pos-card i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.pos-card:hover i {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.pos-empty {
+  padding: 56px 20px;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius);
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.pos-empty strong {
+  color: var(--foreground);
+}
+.pos-more {
+  justify-self: center;
+}
+
+/* Panel pesanan */
+.pos-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 12px;
+  margin-left: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.pos-panel-head {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+}
+.pos-panel-head .pos-tabs {
+  flex: 1;
+}
+.pos-sheet-close,
+.pos-bar {
+  display: none;
+}
+.pos-panel-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 12px 14px;
+}
+.pos-panel-body > * {
+  flex-shrink: 0;
+}
+.pos-block {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pos-customer {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+}
+.pos-customer > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pos-customer strong,
+.pos-customer small {
+  display: block;
+}
+.pos-customer strong {
+  font-weight: 600;
+}
+.pos-customer small {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.pos-fields {
+  display: grid;
+  gap: 14px;
+  padding: 12px;
+}
+.pos-customer + .pos-fields {
+  padding-top: 2px;
+}
+.pos :is(label, .pos-label) {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.pos-panel :is(input, select):not([type="checkbox"]) {
+  background: var(--muted);
+  border-color: transparent;
+}
+.pos-panel textarea {
+  min-height: 0;
+  background: var(--muted);
+  border-color: transparent;
+}
+.pos-panel :is(input, select, textarea):focus {
+  border-color: var(--ring);
+}
+.pos-field {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+.pos-field > .text-link {
+  justify-self: start;
+}
+.pos-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pos-subform {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius);
+}
+.pos-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pos-chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.pos-chosen small {
+  display: block;
+}
+.pos-lines-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pos-lines {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pos-lines li {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pos-lines li > div {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pos-lines strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.pos-lines .icon-button {
+  width: 36px;
+  height: 36px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.pos-lines p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pos-lines .pos-line-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.pos-line-total b {
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+.pos-cart-empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 26px 18px;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius);
+  background: var(--sidebar);
+  color: var(--muted-foreground);
+  text-align: center;
+  white-space: normal;
+}
+.pos-cart-empty strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.pos-cart-empty span {
+  font-size: 13px;
+}
+.pos-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pos-tiles button {
+  display: grid;
+  gap: 1px;
+  padding: 11px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  text-align: center;
+}
+.pos-tiles strong {
+  font-weight: 600;
+}
+.pos-tiles small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.pos-tiles button:hover {
+  border-color: var(--ring);
+}
+.pos-tiles button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.pos-foot {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+.pos-foot p,
+.pos-foot dl {
+  margin: 0;
+}
+.pos-breakdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.pos-breakdown span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pos-foot dl {
+  display: grid;
+  gap: 5px;
+}
+.pos-foot :is(dl div, .pos-total, .pos-change) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pos-foot dt {
+  color: var(--muted-foreground);
+}
+.pos-foot dd {
+  margin: 0;
+}
+.pos-foot .pos-total {
+  padding-top: 8px;
+  border-top: 1px dashed var(--input);
+}
+.pos-total strong {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.pos-submit {
+  min-height: 48px;
+}
+
+/* Jendela barang */
+.pos-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 800px;
+  max-height: min(90dvh, 720px);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  overflow: hidden;
+}
+.pos-dialog.single {
+  max-width: 460px;
+}
+.pos-dialog > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px 14px;
+}
+.pos-dialog h2 {
+  font-size: 19px;
+}
+.pos-dialog header p {
+  margin: 3px 0 0;
+  color: var(--muted-foreground);
+}
+.pos-dialog-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+  border-block: 1px solid var(--border);
+}
+.single .pos-dialog-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pos-dialog-fields,
+.pos-dialog-services {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 18px 22px;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+.pos-dialog-services {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+  border-left: 1px solid var(--border);
+}
+.pos-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pos-row .ws-stepper {
+  width: 150px;
+}
+.pos-service-list fieldset {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.pos-service-list legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pos-service {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.pos-service:hover {
+  background: var(--muted);
+}
+.pos-service:has(:checked) {
+  background: var(--primary-soft);
+}
+.pos-service b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.pos-service small {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.pos-dialog > .notice {
+  margin: 12px 22px 0;
+}
+.pos-dialog > footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+}
+.pos-dialog > footer p {
+  flex: 1;
+  margin: 0;
+}
+.pos-dialog footer span,
+.pos-dialog footer strong {
+  display: block;
+}
+.pos-dialog footer span {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.pos-dialog footer strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1180px) and (min-width: 1001px) {
+  .pos {
+    grid-template-columns: minmax(0, 1fr) 350px;
+  }
+}
+/* Tablet tegak dan ponsel: katalog penuh, pesanan dibuka dari bilah bawah. */
+@media (max-width: 1000px) {
+  .pos {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+  .pos-catalog {
+    padding: 14px 14px 96px;
+    overflow: visible;
+  }
+  .pos-panel {
+    display: none;
+  }
+  .pos-panel.open {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    margin: 0;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    border: 0;
+    border-radius: 0;
+  }
+  .pos-sheet-close {
+    display: inline-flex;
+  }
+  .pos-bar {
+    position: fixed;
+    right: 14px;
+    bottom: 16px;
+    left: 14px;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 8px 8px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    color: var(--foreground);
+    text-align: left;
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--foreground) 14%, transparent);
+  }
+  .pos-bar small,
+  .pos-bar strong {
+    display: block;
+    line-height: 1.3;
+  }
+  .pos-bar small {
+    color: var(--muted-foreground);
+  }
+  .pos-bar strong {
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+/* Menu samping masih ada di lebar ini; di bawahnya ada menu bawah. */
+@media (min-width: 961px) and (max-width: 1000px) {
+  .pos-bar {
+    left: 246px;
+  }
+  .folded .pos-bar {
+    left: 24px;
+  }
+}
+@media (max-width: 960px) {
+  .pos-bar {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .pos-catalog {
+    padding-bottom: 170px;
+  }
+}
+@media (max-width: 760px) {
+  .pos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .pos-card {
+    padding: 12px;
+  }
+  /* Kategori sudah ada sebagai pilihan di bawahnya. */
+  .pos-search select {
+    display: none;
+  }
+  .pos-backdrop {
+    align-items: flex-end;
+    padding: 24px 0 0;
+  }
+  .pos-dialog,
+  .pos-dialog.single {
+    max-width: none;
+    max-height: 92dvh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .pos-dialog-body {
+    display: block;
+    overflow-y: auto;
+  }
+  .pos-dialog-fields,
+  .pos-dialog-services {
+    padding: 16px 18px;
+    overflow: visible;
+  }
+  .pos-dialog-services {
+    display: grid;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+  .pos-dialog > header,
+  .pos-dialog > footer {
+    padding-inline: 18px;
+  }
+  .pos-dialog > footer {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}

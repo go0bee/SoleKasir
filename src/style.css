@@ -25,50 +25,50 @@
 
 /*
  * Nama token mengikuti shadcn/ui (https://ui.shadcn.com/docs/theming), nilainya milik SoleKasir.
- * Tiga permukaan: halaman terang, .on-brand (hijau tua: navigasi, total, halaman publik),
- * dan .on-light untuk kertas nota yang diletakkan di atas hijau tua.
+ * Tiga permukaan: halaman terang, .on-brand (biru tua: halaman publik dan masuk),
+ * dan .on-light untuk kertas nota yang diletakkan di atas biru tua.
  */
 :root,
 .on-light {
-  --background: #f6f8f6;
-  --foreground: #101a16;
+  --background: #fafafa;
+  --foreground: #0d1117;
   --card: #ffffff;
-  --card-foreground: #101a16;
+  --card-foreground: #0d1117;
   --popover: #ffffff;
-  --popover-foreground: #101a16;
-  --primary: #143c31;
-  --primary-hover: #1e5143;
-  --primary-foreground: #f7faf6;
-  --secondary: #eef2ef;
-  --secondary-foreground: #143c31;
-  --muted: #eef2ef;
-  --muted-foreground: #56635d;
-  --accent: #eef2ef;
-  --accent-foreground: #143c31;
-  --border: #dfe5e1;
-  --input: #c5cfc9;
-  --ring: #6f9485;
-  --sidebar: #f6f8f6;
-  --chart-1: #1f6b55;
+  --popover-foreground: #0d1117;
+  --primary: #0b68a6;
+  --primary-hover: #09578b;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f5;
+  --secondary-foreground: #0d1117;
+  --muted: #f3f4f5;
+  --muted-foreground: #5f666d;
+  --accent: #f3f4f5;
+  --accent-foreground: #0d1117;
+  --border: #e6e8ea;
+  --input: #d3d7da;
+  --ring: #5b9cc8;
+  --sidebar: #fafafa;
+  --chart-1: #0b68a6;
 }
 .on-brand {
-  --background: #0e2a22;
-  --foreground: #f3f7f3;
-  --card: #15372d;
-  --card-foreground: #f3f7f3;
-  --primary: #dbe8a4;
-  --primary-hover: #e8f2bd;
-  --primary-foreground: #0e2a22;
-  --secondary: #1b4338;
-  --secondary-foreground: #f3f7f3;
-  --muted: #1b4338;
-  --muted-foreground: #a9beb4;
-  --accent: #1b4338;
-  --accent-foreground: #f3f7f3;
+  --background: #0a2a43;
+  --foreground: #f4f8fb;
+  --card: #103852;
+  --card-foreground: #f4f8fb;
+  --primary: #a8dcff;
+  --primary-hover: #c6e8ff;
+  --primary-foreground: #0a2a43;
+  --secondary: #174663;
+  --secondary-foreground: #f4f8fb;
+  --muted: #174663;
+  --muted-foreground: #a9c0d0;
+  --accent: #174663;
+  --accent-foreground: #f4f8fb;
   --border: #ffffff1f;
   --input: #ffffff3d;
-  --ring: #dbe8a4;
-  --sidebar: #0e2a22;
+  --ring: #a8dcff;
+  --sidebar: #0a2a43;
 }
 .on-brand,
 .on-light {
@@ -78,8 +78,8 @@
   --destructive: #a8201a;
   --destructive-soft: #fdf3f1;
   --destructive-border: #f1c9c3;
-  --brand: #155b48;
-  --brand-foreground: #d6e88b;
+  --brand: #0b68a6;
+  --brand-foreground: #ffffff;
   /* Status order */
   --warn: #7d4b00;
   --warn-soft: #fdf7e6;
@@ -91,9 +91,12 @@
   --radius: 0.75rem;
   --radius-sm: calc(var(--radius) - 2px);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-pill: 999px;
+  --primary-soft: #e8f3fb;
+  --bar: 57px;
   --shadow-xs: none;
   --shadow: 0 1px 2px 0 #10241d0a;
-  --font: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+  --font: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, Consolas, monospace;
   font-family: var(--font);
   color: var(--foreground);
@@ -635,28 +638,6 @@ input[type="number"] {
 }
 .sidebar nav > a:hover {
   background: var(--accent);
-}
-.manage-label {
-  margin-top: 20px;
-}
-.sidebar-account {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 14px 8px;
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-}
-.sidebar-account strong {
-  display: block;
-  font-size: 14px;
-}
-.sidebar-account small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  margin-top: 2px;
 }
 .workspace {
   margin-left: 248px;
@@ -3234,7 +3215,6 @@ a.button {
 .login-help,
 .today,
 .connection,
-.sidebar-account small,
 .breadcrumb,
 .metric-label,
 .metric-card small,

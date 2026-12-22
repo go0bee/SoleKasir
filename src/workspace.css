@@ -1,22 +1,4 @@
-/* Komponen ruang kerja: navigasi samping, antrean, filter cepat, status, dan item order. */
-.sidebar .sidebar-create {
-  margin: 0 0 16px;
-}
-.sidebar .sidebar-account {
-  margin: auto -12px 0;
-  padding: 12px 16px;
-  background: var(--sidebar);
-  position: sticky;
-  bottom: 0;
-}
-.sidebar-account > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-}
-.sidebar-account:hover,
-.sidebar-account.active {
-  background: var(--muted);
-}
+/* Komponen ruang kerja: antrean, filter cepat, status, dan formulir. */
 .breadcrumb strong {
   font-size: 15px;
   font-weight: 600;
@@ -246,118 +228,6 @@
   border-radius: 50%;
   background: var(--primary);
 }
-
-/* Item pada form order */
-.ws-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 14px;
-}
-.ws-item {
-  display: grid;
-  gap: 16px;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-}
-.ws-item-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.ws-item-head .icon-button {
-  margin-left: auto;
-  border-color: transparent;
-  background: transparent;
-}
-.ws-item-head .icon-button:hover:not(:disabled) {
-  background: var(--destructive-soft);
-  color: var(--destructive);
-}
-.ws-options {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-.ws-options legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.ws-options > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-  gap: 10px;
-}
-.ws-option {
-  position: relative;
-  display: grid;
-  align-content: space-between;
-  gap: 10px;
-  min-height: 84px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  cursor: pointer;
-}
-.ws-option input:not([type="number"]) {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.ws-option small,
-label.ws-option > span {
-  color: var(--foreground);
-}
-.ws-option small {
-  color: var(--muted-foreground);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.ws-option:hover {
-  border-color: var(--ring);
-}
-.ws-option:has(:checked) {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-.ws-option:has(:checked) > :is(span, small) {
-  color: var(--primary-foreground);
-}
-.ws-option > svg {
-  position: absolute;
-  top: 14px;
-  right: 12px;
-  color: var(--primary-foreground);
-  visibility: hidden;
-}
-.ws-option:has(:checked) > svg {
-  visibility: visible;
-}
-.ws-option:has(:focus-visible) {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-.ws-option:has(:disabled) {
-  opacity: 0.5;
-}
-.ws-item-row {
-  display: grid;
-  grid-template-columns: 172px minmax(0, 1fr);
-  gap: 14px;
-}
 .ws-stepper {
   display: flex;
   border: 1px solid var(--input);
@@ -388,20 +258,6 @@ label.ws-option > span {
   box-shadow: none;
 }
 .ws-stepper input::-webkit-inner-spin-button {
-  display: none;
-}
-.ws-item-total {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-}
-.ws-item-total strong {
-  color: var(--foreground);
-  font-size: 15px;
-}
-.ws-mobile-total {
   display: none;
 }
 
@@ -449,46 +305,11 @@ label.ws-option > span {
   .ws-steps strong {
     font-size: 13px;
   }
-  .ws-item {
-    padding: 14px;
-  }
-  .ws-item-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  /* Total dan tombol simpan selalu terlihat di atas navigasi bawah. */
-  .ws-mobile-total {
-    position: fixed;
-    inset: auto 0 calc(65px + env(safe-area-inset-bottom));
-    z-index: 35;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 10px 18px;
-    background: var(--background);
-  }
-  .ws-mobile-total small {
-    display: block;
-    color: var(--muted-foreground);
-  }
-  .ws-mobile-total strong {
-    font-size: 19px;
-    font-variant-numeric: tabular-nums;
-  }
-  .has-mobile-total {
-    padding-bottom: 76px;
-  }
 }
 @media print {
   .ws-steps {
     display: none;
   }
-}
-
-/* Sejajar dengan kolom input, di bawah tinggi label. */
-.ws-pay-full {
-  align-self: start;
-  padding-top: 29px;
 }
 .login-nota {
   width: min(100%, 380px);
@@ -538,9 +359,6 @@ label.ws-option > span {
     min-width: 0;
     padding-inline: 6px;
   }
-  .ws-item-head .cm-tabs {
-    order: 3;
-  }
   .co-page .page-heading:has(> .co-actions) {
     flex-direction: column;
     align-items: stretch;
@@ -558,7 +376,6 @@ label.ws-option > span {
   .button,
   .ws-toolbar select,
   .ws-chips button,
-  .ws-option,
   input:not([type="checkbox"]),
   select {
     min-height: 44px;
@@ -616,39 +433,6 @@ label.ws-option > span {
   background: var(--background);
   border-color: var(--background);
 }
-.ws-cart {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 34vh;
-  overflow-y: auto;
-  border-block: 1px solid var(--border);
-}
-.ws-cart li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 14px;
-  padding-block: 12px;
-}
-.ws-cart li + li {
-  border-top: 1px solid var(--border);
-}
-.ws-cart strong {
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.ws-cart small {
-  grid-column: 1 / -1;
-  color: var(--muted-foreground);
-}
-.ws-submit {
-  justify-content: space-between;
-  min-height: 56px !important; /* mengalahkan tinggi minimum tombol umum */
-  padding-inline: 18px;
-}
-.ws-submit span {
-  font-variant-numeric: tabular-nums;
-}
 .ws-quick {
   display: flex;
   flex-wrap: wrap;
@@ -671,42 +455,7 @@ label.ws-option > span {
   border-color: var(--primary);
   color: var(--primary-foreground);
 }
-.ws-notes {
-  display: grid;
-  gap: 10px;
-}
-@media (max-width: 760px) {
-  .ws-options > div {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ws-option:has(:checked) > span {
-    padding-right: 18px;
-  }
-  .ws-pay-full {
-    padding-top: 0;
-  }
-}
 /* Tablet kasir: panel total tetap di samping, isian memakai lebar yang tersisa. */
-@media (min-width: 761px) and (max-width: 1180px) {
-  .co-form .co-section {
-    padding: 18px;
-  }
-  .co-form .ws-item {
-    padding: 14px;
-  }
-  .ws-options > div {
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  }
-  .ws-option:has(:checked) > span {
-    padding-right: 18px;
-  }
-  .ws-item-head .cm-tabs {
-    order: 3;
-  }
-  .ws-item-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 /* Pesan yang menghentikan pekerjaan kasir harus terlihat sebagai kesalahan. */
 .notice[role="alert"] {
   background: var(--destructive-soft);

@@ -16,6 +16,9 @@ import {
   Wallet,
   Store,
   Printer,
+  ShoppingCart,
+  PanelLeft,
+  ChevronDown,
 } from "lucide-vue-next";
 import { useSession } from "./stores/session";
 import { defaultSettings, dateTime } from "./domain/business";
@@ -118,6 +121,7 @@ const navigation = [
 ];
 // Desktop: pekerjaan harian dan pengelolaan toko dipisah, tanpa lewat menu "Lainnya".
 const daily = [
+  { to: "/orders/new", label: "Kasir", icon: ShoppingCart },
   { to: "/app", label: "Beranda", icon: House },
   { to: "/orders", label: "Order", icon: ClipboardList },
   { to: "/customers", label: "Pelanggan", icon: Users },
@@ -136,6 +140,26 @@ const manage = computed(() => [
     ? [{ to: "/settings", label: "Pengaturan", icon: SlidersHorizontal }]
     : []),
 ]);
+// Menu samping bisa dilipat; pilihannya diingat di perangkat ini.
+const sidebarKey = "solekasir:menu-lipat";
+const readFold = () => {
+  try {
+    return localStorage.getItem(sidebarKey) === "1";
+  } catch {
+    return false;
+  }
+};
+const folded = ref(readFold()),
+  dailyOpen = ref(true),
+  manageOpen = ref(true);
+function toggleSidebar() {
+  folded.value = !folded.value;
+  try {
+    localStorage.setItem(sidebarKey, folded.value ? "1" : "0");
+  } catch {
+    // Penyimpanan diblokir: menu tetap bisa dilipat untuk sesi ini.
+  }
+}
 const initials = computed(() =>
   (session.member?.name || session.user?.email || "S")
     .split(" ")
@@ -162,18 +186,25 @@ function active(to: string) {
   <div
     v-else-if="session.member && session.accessState === 'active'"
     class="app-shell"
+    :class="{ folded, 'is-pos': route.path === '/orders/new' }"
   >
-    <aside class="sidebar on-brand no-print">
+    <aside class="sidebar no-print">
       <RouterLink to="/app" class="brand"
         ><span class="brand-mark"><Footprints :size="22" /></span
         ><span
-          >{{ settings.name }}</span
+          >{{ settings.name }}<small>Kasir sepatu</small></span
         ></RouterLink
       >
-      <RouterLink to="/orders/new" class="button sidebar-create"
-        ><Plus :size="18" />Buat order</RouterLink
+      <button
+        type="button"
+        class="nav-label"
+        aria-controls="menu-harian"
+        :aria-expanded="dailyOpen"
+        @click="dailyOpen = !dailyOpen"
       >
-      <nav aria-label="Navigasi utama">
+        Harian<ChevronDown :size="15" />
+      </button>
+      <nav v-show="dailyOpen" id="menu-harian" aria-label="Navigasi utama">
         <RouterLink
           v-for="nav in daily"
           :key="nav.to"
@@ -183,8 +214,16 @@ function active(to: string) {
           ><component :is="nav.icon" :size="19" />{{ nav.label }}</RouterLink
         >
       </nav>
-      <span class="nav-label manage-label">Kelola toko</span>
-      <nav aria-label="Pengelolaan toko">
+      <button
+        type="button"
+        class="nav-label"
+        aria-controls="menu-toko"
+        :aria-expanded="manageOpen"
+        @click="manageOpen = !manageOpen"
+      >
+        Kelola toko<ChevronDown :size="15" />
+      </button>
+      <nav v-show="manageOpen" id="menu-toko" aria-label="Pengelolaan toko">
         <RouterLink
           v-for="nav in manage"
           :key="nav.to"
@@ -200,22 +239,19 @@ function active(to: string) {
           ><ShieldCheck :size="19" />Persetujuan langganan</RouterLink
         >
       </nav>
-      <RouterLink
-        to="/more"
-        class="sidebar-account"
-        :class="{ active: active('/more') }"
-        aria-label="Akun dan menu lainnya"
-      >
-        <span class="avatar">{{ initials }}</span
-        ><span
-          ><strong>{{ session.member?.name || "Tim toko" }}</strong
-          ><small>{{ session.owner ? "Pemilik toko" : "Kasir" }}</small></span
-        ><Menu :size="18" />
-      </RouterLink>
     </aside>
     <div class="workspace">
       <header class="topbar no-print">
         <div class="breadcrumb">
+          <button
+            type="button"
+            class="sidebar-toggle"
+            aria-label="Menu samping"
+            :aria-expanded="!folded"
+            @click="toggleSidebar"
+          >
+            <PanelLeft :size="18" />
+          </button>
           <strong>{{ route.meta.title }}</strong>
         </div>
         <div class="topbar-right">
@@ -224,9 +260,13 @@ function active(to: string) {
           ><span class="today desktop-only">{{
             dateTime(Date.now()).split(",")[0]
           }}</span
-          ><RouterLink to="/more" class="avatar small" aria-label="Akun Anda">{{
-            initials
-          }}</RouterLink>
+          ><RouterLink to="/more" class="topbar-account" aria-label="Akun Anda"
+            ><span class="avatar small">{{ initials }}</span
+            ><span class="desktop-only"
+              ><strong>{{ session.member?.name || "Tim toko" }}</strong
+              ><small>{{ session.owner ? "Pemilik toko" : "Kasir" }}</small></span
+            ></RouterLink
+          >
         </div>
       </header>
       <div v-if="!session.online" class="offline-banner no-print" role="alert">

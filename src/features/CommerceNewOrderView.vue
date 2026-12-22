@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Timestamp } from "firebase/firestore";
 import {
-  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
   Plus,
   Search,
+  ShoppingCart,
   Trash2,
-  Minus,
-  Check,
   UserRound,
+  X,
 } from "lucide-vue-next";
 import {
   listCatalog,
@@ -30,7 +41,6 @@ import type {
   CatalogEntry,
   DiscountInput,
   Location,
-  OrderLine,
   PosOrderInput,
   Promotion,
   Shift,
@@ -44,16 +54,21 @@ import {
   channelLabel,
   manualMethodLabel,
 } from "../lib/commerce-order-presentation";
+import { cashSuggestions, halfPayment } from "../lib/counter-shortcuts";
 import {
-  cashSuggestions,
-  halfPayment,
-  hasCondition,
-  itemConditions,
-  toggleCondition,
-} from "../lib/counter-shortcuts";
+  addProduct,
+  categoriesOf,
+  emptyLine,
+  filterCatalog,
+  lineFromEntry,
+  lineTotal,
+  maxLines,
+  type DraftLine,
+} from "../lib/pos-cart";
+import PosItemDialog from "../components/PosItemDialog.vue";
 import "../commerce-orders.css";
+import "../pos.css";
 
-type DraftLine = OrderLine & { catalogId: string };
 const router = useRouter(),
   route = useRoute(),
   task = useTask();
@@ -102,15 +117,6 @@ const dropPoints = computed(() =>
   locations.value.filter(
     (location) => location.kind === "drop_point" && location.active,
   ),
-);
-const services = computed(() =>
-  catalog.value.filter((entry) => entry.active && entry.kind === "service"),
-);
-const bundles = computed(() =>
-  catalog.value.filter((entry) => entry.active && entry.kind === "bundle"),
-);
-const products = computed(() =>
-  catalog.value.filter((entry) => entry.active && entry.kind === "product"),
 );
 const rawSubtotal = computed(() =>
   lines.value.reduce(
@@ -175,78 +181,95 @@ const change = computed(() =>
       )
     : 0,
 );
-function addLine(kind: OrderLine["kind"] = "service") {
-  if (lines.value.length >= 20) return;
-  lines.value.push({
-    id: crypto.randomUUID(),
-    kind,
-    name: "",
-    quantity: 1,
-    serviceIds: [],
-    serviceNames: [],
-    unitPrice: 0,
-    unitCost: 0,
-    notes: "",
-    catalogId: "",
-  });
-}
-function selectServices(line: DraftLine) {
-  const selected = services.value.filter((entry) =>
-    line.serviceIds.includes(entry.id),
-  );
-  line.serviceNames = selected.map((entry) => entry.name);
-  line.unitPrice = selected.reduce((sum, entry) => sum + entry.price, 0);
-  line.unitCost = selected.reduce((sum, entry) => sum + entry.cost, 0);
-}
-function selectCatalog(line: DraftLine) {
-  const entry = catalog.value.find(
-    (candidate) =>
-      candidate.id === line.catalogId && candidate.kind === line.kind,
-  );
-  if (!entry) {
-    line.serviceIds = [];
-    line.serviceNames = [];
-    line.unitPrice = 0;
-    line.unitCost = 0;
-    return;
-  }
-  line.unitPrice = entry.price;
-  line.unitCost = entry.cost;
-  line.serviceIds = line.kind === "bundle" ? [...entry.serviceIds] : [];
-  line.serviceNames = line.serviceIds.map(
-    (id) =>
-      catalog.value.find((service) => service.id === id)?.name ||
-      "Layanan paket",
-  );
-  if (line.kind === "product") line.name = entry.name;
-}
-const kinds: { value: OrderLine["kind"]; label: string }[] = [
+// Katalog di kiri: jenis, kategori, pencarian, dan jumlah kartu yang tampil.
+const kinds = [
   { value: "service", label: "Layanan" },
   { value: "bundle", label: "Paket" },
   { value: "product", label: "Produk" },
-];
-function setKind(line: DraftLine, kind: OrderLine["kind"]) {
-  if (line.kind === kind) return;
-  if (line.kind === "product") line.name = "";
-  line.kind = kind;
-  changeKind(line);
+] as const;
+const pageSize = 24;
+const kind = ref<CatalogEntry["kind"]>("service"),
+  category = ref(""),
+  query = ref(""),
+  shown = ref(pageSize);
+const kindEntries = computed(() =>
+  catalog.value.filter((entry) => entry.active && entry.kind === kind.value),
+);
+const categories = computed(() => categoriesOf(kindEntries.value));
+const found = computed(() =>
+  filterCatalog(kindEntries.value, query.value, category.value),
+);
+watch(kind, () => (category.value = ""));
+watch([kind, category, query], () => (shown.value = pageSize));
+
+// Panel pesanan di kanan. Di ponsel panel ini dibuka sebagai lembar penuh.
+const tab = ref<"order" | "payment">("order"),
+  sheet = ref(false),
+  detailsOpen = ref(true),
+  breakdown = ref(false),
+  dialog = ref<{ line: DraftLine; editing: boolean } | null>(null);
+const sheetClose = ref<HTMLButtonElement>(),
+  sheetOpener = ref<HTMLButtonElement>();
+const units = computed(() =>
+  lines.value.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0),
+);
+async function setSheet(open: boolean) {
+  sheet.value = open;
+  await nextTick();
+  (open ? sheetClose.value : sheetOpener.value)?.focus();
+}
+const wide = window.matchMedia("(min-width: 1001px)");
+const closeSheet = () => (sheet.value = false);
+onMounted(() => wide.addEventListener("change", closeSheet));
+onBeforeUnmount(() => wide.removeEventListener("change", closeSheet));
+
+function pick(entry: CatalogEntry) {
+  submitError.value = "";
+  tab.value = "order";
+  if (entry.kind === "product") {
+    const next = addProduct(lines.value, entry, crypto.randomUUID());
+    if (next.length > maxLines) tooMany();
+    else lines.value = next;
+    return;
+  }
+  if (lines.value.length >= maxLines) return tooMany();
+  dialog.value = {
+    line: lineFromEntry(crypto.randomUUID(), entry, catalog.value),
+    editing: false,
+  };
+}
+function tooMany() {
+  submitError.value = `Satu order memuat paling banyak ${maxLines} barang.`;
+}
+function addManual() {
+  if (lines.value.length >= maxLines) return tooMany();
+  dialog.value = { line: emptyLine(crypto.randomUUID()), editing: false };
+}
+function saveLine(line: DraftLine) {
+  const index = lines.value.findIndex((entry) => entry.id === line.id);
+  if (index < 0) lines.value.push(line);
+  else lines.value[index] = line;
+  dialog.value = null;
+}
+function clearLines() {
+  lines.value = [];
+}
+
+// Status bayar wajib dipilih; nominal lunas selalu mengikuti total terbaru.
+const payMode = ref<"" | "full" | "part" | "later">("");
+function choosePay(mode: "full" | "part" | "later") {
+  payMode.value = mode;
+  pay(
+    mode === "full"
+      ? calculation.value.total
+      : mode === "part"
+        ? halfPayment(calculation.value.total)
+        : 0,
+  );
 }
 function pay(amount: number) {
   initialPayment.value = amount;
   tendered.value = amount;
-}
-function changeQuantity(line: DraftLine, step: number) {
-  line.quantity = Math.min(
-    999,
-    Math.max(1, (Number(line.quantity) || 0) + step),
-  );
-}
-function changeKind(line: DraftLine) {
-  line.catalogId = "";
-  line.serviceIds = [];
-  line.serviceNames = [];
-  line.unitPrice = 0;
-  line.unitCost = 0;
 }
 async function load() {
   await task.run(async () => {
@@ -267,9 +290,15 @@ async function load() {
         "";
     if (route.query.customer)
       chooseCustomer(await getCustomer(String(route.query.customer)));
-    if (!lines.value.length) addLine();
   });
 }
+watch(
+  () => calculation.value.total,
+  (total) => {
+    if (payMode.value === "full") pay(total);
+  },
+);
+watch([tab, payMode, method], () => (submitError.value = ""));
 let shiftRequest = 0;
 async function refreshShift() {
   const id = outletId.value;
@@ -296,20 +325,45 @@ function chooseCustomer(value: Customer) {
   matches.value = [];
   searched.value = false;
   addingCustomer.value = false;
+  search.value = "";
   if (!deliveryAddress.value) deliveryAddress.value = value.address || "";
 }
+let customerRequest = 0,
+  customerTimer: ReturnType<typeof setTimeout> | undefined;
 async function findCustomer() {
-  if (searching.value) return;
+  clearTimeout(customerTimer);
+  const request = ++customerRequest;
   searching.value = true;
   customerError.value = "";
   try {
-    matches.value = (await listCustomers(search.value.trim())).rows;
+    const { rows } = await listCustomers(search.value.trim());
+    if (request !== customerRequest) return;
+    matches.value = rows;
     searched.value = true;
   } catch (error) {
-    customerError.value = errorText(error);
+    if (request === customerRequest) customerError.value = errorText(error);
   } finally {
-    searching.value = false;
+    if (request === customerRequest) searching.value = false;
   }
+}
+// Jeda singkat dan minimal dua huruf supaya tidak membaca database tiap ketukan.
+watch(search, (value) => {
+  clearTimeout(customerTimer);
+  customerRequest++;
+  searching.value = false;
+  searched.value = false;
+  matches.value = [];
+  if (value.trim().length > 1) customerTimer = setTimeout(findCustomer, 350);
+});
+onBeforeUnmount(() => {
+  clearTimeout(customerTimer);
+  customerRequest++;
+});
+function startCustomer() {
+  const value = search.value.trim();
+  if (/^[+\d][\d\s-]*$/.test(value)) customerDraft.phone = value;
+  else if (value) customerDraft.name = value;
+  addingCustomer.value = true;
 }
 async function createCustomer() {
   if (savingCustomer.value) return;
@@ -338,7 +392,9 @@ async function createCustomer() {
     savingCustomer.value = false;
   }
 }
+let stage: "order" | "payment" = "order";
 function input(): PosOrderInput {
+  stage = "order";
   if (!customer.value) throw new Error("Pilih pelanggan terlebih dahulu.");
   if (!outlets.value.some((outlet) => outlet.id === outletId.value))
     throw new Error(
@@ -354,6 +410,8 @@ function input(): PosOrderInput {
   const timestamp = Date.parse(`${dueDate.value}T${dueTime.value}:00+07:00`);
   if (!Number.isFinite(timestamp) || timestamp < Date.now() - 60000)
     throw new Error("Pilih estimasi selesai yang belum lewat.");
+  if (!lines.value.length)
+    throw new Error("Pilih layanan atau produk dari katalog dulu.");
   const cleanedLines = lines.value.map(({ catalogId, ...line }) => {
     if (line.kind === "service" && !line.serviceIds.length)
       throw new Error(
@@ -370,6 +428,9 @@ function input(): PosOrderInput {
       unitCost: Number(line.unitCost),
     };
   });
+  stage = "payment";
+  if (!payMode.value)
+    throw new Error("Pilih status bayar: lunas, DP, atau nanti.");
   const calculated = calculatePosTotals(
     cleanedLines,
     discountInput.value,
@@ -385,6 +446,8 @@ function input(): PosOrderInput {
       "Pilih promo yang berlaku untuk subtotal dan tanggal hari ini.",
     );
   posMoney(Number(initialPayment.value), "Pembayaran awal");
+  if (payMode.value === "part" && !Number(initialPayment.value))
+    throw new Error("Isi nominal DP lebih dari 0.");
   if (Number(initialPayment.value) > calculated.total)
     throw new Error("Pembayaran awal melebihi total tagihan.");
   if (initialPayment.value > 0 && method.value === "tunai") {
@@ -422,7 +485,9 @@ function review() {
     input();
     confirmation.value = true;
   } catch (error) {
-    submitError.value = errorText(error);
+    tab.value = stage;
+    if (stage === "order") detailsOpen.value = true;
+    void nextTick(() => (submitError.value = errorText(error)));
   }
 }
 async function submit() {
@@ -443,691 +508,673 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="co-page">
-    <section class="page-heading">
-      <div>
-        <RouterLink to="/orders" class="text-link"
-          ><ArrowLeft :size="16" /> Kembali ke order</RouterLink
-        >
-        <h1>Buat order</h1>
-        <p>Satu nota untuk semua barang, layanan, dan produk.</p>
-      </div>
-    </section>
+  <div class="co-page pos-page">
+    <h1 class="sr-only">Kasir</h1>
     <AsyncState
       :loading="task.busy.value"
       :error="task.error.value"
       @retry="load"
     >
-      <form class="co-layout co-form has-mobile-total" @submit.prevent="review">
-        <div class="co-main">
-          <section class="panel co-section">
-            <div class="co-title">
-              <span class="co-number">1</span>
-              <h2>Pelanggan</h2>
-            </div>
-            <div v-if="customer" class="co-selected-customer">
-              <div>
-                <strong>{{ customer.name }}</strong>
-                <p>{{ customer.phone }}</p>
-                <p v-if="customer.address">{{ customer.address }}</p>
-                <small v-if="customer.labels?.length">{{
-                  customer.labels.join(" · ")
-                }}</small>
-              </div>
-              <button
-                type="button"
-                class="button secondary"
-                @click="customer = undefined"
-              >
-                Ganti
-              </button>
-            </div>
-            <template v-else
-              ><div class="co-actions">
-                <input
-                  v-model="search"
-                  placeholder="Cari nama atau nomor WhatsApp"
-                  aria-label="Cari pelanggan"
-                  @keydown.enter.prevent="findCustomer"
-                /><button
-                  type="button"
-                  class="button secondary"
-                  :disabled="searching"
-                  @click="findCustomer"
-                >
-                  <Search :size="18" />{{ searching ? "Mencari…" : "Cari" }}
-                </button>
-              </div>
-              <div v-if="matches.length" class="co-matches">
-                <button
-                  v-for="match in matches"
-                  :key="match.id"
-                  type="button"
-                  class="co-match"
-                  @click="chooseCustomer(match)"
-                >
-                  <strong>{{ match.name }}</strong
-                  ><small
-                    >{{ match.phone
-                    }}<span v-if="match.address">
-                      · {{ match.address }}</span
-                    ></small
-                  >
-                </button>
-              </div>
-              <p v-else-if="searched" class="co-note">
-                Pelanggan belum ditemukan. Tambahkan pelanggan baru di bawah.
-              </p>
-              <button
-                type="button"
-                class="text-link"
-                @click="addingCustomer = !addingCustomer"
-              >
-                <Plus :size="16" />{{
-                  addingCustomer ? "Tutup form pelanggan" : "Pelanggan baru"
-                }}
-              </button>
-              <div v-if="addingCustomer" class="co-fields">
-                <label
-                  >Nama pelanggan<input
-                    v-model="customerDraft.name"
-                    maxlength="160" /></label
-                ><label
-                  >Nomor WhatsApp<input
-                    v-model="customerDraft.phone"
-                    inputmode="tel"
-                    placeholder="08…" /></label
-                ><label class="co-full"
-                  >Alamat <small class="field-help">Opsional</small
-                  ><textarea
-                    v-model="customerDraft.address"
-                    maxlength="1000"
-                  /></label
-                ><label class="co-full"
-                  >Label khusus
-                  <small class="field-help"
-                    >Pisahkan dengan koma, misalnya VIP, langganan</small
-                  ><input
-                    v-model="customerDraft.labels"
-                    maxlength="300" /></label
-                ><button
-                  class="button secondary"
-                  type="button"
-                  :disabled="savingCustomer"
-                  @click="createCustomer"
-                >
-                  <UserRound :size="17" />{{
-                    savingCustomer ? "Menyimpan…" : "Simpan pelanggan"
-                  }}
-                </button>
-              </div>
-            </template>
-            <p v-if="customerError" class="notice" role="alert">
-              {{ customerError }}
-            </p>
-          </section>
-
-          <section class="panel co-section">
-            <div class="co-title">
-              <span class="co-number">2</span>
-              <h2>Penerimaan & estimasi</h2>
-            </div>
-            <p v-if="!outlets.length" class="notice">
-              Belum ada outlet aktif.
-              <RouterLink to="/locations" class="text-link"
-                >Kelola outlet</RouterLink
-              >
-            </p>
-            <div class="co-fields">
-              <label
-                >Outlet<select v-model="outletId" required>
-                  <option value="" disabled>Pilih outlet</option>
-                  <option
-                    v-for="outlet in outlets"
-                    :key="outlet.id"
-                    :value="outlet.id"
-                  >
-                    {{ outlet.name }}
-                  </option>
-                </select></label
-              ><label
-                >Jalur pesanan<select v-model="channel">
-                  <option value="outlet">Datang ke outlet</option>
-                  <option value="pickup_delivery">Antar jemput</option>
-                  <option value="drop_point">Drop point</option>
-                </select></label
-              ><label v-if="channel === 'drop_point'" class="co-full"
-                >Drop point<select v-model="dropPointId" required>
-                  <option value="" disabled>Pilih drop point</option>
-                  <option
-                    v-for="point in dropPoints"
-                    :key="point.id"
-                    :value="point.id"
-                  >
-                    {{ point.name }}
-                  </option></select
-                ><small v-if="!dropPoints.length" class="field-help"
-                  >Belum ada drop point aktif. Tambahkan lewat menu
-                  Outlet.</small
-                ></label
-              ><template v-if="channel === 'pickup_delivery'"
-                ><label class="co-full"
-                  >Alamat antar jemput<textarea
-                    v-model="deliveryAddress"
-                    required
-                    maxlength="1000"
-                  /></label
-                ><label
-                  >Biaya antar jemput (Rp)<input
-                    v-model.number="deliveryFee"
-                    type="number"
-                    min="0"
-                    max="100000000"
-                    step="1"
-                    required /></label
-              ></template>
-            </div>
-            <div>
-              <p class="co-note" style="margin-bottom: 8px">
-                Estimasi selesai untuk seluruh order
-              </p>
-              <div class="co-pills">
-                <button
-                  v-for="days in [0, 1, 3, 7]"
-                  :key="days"
-                  type="button"
-                  class="co-pill"
-                  :class="{
-                    active: dueDate === dateKey(Date.now() + days * 86400000),
-                  }"
-                  @click="dueDate = dateKey(Date.now() + days * 86400000)"
-                >
-                  {{ days === 0 ? "Hari ini" : days + " hari" }}
-                </button>
-              </div>
-            </div>
-            <div class="co-fields">
-              <label
-                >Tanggal selesai<input
-                  v-model="dueDate"
-                  type="date"
-                  required /></label
-              ><label
-                >Waktu selesai (WIB)<input
-                  v-model="dueTime"
-                  type="time"
-                  required
-              /></label>
-            </div>
-          </section>
-
-          <section class="panel co-section">
-            <div class="panel-heading">
-              <div class="co-title">
-                <span class="co-number">3</span>
-                <div>
-                  <h2>Barang & layanan</h2>
-                  <p>
-                    {{ lines.length }} dari maksimal 20 item
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div v-if="!catalog.length" class="notice">
-              Katalog masih kosong.
+      <form class="pos" novalidate @submit.prevent="review">
+        <section
+          class="pos-catalog"
+          aria-label="Katalog"
+          :inert="sheet || undefined"
+        >
+          <div class="pos-search">
+            <Search :size="18" /><input
+              v-model="query"
+              type="search"
+              placeholder="Ketik nama layanan atau produk"
+              aria-label="Cari di katalog"
+              @keydown.enter.prevent
+            /><select
+              v-if="categories.length"
+              v-model="category"
+              aria-label="Kategori katalog"
+            >
+              <option value="">Semua</option>
+              <option v-for="name in categories" :key="name" :value="name">
+                {{ name }}
+              </option>
+            </select>
+          </div>
+          <div class="pos-tabs" role="group" aria-label="Jenis katalog">
+            <button
+              v-for="entry in kinds"
+              :key="entry.value"
+              type="button"
+              :aria-pressed="kind === entry.value"
+              @click="kind = entry.value"
+            >
+              {{ entry.label }}
+            </button>
+          </div>
+          <div
+            v-if="categories.length"
+            class="pos-chips"
+            role="group"
+            aria-label="Saring kategori"
+          >
+            <button
+              type="button"
+              :aria-pressed="!category"
+              @click="category = ''"
+            >
+              Semua</button
+            ><button
+              v-for="name in categories"
+              :key="name"
+              type="button"
+              :aria-pressed="category === name"
+              @click="category = name"
+            >
+              {{ name }}
+            </button>
+          </div>
+          <div v-if="found.length" class="pos-grid">
+            <button
+              v-for="entry in found.slice(0, shown)"
+              :key="entry.id"
+              type="button"
+              class="pos-card"
+              :title="entry.name"
+              @click="pick(entry)"
+            >
+              <strong>{{ entry.name }}</strong
+              ><small>{{ entry.category || "Tanpa kategori" }}</small
+              ><b>{{ rupiah(entry.price) }}</b
+              ><i aria-hidden="true"><Plus :size="17" /></i>
+            </button>
+          </div>
+          <div v-else class="pos-empty">
+            <strong>{{
+              kindEntries.length ? "Tidak ada yang cocok" : "Katalog masih kosong"
+            }}</strong>
+            <p v-if="kindEntries.length">Coba kata atau kategori lain.</p>
+            <p v-else>
+              Isi dulu lewat
               <RouterLink to="/catalog" class="text-link"
-                >Tambahkan layanan, bundling, atau produk</RouterLink
+                >Katalog & promosi</RouterLink
+              >.
+            </p>
+          </div>
+          <button
+            v-if="found.length > shown"
+            type="button"
+            class="button secondary pos-more"
+            @click="shown += pageSize"
+          >
+            Tampilkan {{ Math.min(pageSize, found.length - shown) }} lagi
+          </button>
+        </section>
+
+        <aside
+          class="pos-panel"
+          :class="{ open: sheet }"
+          aria-label="Pesanan"
+          @keydown.esc="sheet && setSheet(false)"
+        >
+          <div class="pos-panel-head">
+            <div class="pos-tabs" role="group" aria-label="Langkah transaksi">
+              <button
+                type="button"
+                :aria-pressed="tab === 'order'"
+                @click="tab = 'order'"
               >
-              sebelum membuat order.
+                Pesanan<em v-if="lines.length">{{ lines.length }}</em></button
+              ><button
+                type="button"
+                :aria-pressed="tab === 'payment'"
+                @click="tab = 'payment'"
+              >
+                Pembayaran<i v-if="!payMode" class="pos-dot"
+                  ><span class="sr-only">belum diisi</span></i
+                >
+              </button>
             </div>
-            <ol v-else class="ws-items">
-              <li v-for="(line, index) in lines" :key="line.id" class="ws-item">
-                <div class="ws-item-head">
-                  <strong>Item {{ index + 1 }}</strong>
-                  <div
-                    class="cm-tabs"
-                    role="group"
-                    :aria-label="'Jenis item ' + (index + 1)"
-                  >
-                    <button
-                      v-for="kind in kinds"
-                      :key="kind.value"
-                      type="button"
-                      :aria-pressed="line.kind === kind.value"
-                      @click="setKind(line, kind.value)"
-                    >
-                      {{ kind.label }}
-                    </button>
-                  </div>
+            <button
+              ref="sheetClose"
+              type="button"
+              class="icon-button pos-sheet-close"
+              aria-label="Kembali ke katalog"
+              @click="setSheet(false)"
+            >
+              <X :size="19" />
+            </button>
+          </div>
+
+          <div v-show="tab === 'order'" class="pos-panel-body">
+            <section class="pos-block">
+              <button
+                type="button"
+                class="pos-customer"
+                :aria-expanded="detailsOpen"
+                @click="detailsOpen = !detailsOpen"
+              >
+                <span class="avatar"><UserRound :size="18" /></span
+                ><span
+                  ><strong>{{ customer?.name || "Pilih pelanggan" }}</strong
+                  ><small>{{
+                    customer
+                      ? customer.phone + " · selesai " + dateTime(dueAt)
+                      : "Data ini wajib sebelum order disimpan"
+                  }}</small></span
+                ><ChevronUp v-if="detailsOpen" :size="17" /><ChevronDown
+                  v-else
+                  :size="17"
+                />
+              </button>
+              <div v-if="detailsOpen" class="pos-fields">
+                <div v-if="customer" class="pos-chosen">
+                  <p>
+                    {{ customer.address || "Alamat belum dicatat"
+                    }}<small v-if="customer.labels?.length">{{
+                      customer.labels.join(" · ")
+                    }}</small>
+                  </p>
                   <button
                     type="button"
-                    class="icon-button"
-                    :aria-label="'Hapus item ' + (index + 1)"
-                    :disabled="lines.length === 1"
-                    @click="lines.splice(index, 1)"
+                    class="button secondary"
+                    @click="customer = undefined"
                   >
-                    <Trash2 :size="18" />
+                    Ganti
                   </button>
                 </div>
-                <label v-if="line.kind !== 'product'"
-                  >Nama barang<input
-                    v-model="line.name"
-                    required
-                    maxlength="160"
-                    placeholder="Contoh: Nike Air Force 1 putih"
-                /></label>
-                <fieldset v-if="line.kind === 'service'" class="ws-options">
-                  <legend>Layanan, boleh lebih dari satu</legend>
-                  <div>
-                    <label
-                      v-for="service in services"
-                      :key="service.id"
-                      class="ws-option"
-                      ><input
-                        v-model="line.serviceIds"
-                        type="checkbox"
-                        :value="service.id"
-                        :disabled="
-                          !line.serviceIds.includes(service.id) &&
-                          line.serviceIds.length >= 10
-                        "
-                        @change="selectServices(line)"
-                      /><span>{{ service.name }}</span><Check :size="17" /><small>{{ rupiah(service.price) }}</small></label
-                    >
-                  </div>
-                  <p v-if="!services.length" class="co-note">
-                    Belum ada layanan aktif di katalog.
+                <template v-else>
+                  <label
+                    >Pelanggan<input
+                      v-model="search"
+                      type="search"
+                      autocomplete="off"
+                      placeholder="Nama atau nomor WhatsApp"
+                      @keydown.enter.prevent="findCustomer"
+                  /></label>
+                  <p v-if="searching" class="co-note" role="status">
+                    Mencari pelanggan…
                   </p>
-                </fieldset>
-                <fieldset v-else class="ws-options">
-                  <legend>
-                    {{ line.kind === "bundle" ? "Paket" : "Produk" }}
-                  </legend>
-                  <div>
-                    <label
-                      v-for="entry in line.kind === 'bundle'
-                        ? bundles
-                        : products"
-                      :key="entry.id"
-                      class="ws-option"
-                      ><input
-                        v-model="line.catalogId"
-                        type="radio"
-                        :name="'katalog-' + line.id"
-                        :value="entry.id"
-                        required
-                        @change="selectCatalog(line)"
-                      /><span>{{ entry.name }}</span><Check :size="17" /><small>{{ rupiah(entry.price) }}</small></label
+                  <div v-if="matches.length" class="co-matches">
+                    <button
+                      v-for="match in matches"
+                      :key="match.id"
+                      type="button"
+                      class="co-match"
+                      @click="chooseCustomer(match)"
                     >
+                      <strong>{{ match.name }}</strong
+                      ><small>{{ match.phone }}</small>
+                    </button>
                   </div>
                   <p
-                    v-if="!(line.kind === 'bundle' ? bundles : products).length"
+                    v-else-if="searched && !searching"
                     class="co-note"
+                    role="status"
                   >
-                    Belum ada {{ line.kind === "bundle" ? "paket" : "produk" }}
-                    aktif di katalog.
+                    Nama atau nomor itu belum terdaftar.
                   </p>
-                  <p
-                    v-if="line.kind === 'bundle' && line.serviceNames.length"
-                    class="co-note"
+                  <button
+                    v-if="!addingCustomer"
+                    type="button"
+                    class="text-link"
+                    @click="startCustomer"
                   >
-                    Termasuk {{ line.serviceNames.join(", ") }}.
-                  </p>
-                </fieldset>
-                <div class="ws-item-row">
-                  <label :for="'jumlah-' + line.id"
-                    >Jumlah
-                    <div class="ws-stepper">
+                    <Plus :size="16" />Daftarkan pelanggan
+                  </button>
+                  <div v-else class="pos-subform">
+                    <label
+                      >Nama<input
+                        v-model="customerDraft.name"
+                        maxlength="160" /></label
+                    ><label
+                      >Nomor WhatsApp<input
+                        v-model="customerDraft.phone"
+                        inputmode="tel"
+                        placeholder="08…" /></label
+                    ><label
+                      >Alamat (boleh kosong)<textarea
+                        v-model="customerDraft.address"
+                        rows="2"
+                        maxlength="1000"
+                      ></textarea></label
+                    ><label
+                      >Label, pisahkan dengan koma<input
+                        v-model="customerDraft.labels"
+                        maxlength="300"
+                        placeholder="VIP, langganan"
+                    /></label>
+                    <div class="pos-actions">
                       <button
                         type="button"
-                        :aria-label="'Kurangi jumlah item ' + (index + 1)"
-                        :disabled="line.quantity <= 1"
-                        @click.prevent="changeQuantity(line, -1)"
+                        class="button secondary"
+                        @click="addingCustomer = false"
                       >
-                        <Minus :size="16" /></button
-                      ><input
-                        :id="'jumlah-' + line.id"
-                        v-model.number="line.quantity"
-                        type="number"
-                        required
-                        min="1"
-                        max="999"
-                        step="1"
-                        inputmode="numeric"
-                      /><button
+                        Batal</button
+                      ><button
                         type="button"
-                        :aria-label="'Tambah jumlah item ' + (index + 1)"
-                        :disabled="line.quantity >= 999"
-                        @click.prevent="changeQuantity(line, 1)"
+                        class="button"
+                        :disabled="savingCustomer"
+                        @click="createCustomer"
                       >
-                        <Plus :size="16" />
-                      </button></div></label
+                        {{ savingCustomer ? "Menyimpan…" : "Simpan pelanggan" }}
+                      </button>
+                    </div>
+                  </div>
+                </template>
+                <p v-if="customerError" class="notice" role="alert">
+                  {{ customerError }}
+                </p>
+                <p v-if="!outlets.length" class="notice">
+                  Belum ada outlet aktif.
+                  <RouterLink to="/locations" class="text-link"
+                    >Kelola outlet</RouterLink
+                  >
+                </p>
+                <label v-else
+                  >Outlet<select v-model="outletId">
+                    <option value="" disabled>Pilih outlet</option>
+                    <option
+                      v-for="outlet in outlets"
+                      :key="outlet.id"
+                      :value="outlet.id"
+                    >
+                      {{ outlet.name }}
+                    </option>
+                  </select></label
+                >
+                <label
+                  >Barang diterima lewat<select v-model="channel">
+                    <option value="outlet">Datang ke outlet</option>
+                    <option value="pickup_delivery">Antar jemput</option>
+                    <option value="drop_point">Drop point</option>
+                  </select></label
+                >
+                <label v-if="channel === 'drop_point'"
+                  >Drop point<select v-model="dropPointId">
+                    <option value="" disabled>Pilih drop point</option>
+                    <option
+                      v-for="point in dropPoints"
+                      :key="point.id"
+                      :value="point.id"
+                    >
+                      {{ point.name }}
+                    </option></select
+                  ><small v-if="!dropPoints.length" class="field-help"
+                    >Tambahkan drop point lewat menu Outlet.</small
+                  ></label
+                >
+                <template v-if="channel === 'pickup_delivery'"
                   ><label
-                    >Harga per unit (Rp)<input
-                      v-model.number="line.unitPrice"
+                    >Alamat jemput<textarea
+                      v-model="deliveryAddress"
+                      rows="2"
+                      maxlength="1000"
+                    ></textarea></label
+                  ><label
+                    >Ongkos antar jemput (Rp)<input
+                      v-model.number="deliveryFee"
                       type="number"
-                      required
                       min="0"
                       max="100000000"
                       step="1"
-                      inputmode="numeric" /></label>
-                </div>
-                <div class="ws-notes">
-                  <label
-                    >Kondisi dan catatan barang<input
-                      v-model="line.notes"
-                      maxlength="1000"
-                      placeholder="Ketuk pilihan di bawah atau ketik sendiri"
-                  /></label>
+                      inputmode="numeric" /></label
+                ></template>
+                <div class="pos-field">
+                  <span class="pos-label">Janji selesai</span>
                   <div
-                    v-if="line.kind !== 'product'"
-                    class="ws-quick"
+                    class="pos-chips wrap"
                     role="group"
-                    :aria-label="'Kondisi barang item ' + (index + 1)"
+                    aria-label="Pilihan cepat janji selesai"
                   >
                     <button
-                      v-for="condition in itemConditions"
-                      :key="condition"
+                      v-for="days in [0, 1, 3, 7]"
+                      :key="days"
                       type="button"
-                      :aria-pressed="hasCondition(line.notes, condition)"
-                      @click="line.notes = toggleCondition(line.notes, condition)"
+                      :aria-pressed="
+                        dueDate === dateKey(Date.now() + days * 86400000)
+                      "
+                      @click="dueDate = dateKey(Date.now() + days * 86400000)"
                     >
-                      {{ condition }}
+                      {{
+                        days === 0
+                          ? "Hari ini"
+                          : days === 1
+                            ? "Besok"
+                            : days + " hari"
+                      }}
+                    </button>
+                  </div>
+                  <div class="pos-pair">
+                    <input
+                      v-model="dueDate"
+                      type="date"
+                      aria-label="Tanggal selesai"
+                    /><input
+                      v-model="dueTime"
+                      type="time"
+                      aria-label="Jam selesai (WIB)"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <template v-if="lines.length">
+              <div class="pos-lines-head">
+                <span class="pos-label">Barang ({{ lines.length }})</span
+                ><button type="button" class="text-link" @click="clearLines">
+                  Hapus semua
+                </button>
+              </div>
+              <ul class="pos-lines">
+                <li v-for="line in lines" :key="line.id">
+                  <div>
+                    <strong>{{ line.name }}</strong
+                    ><button
+                      type="button"
+                      class="icon-button"
+                      :aria-label="'Ubah ' + line.name"
+                      @click="dialog = { line, editing: true }"
+                    >
+                      <Pencil :size="16" /></button
+                    ><button
+                      type="button"
+                      class="icon-button"
+                      :aria-label="'Hapus ' + line.name"
+                      @click="
+                        lines = lines.filter((entry) => entry.id !== line.id)
+                      "
+                    >
+                      <Trash2 :size="16" />
+                    </button>
+                  </div>
+                  <p>
+                    {{
+                      line.kind === "product"
+                        ? "Produk"
+                        : line.serviceNames.join(", ")
+                    }}
+                  </p>
+                  <p v-if="line.notes">{{ line.notes }}</p>
+                  <p class="pos-line-total">
+                    <span>{{ line.quantity }} × {{ rupiah(line.unitPrice) }}</span
+                    ><b>{{ rupiah(lineTotal(line)) }}</b>
+                  </p>
+                </li>
+              </ul>
+              <button
+                type="button"
+                class="button dashed full"
+                @click="addManual"
+              >
+                <Plus :size="17" />Barang lain
+              </button>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="pos-cart-empty"
+              @click="addManual"
+            >
+              <ShoppingCart :size="22" /><strong>Belum ada barang</strong
+              ><span>Ketuk kartu di katalog, atau ketuk di sini.</span>
+            </button>
+          </div>
+
+          <div v-show="tab === 'payment'" class="pos-panel-body">
+            <section class="pos-block pos-fields">
+              <div class="pos-field">
+                <span class="pos-label">Status bayar</span>
+                <div class="pos-tiles" role="group" aria-label="Status bayar">
+                  <button
+                    type="button"
+                    :aria-pressed="payMode === 'full'"
+                    @click="choosePay('full')"
+                  >
+                    <strong>Lunas</strong><small>Seluruh tagihan</small></button
+                  ><button
+                    type="button"
+                    :aria-pressed="payMode === 'part'"
+                    @click="choosePay('part')"
+                  >
+                    <strong>DP</strong><small>Sebagian dulu</small></button
+                  ><button
+                    type="button"
+                    :aria-pressed="payMode === 'later'"
+                    @click="choosePay('later')"
+                  >
+                    <strong>Nanti</strong><small>Saat diambil</small>
+                  </button>
+                </div>
+              </div>
+              <label v-if="payMode === 'part'"
+                >Nominal DP (Rp)<input
+                  v-model.number="initialPayment"
+                  type="number"
+                  min="1"
+                  :max="calculation.total"
+                  step="1"
+                  inputmode="numeric"
+                  @input="tendered = initialPayment"
+              /></label>
+              <template v-if="payMode === 'full' || payMode === 'part'">
+                <div class="pos-field">
+                  <span class="pos-label">Cara bayar</span>
+                  <div
+                    class="pos-chips wrap"
+                    role="group"
+                    aria-label="Cara bayar"
+                  >
+                    <button
+                      v-for="entry in paymentMethods"
+                      :key="entry.value"
+                      type="button"
+                      :aria-pressed="method === entry.value"
+                      @click="method = entry.value"
+                    >
+                      {{ entry.label }}
                     </button>
                   </div>
                 </div>
-                <p class="ws-item-total">
-                  <span
-                    >{{ line.quantity || 0 }} ×
-                    {{ rupiah(Number(line.unitPrice) || 0) }}</span
-                  ><strong>{{
-                    rupiah(
-                      (Number(line.quantity) || 0) *
-                        (Number(line.unitPrice) || 0),
-                    )
-                  }}</strong>
+                <template v-if="method === 'tunai'">
+                  <label
+                    >Uang diterima (Rp)<input
+                      v-model.number="tendered"
+                      type="number"
+                      :min="initialPayment"
+                      max="100000000"
+                      step="1"
+                      inputmode="numeric"
+                  /></label>
+                  <div
+                    v-if="initialPayment > 0"
+                    class="pos-chips wrap"
+                    role="group"
+                    aria-label="Uang diterima"
+                  >
+                    <button
+                      v-for="amount in cashSuggestions(Number(initialPayment))"
+                      :key="amount"
+                      type="button"
+                      :aria-pressed="tendered === amount"
+                      @click="tendered = amount"
+                    >
+                      {{
+                        amount === Number(initialPayment)
+                          ? "Uang pas"
+                          : rupiah(amount)
+                      }}
+                    </button>
+                  </div>
+                  <p class="notice compact" role="status">
+                    {{
+                      shiftBusy
+                        ? "Memeriksa shift kasir…"
+                        : shift
+                          ? "Shift kasir terbuka. Uang ini masuk hitungan laci."
+                          : "Shift kasir outlet ini belum dibuka."
+                    }}
+                    <template v-if="!shiftBusy && !shift"
+                      ><RouterLink
+                        to="/shifts"
+                        target="_blank"
+                        rel="noopener"
+                        class="text-link"
+                        >Buka shift</RouterLink
+                      >
+                      <button
+                        type="button"
+                        class="text-link"
+                        @click="refreshShift"
+                      >
+                        Periksa lagi
+                      </button></template
+                    >
+                  </p>
+                  <p v-if="shiftError" class="notice" role="alert">
+                    {{ shiftError }}
+                  </p>
+                </template>
+                <p v-else class="co-note">
+                  Pencatatan manual. Pastikan dana sudah masuk sebelum disimpan.
                 </p>
-              </li>
-            </ol>
-            <div class="co-actions">
-              <button
-                type="button"
-                class="button secondary"
-                :disabled="lines.length >= 20"
-                @click="addLine()"
-              >
-                <Plus :size="17" />Tambah item
-              </button>
-            </div>
-          </section>
-
-          <section class="panel co-section">
-            <div class="co-title">
-              <span class="co-number">4</span>
-              <h2>Diskon & pembayaran</h2>
-            </div>
-            <label
-              >Diskon<select v-model="discountMode">
-                <option value="none">Tanpa diskon</option>
-                <option value="manual">Diskon manual</option>
-                <option value="promotion">Pakai promo</option>
-              </select></label
-            >
-            <div v-if="discountMode === 'manual'" class="co-fields">
+              </template>
+            </section>
+            <section class="pos-block pos-fields">
               <label
-                >Jenis diskon<select v-model="discountKind">
-                  <option value="fixed">Nominal rupiah</option>
-                  <option value="percent">Persentase</option>
+                >Potongan harga<select v-model="discountMode">
+                  <option value="none">Tidak ada</option>
+                  <option value="promotion">Promo toko</option>
+                  <option value="manual">Isi sendiri</option>
                 </select></label
-              ><label
-                >{{
-                  discountKind === "percent"
-                    ? "Persentase (%)"
-                    : "Nominal (Rp)"
-                }}<input
-                  v-model.number="discountValue"
-                  type="number"
-                  min="0"
-                  :max="discountKind === 'percent' ? 100 : 100000000"
-                  step="1"
-                  required /></label
-              ><label class="co-full"
-                >Nama diskon <small class="field-help">Opsional</small
-                ><input
-                  v-model="discountLabel"
-                  maxlength="160"
-                  placeholder="Contoh: Diskon pelanggan"
-              /></label>
-            </div>
-            <label v-if="discountMode === 'promotion'"
-              >Promo yang berlaku<select v-model="promotionId" required>
-                <option value="" disabled>Pilih promo</option>
-                <option
-                  v-for="promotion in eligiblePromotions"
-                  :key="promotion.id"
-                  :value="promotion.id"
-                >
-                  {{ promotion.name
-                  }}{{ promotion.code ? " · " + promotion.code : "" }} ·
-                  {{
-                    promotion.kind === "percent"
-                      ? promotion.value + "%"
-                      : rupiah(promotion.value)
-                  }}
-                </option></select
-              ><small v-if="!eligiblePromotions.length" class="field-help"
-                >Belum ada promo aktif yang memenuhi minimum belanja saat
-                ini.</small
-              ></label
-            >
-            <div class="co-fields">
-              <label
-                >Pembayaran awal / DP (Rp)<input
-                  v-model.number="initialPayment"
-                  type="number"
-                  min="0"
-                  :max="calculation.total"
-                  step="1"
-                  required
-                /><small class="field-help"
-                  >Isi 0 untuk bayar nanti.</small
+              >
+              <label v-if="discountMode === 'promotion'"
+                >Promo<select v-model="promotionId">
+                  <option value="" disabled>Pilih promo</option>
+                  <option
+                    v-for="promotion in eligiblePromotions"
+                    :key="promotion.id"
+                    :value="promotion.id"
+                  >
+                    {{ promotion.name
+                    }}{{ promotion.code ? " · " + promotion.code : "" }} ·
+                    {{
+                      promotion.kind === "percent"
+                        ? promotion.value + "%"
+                        : rupiah(promotion.value)
+                    }}
+                  </option></select
+                ><small v-if="!eligiblePromotions.length" class="field-help"
+                  >Belum ada promo yang berlaku untuk belanja ini.</small
                 ></label
               >
-              <div class="ws-pay-full ws-quick">
-                <button
-                  type="button"
-                  :aria-pressed="!initialPayment"
-                  @click="pay(0)"
-                >
-                  Bayar nanti
-                </button>
-                <button
-                  type="button"
-                  :disabled="!calculation.total"
-                  :aria-pressed="
-                    initialPayment > 0 &&
-                    initialPayment < calculation.total &&
-                    initialPayment === halfPayment(calculation.total)
-                  "
-                  @click="pay(halfPayment(calculation.total))"
-                >
-                  DP 50%
-                </button>
-                <button
-                  type="button"
-                  :disabled="!calculation.total"
-                  :aria-pressed="
-                    initialPayment > 0 && initialPayment === calculation.total
-                  "
-                  @click="pay(calculation.total)"
-                >
-                  Lunas
-                </button>
-              </div>
-              <template v-if="initialPayment > 0"
-                ><label
-                  >Metode pembayaran<select v-model="method">
-                    <option
-                      v-for="entry in paymentMethods"
-                      :key="entry.value"
-                      :value="entry.value"
-                    >
-                      {{ entry.label }}
-                    </option>
-                  </select></label
-                ><label v-if="method === 'tunai'"
-                  >Uang diterima (Rp)<input
-                    v-model.number="tendered"
-                    type="number"
-                    :min="initialPayment"
-                    max="100000000"
-                    step="1"
-                    required /></label
-              ></template>
-            </div>
-            <div
-              v-if="initialPayment > 0 && method === 'tunai'"
-              class="ws-quick"
-              role="group"
-              aria-label="Uang diterima"
-            >
-              <button
-                v-for="amount in cashSuggestions(Number(initialPayment))"
-                :key="amount"
-                type="button"
-                :aria-pressed="tendered === amount"
-                @click="tendered = amount"
-              >
-                {{
-                  amount === Number(initialPayment)
-                    ? "Uang pas"
-                    : rupiah(amount)
-                }}
-              </button>
-            </div>
-            <p class="co-note">
-              Semua metode dicatat manual. Pastikan dana telah diterima sebelum
-              menyimpan pembayaran.
-            </p>
-            <p
-              v-if="initialPayment > 0 && method === 'tunai'"
-              class="notice compact"
-              role="status"
-            >
-              {{
-                shiftBusy
-                  ? "Memeriksa shift kasir…"
-                  : shift
-                    ? "Shift aktif di outlet ini. Pembayaran masuk ke uang laci."
-                    : "Shift kasir belum dibuka untuk outlet ini."
-              }}
-              <RouterLink
-                v-if="!shiftBusy && !shift"
-                to="/shifts"
-                target="_blank"
-                rel="noopener"
-                class="text-link"
-                >Buka kasir</RouterLink
-              >
-            </p>
+              <template v-if="discountMode === 'manual'">
+                <div class="pos-pair">
+                  <label
+                    >Satuan<select v-model="discountKind">
+                      <option value="fixed">Rupiah</option>
+                      <option value="percent">Persen</option>
+                    </select></label
+                  ><label
+                    >Besarnya<input
+                      v-model.number="discountValue"
+                      type="number"
+                      min="0"
+                      :max="discountKind === 'percent' ? 100 : 100000000"
+                      step="1"
+                      inputmode="numeric"
+                  /></label>
+                </div>
+                <label
+                  >Alasan (boleh kosong)<input
+                    v-model="discountLabel"
+                    maxlength="160"
+                    placeholder="Misalnya pelanggan lama"
+                /></label>
+              </template>
+              <label
+                >Catatan order (boleh kosong)<textarea
+                  v-model="notes"
+                  rows="2"
+                  maxlength="1000"
+                ></textarea>
+              </label>
+            </section>
+          </div>
+
+          <footer class="pos-foot">
             <button
-              v-if="initialPayment > 0 &amp;&amp; method === 'tunai'"
               type="button"
-              class="button secondary"
-              :disabled="shiftBusy"
-              @click="refreshShift"
+              class="pos-breakdown"
+              :aria-expanded="breakdown"
+              @click="breakdown = !breakdown"
             >
-              Periksa shift kasir
+              <span>{{ units ? units + " unit" : "Keranjang kosong" }}</span
+              ><span
+                >Rincian<ChevronDown v-if="!breakdown" :size="15" /><ChevronUp
+                  v-else
+                  :size="15"
+              /></span>
             </button>
-            <p v-if="shiftError" class="notice" role="alert">
-              {{ shiftError }}
+            <dl v-if="breakdown">
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{{ rupiah(calculation.subtotal) }}</dd>
+              </div>
+              <div v-if="calculation.discount">
+                <dt>Potongan</dt>
+                <dd>−{{ rupiah(calculation.discount) }}</dd>
+              </div>
+              <div v-if="deliveryFee">
+                <dt>Antar jemput</dt>
+                <dd>{{ rupiah(Number(deliveryFee)) }}</dd>
+              </div>
+              <div>
+                <dt>Dibayar sekarang</dt>
+                <dd>{{ rupiah(Number(initialPayment) || 0) }}</dd>
+              </div>
+              <div>
+                <dt>Sisa tagihan</dt>
+                <dd>{{ rupiah(calculation.balance) }}</dd>
+              </div>
+            </dl>
+            <p class="pos-total">
+              <span>Total</span><strong>{{ rupiah(calculation.total) }}</strong>
             </p>
-            <label
-              >Catatan order <small class="field-help">Opsional</small
-              ><textarea v-model="notes" maxlength="1000" />
-            </label>
-          </section>
-        </div>
-        <aside class="panel co-summary">
-          <h2>Ringkasan</h2>
-          <p>{{ customer?.name || "Pelanggan belum dipilih" }}</p>
-          <p class="co-note">
-            {{
-              lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)
-            }}
-            unit · {{ channelLabel(channel) }}
-          </p>
-          <ul class="ws-cart">
-            <li v-for="(line, index) in lines" :key="line.id">
-              <span>{{ line.name || "Item " + (index + 1) }}</span
-              ><strong>{{
-                rupiah(
-                  (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0),
-                )
-              }}</strong
-              ><small
-                >{{ line.quantity || 0 }} ×
-                {{
-                  line.kind === "product"
-                    ? "Produk"
-                    : line.serviceNames.join(", ") || "Belum ada layanan"
-                }}</small
-              >
-            </li>
-          </ul>
-          <div class="co-summary-line">
-            <span>Subtotal</span
-            ><strong>{{ rupiah(calculation.subtotal) }}</strong>
-          </div>
-          <div v-if="calculation.discount" class="co-summary-line">
-            <span>Diskon</span
-            ><strong>−{{ rupiah(calculation.discount) }}</strong>
-          </div>
-          <div v-if="deliveryFee" class="co-summary-line">
-            <span>Antar jemput</span
-            ><strong>{{ rupiah(Number(deliveryFee)) }}</strong>
-          </div>
-          <div class="ws-total on-brand">
-            <span>Total</span><strong>{{ rupiah(calculation.total) }}</strong>
-          </div>
-          <div class="co-summary-line">
-            <span>Pembayaran awal</span
-            ><strong>{{ rupiah(Number(initialPayment) || 0) }}</strong>
-          </div>
-          <div class="co-summary-line">
-            <span>Sisa tagihan</span
-            ><strong>{{ rupiah(calculation.balance) }}</strong>
-          </div>
-          <div
-            v-if="method === 'tunai' && initialPayment > 0"
-            class="co-summary-line"
-          >
-            <span>Kembalian</span><strong>{{ rupiah(change) }}</strong>
-          </div>
-          <p class="co-note">Estimasi {{ dateTime(dueAt) }}</p>
-          <p v-if="submitError && !confirmation" class="notice" role="alert">
-            {{ submitError }}
-          </p>
-          <button
-            type="submit"
-            class="button ws-submit"
-            :disabled="saving || !lines.length"
-          >
-            Tinjau & buat order<span>{{ rupiah(calculation.total) }}</span>
-          </button>
-          <p class="co-note">Order baru dimulai dengan status Diproses.</p>
+            <p v-if="change" class="pos-change">
+              <span>Kembalian</span><b>{{ rupiah(change) }}</b>
+            </p>
+            <p v-if="submitError && !confirmation" class="notice" role="alert">
+              {{ submitError }}
+            </p>
+            <button type="submit" class="button full pos-submit">
+              <Check :size="18" />Simpan order
+            </button>
+          </footer>
         </aside>
-        <div class="ws-mobile-total on-brand">
+
+        <button
+          ref="sheetOpener"
+          type="button"
+          class="pos-bar"
+          :inert="sheet || undefined"
+          @click="setSheet(true)"
+        >
           <span
-            ><small>Total</small
+            ><small>{{ units ? units + " unit" : "Keranjang kosong" }}</small
             ><strong>{{ rupiah(calculation.total) }}</strong></span
-          >
-          <button type="submit" class="button" :disabled="saving">
-            Tinjau order
-          </button>
-        </div>
+          ><span class="button">Lihat pesanan</span>
+        </button>
       </form>
     </AsyncState>
+    <PosItemDialog
+      v-if="dialog"
+      :key="dialog.line.id"
+      :line="dialog.line"
+      :catalog="catalog"
+      :editing="dialog.editing"
+      @save="saveLine"
+      @close="dialog = null"
+    />
     <div
       v-if="confirmation"
       class="modal-backdrop"
@@ -1140,9 +1187,9 @@ onMounted(load);
         aria-labelledby="co-create-title"
         class="modal-panel co-dialog"
       >
-        <h2 id="co-create-title">Buat order ini?</h2>
+        <h2 id="co-create-title">Simpan order ini?</h2>
         <p>
-          {{ customer?.name }} · {{ lines.length }} item ·
+          {{ customer?.name }} · {{ units }} unit ·
           {{ channelLabel(channel) }}
         </p>
         <div class="co-summary-line">
@@ -1150,7 +1197,7 @@ onMounted(load);
           ><strong>{{ rupiah(calculation.total) }}</strong>
         </div>
         <div class="co-summary-line">
-          <span>Pembayaran awal</span
+          <span>Dibayar sekarang</span
           ><strong
             >{{ rupiah(Number(initialPayment))
             }}<span v-if="initialPayment > 0">

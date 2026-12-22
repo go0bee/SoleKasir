@@ -51,7 +51,7 @@ const router = createRouter({
     {
       path: "/orders/new",
       component: NewOrderView,
-      meta: { title: "Buat order" },
+      meta: { title: "Kasir" },
     },
     {
       path: "/orders/:id",
