@@ -105,7 +105,7 @@ async function logout() {
           v-else-if="session.accessState === 'active'"
           :size="34" /><Clock3 v-else :size="34"
       /></span>
-      <span class="eyebrow">LANGGANAN SOLEKASIR</span>
+      <span class="eyebrow">Langganan SoleKasir</span>
       <h1>{{ title }}</h1>
       <p v-if="session.accessState === 'error'" class="muted">
         {{

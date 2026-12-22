@@ -60,7 +60,7 @@ const steps = [
                 <li class="on"><Check :size="15" />Deep Clean</li><li class="on"><Check :size="15" />Perbaikan ringan</li><li>Fast Clean</li><li>Unyellowing</li>
               </ul>
             </article>
-            <article class="dark">
+            <article>
               <span class="landing-icon"><MessageCircle :size="24" /></span>
               <h3>Kabari pelanggan lewat WhatsApp</h3>
               <p>Pesan berisi nomor order dan sisa tagihan sudah disiapkan. Anda tinggal memeriksa, lalu mengirimnya sendiri.</p>
@@ -100,72 +100,69 @@ const steps = [
 </template>
 
 <style scoped>
-.landing { background: var(--surface); font-size: 16px; }
+.landing { background: var(--card); font-size: 16px; }
 .landing-width { width: min(1160px, calc(100% - 48px)); margin-inline: auto; }
-.landing p { color: var(--muted); line-height: 1.7; text-wrap: pretty; }
-.landing h2 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.15; letter-spacing: -0.03em; font-weight: 750; max-width: 18em; text-wrap: balance; }
-.landing h3 { font-size: 18px; letter-spacing: -0.01em; font-weight: 700; }
-.landing .button { min-height: 48px; padding-inline: 24px; }
+.landing p { color: var(--muted-foreground); line-height: 1.7; text-wrap: pretty; }
+.landing h2 { font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -0.03em; font-weight: 600; max-width: 18em; text-wrap: balance; }
+.landing h3 { font-size: 16px; letter-spacing: -0.01em; font-weight: 600; }
+.landing .button { min-height: 44px; padding-inline: 20px; }
 .landing section[id] { scroll-margin-top: 72px; }
-.landing-skip { position: absolute; top: -100px; left: 20px; z-index: 20; padding: 12px 20px; background: var(--lime); }
+.landing-skip { position: absolute; top: -100px; left: 20px; z-index: 20; padding: 12px 20px; background: var(--card); border: 1px solid var(--border); }
 .landing-skip:focus { top: 12px; }
 
-.landing-header { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--line); }
-.landing-header > div { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; }
-.landing-sections, .landing-account { display: flex; align-items: center; gap: 28px; font-size: 14px; font-weight: 600; }
+.landing-header { position: sticky; top: 0; z-index: 10; background: var(--card); border-bottom: 1px solid var(--border); }
+.landing-header > div { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; }
+.landing-sections, .landing-account { display: flex; align-items: center; gap: 28px; font-size: 14px; font-weight: 500; }
 .landing-sections a, .landing-login { display: inline-flex; align-items: center; justify-content: center; }
-.landing-sections a { color: var(--muted); }
-.landing-sections a:hover, .landing-login:hover { color: var(--green); }
+.landing-sections a { color: var(--muted-foreground); }
+.landing-sections a:hover, .landing-login:hover { color: var(--foreground); }
 .landing-account { gap: 18px; }
-.landing-account .button { min-height: 44px; padding-inline: 20px; gap: 0; }
+.landing-account .button { min-height: 40px; padding-inline: 16px; gap: 0; }
 
-.landing-hero { background: linear-gradient(var(--surface) 0, var(--tint) 100%); overflow: hidden; }
+.landing-hero { background: var(--background); border-bottom: 1px solid var(--border); overflow: hidden; }
 .landing-hero > div { display: grid; grid-template-columns: 1.2fr 0.9fr; gap: 72px; align-items: center; padding-block: 76px 84px; }
-.landing-hero h1 { font-size: clamp(38px, 5vw, 60px); line-height: 1.06; letter-spacing: -0.035em; font-weight: 800; }
+.landing-hero h1 { font-size: clamp(36px, 4.6vw, 54px); line-height: 1.08; letter-spacing: -0.04em; font-weight: 600; }
 .landing-hero-copy > p { max-width: 32em; margin-top: 22px; font-size: 18px; }
 .landing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .landing-hero-copy > .landing-activation { display: flex; align-items: center; gap: 8px; margin-top: 20px; font-size: 14px; }
-.landing-nota { filter: drop-shadow(0 1px 1px #14211b26) drop-shadow(0 26px 34px #155b4826); }
+.landing-nota { filter: drop-shadow(0 0 1px #00000059) drop-shadow(0 12px 20px #00000014); }
 
 .landing-section { padding-block: 92px; }
 .landing-leads { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px; }
-.landing-leads article { padding: 32px; border-radius: 22px; background: var(--tint); }
-.landing-leads h3 { margin: 22px 0 8px; font-size: 23px; letter-spacing: -0.02em; }
-.landing-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--surface); color: var(--green); }
-.landing-leads .dark { background: var(--green); color: #fff; }
-.landing-leads .dark > p:not(.landing-bubble) { color: #d5e6dd; }
-.landing-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 26px 0 0; padding: 0; font-size: 14px; font-weight: 600; }
-.landing-chips li { display: flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line-strong); color: var(--muted); }
-.landing-chips .on { border-color: var(--green); color: var(--green); }
-.landing .landing-bubble { width: fit-content; margin-top: 26px; padding: 13px 17px; border-radius: 16px 16px 16px 4px; background: var(--lime); color: var(--ink); font-size: 14px; }
+.landing-leads article { padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); box-shadow: var(--shadow); }
+.landing-leads h3 { margin: 22px 0 8px; font-size: 20px; letter-spacing: -0.02em; }
+.landing-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--card); color: var(--foreground); }
+.landing-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 26px 0 0; padding: 0; font-size: 14px; font-weight: 500; }
+.landing-chips li { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--radius-sm); background: var(--card); border: 1px solid var(--input); color: var(--muted-foreground); }
+.landing-chips .on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.landing .landing-bubble { width: fit-content; margin-top: 24px; padding: 12px 14px; border-radius: var(--radius); background: var(--muted); color: var(--foreground); font-size: 14px; }
 .landing-features { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 36px; }
-.landing-features svg { color: var(--green); }
+.landing-features svg { color: var(--primary); }
 .landing-features h3 { margin: 12px 0 6px; }
 .landing-features p, .landing-start p { font-size: 15px; }
 
-.landing-start { background: var(--bg); border-block: 1px solid var(--line); }
+.landing-start { background: var(--sidebar); border-block: 1px solid var(--border); }
 .landing-start ol { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
 .landing-start li { position: relative; }
-.landing-start li:not(:last-child)::after { content: ""; position: absolute; top: 19px; left: 54px; right: -22px; height: 2px; background: var(--line-strong); }
-.landing-start li > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--green); color: #fff; font-weight: 700; }
+.landing-start li:not(:last-child)::after { content: ""; position: absolute; top: 19px; left: 54px; right: -22px; height: 2px; background: var(--input); }
+.landing-start li > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
 .landing-start h3 { margin: 20px 0 6px; }
 
 .landing-faq { display: grid; grid-template-columns: 1fr 1.6fr; gap: 64px; }
-.landing-faq details { border-bottom: 1px solid var(--line); }
-.landing-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding-block: 16px; font-weight: 650; cursor: pointer; list-style: none; }
+.landing-faq details { border-bottom: 1px solid var(--border); }
+.landing-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding-block: 16px; font-weight: 500; cursor: pointer; list-style: none; }
 .landing-faq summary::-webkit-details-marker { display: none; }
-.landing-faq summary:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; border-radius: 6px; }
-.landing-faq summary svg { color: var(--muted); transition: rotate 0.2s; }
+.landing-faq summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+.landing-faq summary svg { color: var(--muted-foreground); transition: rotate 0.2s; }
 .landing-faq [open] summary svg { rotate: 180deg; }
 .landing-faq details p { padding: 0 36px 22px 0; font-size: 15px; }
 
-.landing-final { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 48px; border-radius: 26px; background: var(--green); color: #fff; }
-.landing-final p { margin-top: 10px; color: #d5e6dd; }
-.landing-final a:not(.button) { color: #fff; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
-.landing-final .button { flex-shrink: 0; background: var(--lime); border-color: var(--lime); color: var(--ink); }
-.landing-final .button:hover { background: #e4f1ab; }
+.landing-final { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 44px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--sidebar); }
+.landing-final p { margin-top: 10px; }
+.landing-final a:not(.button) { color: var(--foreground); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.landing-final .button { flex-shrink: 0; }
 .landing-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 40px; }
-.landing-footer nav { display: flex; gap: 24px; font-size: 14px; color: var(--muted); }
+.landing-footer nav { display: flex; gap: 24px; font-size: 14px; color: var(--muted-foreground); }
 .landing-footer nav a { display: inline-flex; align-items: center; }
 
 @media (max-width: 900px) {

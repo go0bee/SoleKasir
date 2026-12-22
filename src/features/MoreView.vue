@@ -193,7 +193,7 @@ async function logout() {
     </div>
     <section class="panel form-panel install-panel">
       <span class="install-icon"><Smartphone :size="34" /></span
-      ><span class="eyebrow">SELALU DEKAT, SATU SENTUHAN</span>
+      >
       <h2>Pasang di Home Screen iPhone</h2>
       <p>Buka SoleKasir melalui Safari, lalu ikuti langkah berikut.</p>
       <ol class="install-steps">

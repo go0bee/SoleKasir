@@ -26,6 +26,7 @@ import { dateKey, dateTime, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
+import SalesChart from "../components/SalesChart.vue";
 import "../commerce-management.css";
 const session = useSession(),
   task = useTask(),
@@ -50,6 +51,21 @@ const unpaid = computed(() => operational.value.unpaid);
 const openShifts = computed(() =>
   shifts.value.filter((s) => s.status === "open"),
 );
+const salesDays = computed(() => {
+  if (!report.value || loadedFrom.value === loadedTo.value) return [];
+  const found = new Map(report.value.daily.map((d) => [d.date, d])),
+    days: { date: string; value: number; count: number }[] = [];
+  const end = Date.parse(loadedTo.value + "T12:00:00+07:00");
+  for (
+    let time = Date.parse(loadedFrom.value + "T12:00:00+07:00");
+    time <= end;
+    time += 86400000
+  ) {
+    const date = dateKey(time);
+    days.push(found.get(date) || { date, value: 0, count: 0 });
+  }
+  return days;
+});
 const periodLabels = {
   today: "Hari ini",
   week: "7 hari terakhir",
@@ -246,6 +262,24 @@ onMounted(() => {
             ><small>Penerimaan bersih dikurangi pengeluaran</small>
           </article>
         </div>
+        <section v-if="salesDays.length" class="panel cm-panel">
+          <div class="cm-panel-heading">
+            <div>
+              <h2>Penjualan harian</h2>
+              <p>Berdasarkan tanggal order masuk, dalam rupiah.</p>
+            </div>
+          </div>
+          <SalesChart
+            v-if="report.orderCount"
+            :days="salesDays"
+            :label="
+              'Penjualan harian, total ' + rupiah(report.orderValue)
+            "
+          />
+          <p v-else class="cm-empty-inline">
+            Belum ada penjualan pada periode ini.
+          </p>
+        </section>
         <section class="panel cm-panel">
           <dl class="cm-facts" style="border: 0; padding-top: 0">
             <div>

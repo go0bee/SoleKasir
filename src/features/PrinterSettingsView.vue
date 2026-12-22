@@ -98,7 +98,6 @@ onBeforeUnmount(cleanPrint);
         <section class="panel cm-panel">
           <div class="cm-panel-heading">
             <div>
-              <span class="cm-kicker">PREFERENSI USAHA</span>
               <h2>Pengaturan cetak</h2>
               <p>
                 {{
@@ -173,7 +172,6 @@ onBeforeUnmount(cleanPrint);
         <section aria-label="Pratinjau nota uji">
           <div class="cm-panel-heading">
             <div>
-              <span class="cm-kicker">PRATINJAU</span>
               <h2>
                 {{
                   form.format === "a4" ? "Format A4" : "Thermal " + form.format

@@ -65,7 +65,7 @@ watch(() => route.params.token, load, { immediate: true });
     <template v-else>
       <div class="invoice-toolbar no-print">
         <div>
-          <span class="eyebrow">SIMPAN ATAU BAGIKAN</span>
+          <span class="eyebrow">Simpan atau bagikan</span>
           <p>Invoice siap disimpan untuk chat Anda.</p>
         </div>
         <div class="inline-actions">

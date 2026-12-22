@@ -11,7 +11,7 @@
 .co-document-number {
   overflow-wrap: anywhere;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   margin-top: 8px;
   max-width: 430px;
   font-family: var(--mono);
@@ -50,8 +50,8 @@
   gap: 12px;
 }
 .co-number {
-  background: var(--tint);
-  color: var(--green);
+  background: var(--muted);
+  color: var(--primary);
   width: 30px;
   height: 30px;
   display: inline-grid;
@@ -97,7 +97,7 @@
 }
 .co-service-option {
   padding: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
@@ -107,22 +107,22 @@
   cursor: pointer;
 }
 .co-service-option:has(input:checked) {
-  border-color: var(--green);
-  background: var(--tint);
+  border-color: var(--primary);
+  background: var(--muted);
 }
 .co-service-option > span {
-  color: var(--ink) !important;
+  color: var(--foreground) !important;
   font-weight: 500;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .co-service-option small {
   display: block;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-weight: 400;
 }
 .co-item {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding-top: 20px;
   display: grid;
   gap: 14px;
@@ -144,7 +144,7 @@
 }
 .co-item-total {
   text-align: right;
-  color: var(--green);
+  color: var(--primary);
   font-weight: 600;
 }
 .co-summary {
@@ -153,7 +153,7 @@
   padding: 24px;
   display: grid;
   gap: 16px;
-  background: var(--surface);
+  background: var(--card);
 }
 .co-summary-line {
   display: flex;
@@ -163,7 +163,7 @@
   font-variant-numeric: tabular-nums;
 }
 .co-grand {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding-top: 16px;
   font-size: 22px;
   font-weight: 700;
@@ -172,7 +172,7 @@
   width: 100%;
 }
 .co-note {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -182,38 +182,38 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
-  border: 1px solid var(--line-strong);
-  background: var(--tint);
+  border: 1px solid var(--input);
+  background: var(--muted);
   border-radius: 10px;
 }
 .co-selected-customer p {
-  color: var(--muted);
+  color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
 .co-matches {
   display: grid;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
 }
 .co-match {
   text-align: left;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   padding: 13px 15px;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--card);
+  color: var(--foreground);
   min-height: 52px;
 }
 .co-match:last-child {
   border-bottom: 0;
 }
 .co-match:hover {
-  background: var(--tint);
+  background: var(--muted);
 }
 .co-match small {
   display: block;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .co-results {
   display: grid;
@@ -224,10 +224,10 @@
   align-items: center;
   gap: 20px;
   padding: 16px 24px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .co-order:hover {
-  background: var(--surface-soft);
+  background: var(--sidebar);
 }
 .co-order-main {
   display: grid;
@@ -239,7 +239,7 @@
   overflow-wrap: anywhere;
 }
 .co-order-main small {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .co-order-finance {
   text-align: right;
@@ -249,7 +249,7 @@
   display: block;
 }
 .co-order-finance small {
-  color: var(--orange);
+  color: var(--warn);
 }
 .co-order-status {
   display: grid;
@@ -257,7 +257,7 @@
   justify-items: start;
 }
 .co-order-status small {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .co-pills {
   display: flex;
@@ -265,17 +265,18 @@
   gap: 8px;
 }
 .co-pill {
-  min-height: 44px;
-  padding: 9px 16px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  color: var(--ink);
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xs);
+  color: var(--foreground);
   background: white;
   font-weight: 600;
 }
 .co-pill.active {
-  background: var(--green);
-  border-color: var(--green);
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 .co-detail-facts {
@@ -284,7 +285,7 @@
   gap: 18px;
 }
 .co-detail-facts dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 12px;
   margin-bottom: 4px;
 }
@@ -297,10 +298,10 @@
   justify-content: space-between;
   gap: 15px;
   padding: 17px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .co-detail-line p {
-  color: var(--muted);
+  color: var(--muted-foreground);
   margin-top: 4px;
 }
 .co-detail-line > strong {
@@ -315,7 +316,7 @@
 }
 .co-history li {
   padding: 16px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   gap: 15px;
@@ -331,7 +332,7 @@
 }
 .co-history p,
 .co-history small {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .co-dialog {
   max-width: 580px;
@@ -378,7 +379,7 @@
 }
 .co-invoice-footer {
   margin-top: 26px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding-top: 18px;
   display: grid;
   gap: 12px;

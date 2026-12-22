@@ -6,7 +6,6 @@ import {
   Plus,
   Info,
   ArrowRight,
-  ChartNoAxesCombined,
 } from "lucide-vue-next";
 import {
   getPosReport,
@@ -23,6 +22,7 @@ import { csv, dateKey, dateTime, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { downloadCsv, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
+import SalesChart from "../components/SalesChart.vue";
 import "../commerce-management.css";
 const route = useRoute(),
   session = useSession(),
@@ -82,23 +82,9 @@ const chart = computed(() => {
   }
   return values;
 });
-const chartMax = computed(() =>
-  Math.max(1, ...chart.value.map((d) => d.value)),
-);
 const chartIsLimited = computed(
   () => Date.parse(loaded.to) - Date.parse(loaded.from) > 30 * 86400000,
 );
-function isChartDateLabeled(index: number) {
-  const length = chart.value.length,
-    last = length - 1;
-  if (length <= 7) return true;
-  const interval = length <= 14 ? 2 : length <= 23 ? 3 : 5;
-  return (
-    index === 0 ||
-    index === last ||
-    (index % interval === 0 && index < last - 1)
-  );
-}
 const calendar = computed(() => {
   if (!/^\d{4}-\d{2}$/.test(month.value)) return [];
   const year = Number(month.value.slice(0, 4)),
@@ -403,7 +389,6 @@ onMounted(() => {
     <section v-if="expenseOpen" class="panel cm-panel cm-editor">
       <div class="cm-panel-heading">
         <div>
-          <span class="cm-kicker">PENCATATAN MANUAL</span>
           <h2>Catat pengeluaran</h2>
           <p>Dicatat hari ini · {{ dateKey() }} · Asia/Jakarta</p>
         </div>
@@ -540,7 +525,7 @@ onMounted(() => {
         <template v-if="tab === 'sales'">
           <div class="cm-summary">
             <article class="cm-primary-metric">
-              <span class="cm-kicker">NILAI PENJUALAN</span
+              <span class="cm-kicker">Nilai penjualan</span
               ><strong>{{ rupiah(report.orderValue) }}</strong
               ><small
                 >Setelah diskon, termasuk ongkir · order yang tidak
@@ -548,7 +533,7 @@ onMounted(() => {
               >
             </article>
             <article>
-              <span class="cm-kicker">TOTAL NOTA</span
+              <span class="cm-kicker">Total nota</span
               ><strong>{{ report.orderCount }}</strong
               ><small
                 >{{ report.itemCount }} unit layanan ·
@@ -556,7 +541,7 @@ onMounted(() => {
               >
             </article>
             <article>
-              <span class="cm-kicker">RATA-RATA HARIAN</span
+              <span class="cm-kicker">Rata-rata harian</span
               ><strong>{{ rupiah(averageDay) }}</strong
               ><small>Dibagi seluruh hari pada periode terpilih</small>
             </article>
@@ -564,7 +549,6 @@ onMounted(() => {
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>
-                <span class="cm-kicker">POLA PENJUALAN</span>
                 <h2>Nilai order harian</h2>
                 <p>
                   {{
@@ -574,13 +558,11 @@ onMounted(() => {
                   }}
                 </p>
               </div>
-              <ChartNoAxesCombined :size="23" />
             </div>
-            <div
+            <SalesChart
               v-if="report.orderCount"
-              class="cm-chart"
-              role="img"
-              :aria-label="
+              :days="chart"
+              :label="
                 'Nilai penjualan harian ' +
                 chart[0]?.date +
                 ' sampai ' +
@@ -588,33 +570,7 @@ onMounted(() => {
                 ', total periode ' +
                 rupiah(report.orderValue)
               "
-            >
-              <div
-                v-for="(d, i) in chart"
-                :key="d.date"
-                class="cm-chart-day"
-                :title="
-                  d.date + ': ' + rupiah(d.value) + ' · ' + d.count + ' nota'
-                "
-              >
-                <div class="cm-chart-bar-area">
-                  <span
-                    class="cm-chart-bar"
-                    :style="{
-                      height:
-                        (d.value
-                          ? Math.max(3, (d.value / chartMax) * 100)
-                          : 0) + '%',
-                    }"
-                  />
-                </div>
-                <small
-                  :class="{ 'cm-chart-date-hidden': !isChartDateLabeled(i) }"
-                  aria-hidden="true"
-                  >{{ d.date.slice(8) }}</small
-                >
-              </div>
-            </div>
+            />
             <p v-else class="cm-empty-inline">
               Belum ada penjualan pada periode ini.
             </p>
@@ -644,7 +600,6 @@ onMounted(() => {
             <section class="panel cm-panel">
               <div class="cm-panel-heading">
                 <div>
-                  <span class="cm-kicker">PINTU MASUK PESANAN</span>
                   <h2>Jalur transaksi</h2>
                 </div>
               </div>
@@ -668,7 +623,6 @@ onMounted(() => {
             <section class="panel cm-panel">
               <div class="cm-panel-heading">
                 <div>
-                  <span class="cm-kicker">PALING BANYAK DIPILIH</span>
                   <h2>Layanan & produk populer</h2>
                 </div>
               </div>
@@ -693,7 +647,6 @@ onMounted(() => {
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>
-                <span class="cm-kicker">RITME USAHA</span>
                 <h2>Kalender transaksi</h2>
                 <p>
                   Jumlah nota menurut tanggal masuk. Tanda — berada di luar
@@ -742,17 +695,17 @@ onMounted(() => {
         <template v-else-if="tab === 'finance'">
           <div class="cm-summary">
             <article class="cm-primary-metric">
-              <span class="cm-kicker">PENERIMAAN BERSIH</span
+              <span class="cm-kicker">Penerimaan bersih</span
               ><strong>{{ rupiah(report.net) }}</strong
               ><small>Pembayaran − refund − koreksi</small>
             </article>
             <article>
-              <span class="cm-kicker">PENGELUARAN</span
+              <span class="cm-kicker">Pengeluaran</span
               ><strong>{{ rupiah(report.expenseTotal) }}</strong
               ><small>Biaya yang dicatat pada periode ini</small>
             </article>
             <article>
-              <span class="cm-kicker">SURPLUS KAS</span
+              <span class="cm-kicker">Surplus kas</span
               ><strong>{{ rupiah(report.cashSurplus) }}</strong
               ><small>Penerimaan bersih − pengeluaran</small>
             </article>
@@ -761,7 +714,6 @@ onMounted(() => {
             <section class="panel cm-panel">
               <div class="cm-panel-heading">
                 <div>
-                  <span class="cm-kicker">ARUS UANG PERIODE INI</span>
                   <h2>Penerimaan & pengeluaran</h2>
                 </div>
               </div>
@@ -796,7 +748,6 @@ onMounted(() => {
             <section class="panel cm-panel">
               <div class="cm-panel-heading">
                 <div>
-                  <span class="cm-kicker">PENCATATAN MANUAL</span>
                   <h2>Metode pembayaran</h2>
                   <p>Penerimaan bersih setelah refund dan koreksi.</p>
                 </div>
@@ -811,7 +762,7 @@ onMounted(() => {
                     <span
                       :style="{
                         width: (Math.abs(m.amount) / maxMethod) * 100 + '%',
-                        background: m.amount < 0 ? '#a45d37' : undefined,
+                        background: m.amount < 0 ? 'var(--destructive)' : undefined,
                       }"
                     />
                   </div>
@@ -825,7 +776,6 @@ onMounted(() => {
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>
-                <span class="cm-kicker">DASAR BIAYA ORDER</span>
                 <h2>Estimasi laba kotor</h2>
               </div>
             </div>
@@ -853,7 +803,6 @@ onMounted(() => {
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>
-                <span class="cm-kicker">BIAYA USAHA</span>
                 <h2>Rincian pengeluaran</h2>
               </div>
               <span class="badge neutral"
@@ -894,7 +843,6 @@ onMounted(() => {
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>
-                <span class="cm-kicker">KONDISI TERKINI ORDER PERIODE INI</span>
                 <h2>Progres operasional</h2>
                 <p>
                   Status saat laporan dimuat, untuk order yang masuk pada
@@ -938,7 +886,6 @@ onMounted(() => {
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>
-                <span class="cm-kicker">DETAIL NOTA</span>
                 <h2>Transaksi periode ini</h2>
                 <p>
                   {{ report.orders.filter((o) => o.cancelled).length }} order

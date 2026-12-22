@@ -301,7 +301,7 @@ watch(
             {{ details.error.value }}
           </p>
           <div v-if="subscription" class="subscription-period">
-            <span class="eyebrow">MASA LANGGANAN</span
+            <span class="eyebrow">Masa langganan</span
             ><strong>{{ dateTime(subscription.expiresAt) }}</strong
             ><span
               class="badge"

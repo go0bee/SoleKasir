@@ -222,9 +222,6 @@ onMounted(() => {
         >
           <div class="cm-panel-heading">
             <div>
-              <span class="cm-kicker">{{
-                current ? "HITUNG SEBELUM TUTUP" : "MULAI SHIFT"
-              }}</span>
               <h2>{{ current ? "Tutup kasir" : "Buka kasir" }}</h2>
             </div>
           </div>
@@ -336,7 +333,6 @@ onMounted(() => {
       <section class="panel cm-panel">
         <div class="cm-panel-heading">
           <div>
-            <span class="cm-kicker">REKONSILIASI LACI</span>
             <h2>Riwayat shift · {{ selectedOutlet?.name }}</h2>
             <p>Saldo dan selisih dicatat saat penutupan.</p>
           </div>
