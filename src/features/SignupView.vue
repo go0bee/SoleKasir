@@ -58,7 +58,7 @@ async function submit() {
 </script>
 <template>
   <main class="login-page signup-page">
-    <section class="login-story">
+    <section class="login-story on-brand">
       <RouterLink to="/" class="brand"
         ><span class="brand-mark"><Footprints :size="28" /></span
         ><span

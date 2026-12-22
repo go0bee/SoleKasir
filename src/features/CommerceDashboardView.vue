@@ -243,7 +243,7 @@ onMounted(() => {
           /></RouterLink>
         </div>
         <div class="cm-summary">
-          <article class="cm-primary-metric">
+          <article class="cm-primary-metric on-brand">
             <span class="cm-kicker">Nilai penjualan</span
             ><strong>{{ rupiah(report.orderValue) }}</strong
             ><small

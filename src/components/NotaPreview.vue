@@ -9,7 +9,7 @@ const stages = [
 ];
 </script>
 <template>
-  <figure class="nota" aria-label="Ilustrasi nota SoleKasir dengan data contoh">
+  <figure class="nota on-light" aria-label="Ilustrasi nota SoleKasir dengan data contoh">
     <div class="nota-head">
       <div>
         <span>Outlet utama</span>

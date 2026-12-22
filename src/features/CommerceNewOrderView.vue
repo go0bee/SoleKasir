@@ -44,6 +44,13 @@ import {
   channelLabel,
   manualMethodLabel,
 } from "../lib/commerce-order-presentation";
+import {
+  cashSuggestions,
+  halfPayment,
+  hasCondition,
+  itemConditions,
+  toggleCondition,
+} from "../lib/counter-shortcuts";
 import "../commerce-orders.css";
 
 type DraftLine = OrderLine & { catalogId: string };
@@ -223,6 +230,10 @@ function setKind(line: DraftLine, kind: OrderLine["kind"]) {
   if (line.kind === "product") line.name = "";
   line.kind = kind;
   changeKind(line);
+}
+function pay(amount: number) {
+  initialPayment.value = amount;
+  tendered.value = amount;
 }
 function changeQuantity(line: DraftLine, step: number) {
   line.quantity = Math.min(
@@ -721,8 +732,7 @@ onMounted(load);
                           line.serviceIds.length >= 10
                         "
                         @change="selectServices(line)"
-                      /><span>{{ service.name }}</span
-                      ><small>{{ rupiah(service.price) }}</small></label
+                      /><span>{{ service.name }}</span><Check :size="17" /><small>{{ rupiah(service.price) }}</small></label
                     >
                   </div>
                   <p v-if="!services.length" class="co-note">
@@ -747,8 +757,7 @@ onMounted(load);
                         :value="entry.id"
                         required
                         @change="selectCatalog(line)"
-                      /><span>{{ entry.name }}</span
-                      ><small>{{ rupiah(entry.price) }}</small></label
+                      /><span>{{ entry.name }}</span><Check :size="17" /><small>{{ rupiah(entry.price) }}</small></label
                     >
                   </div>
                   <p
@@ -801,13 +810,31 @@ onMounted(load);
                       min="0"
                       max="100000000"
                       step="1"
-                      inputmode="numeric" /></label
-                  ><label
-                    >Catatan barang<input
+                      inputmode="numeric" /></label>
+                </div>
+                <div class="ws-notes">
+                  <label
+                    >Kondisi dan catatan barang<input
                       v-model="line.notes"
                       maxlength="1000"
-                      placeholder="Opsional, misalnya noda di sol"
+                      placeholder="Ketuk pilihan di bawah atau ketik sendiri"
                   /></label>
+                  <div
+                    v-if="line.kind !== 'product'"
+                    class="ws-quick"
+                    role="group"
+                    :aria-label="'Kondisi barang item ' + (index + 1)"
+                  >
+                    <button
+                      v-for="condition in itemConditions"
+                      :key="condition"
+                      type="button"
+                      :aria-pressed="hasCondition(line.notes, condition)"
+                      @click="line.notes = toggleCondition(line.notes, condition)"
+                    >
+                      {{ condition }}
+                    </button>
+                  </div>
                 </div>
                 <p class="ws-item-total">
                   <span
@@ -906,16 +933,35 @@ onMounted(load);
                   >Isi 0 untuk bayar nanti.</small
                 ></label
               >
-              <div class="ws-pay-full">
+              <div class="ws-pay-full ws-quick">
                 <button
                   type="button"
-                  class="button secondary"
-                  @click="
-                    initialPayment = calculation.total;
-                    tendered = calculation.total;
-                  "
+                  :aria-pressed="!initialPayment"
+                  @click="pay(0)"
                 >
-                  Bayar lunas
+                  Bayar nanti
+                </button>
+                <button
+                  type="button"
+                  :disabled="!calculation.total"
+                  :aria-pressed="
+                    initialPayment > 0 &&
+                    initialPayment < calculation.total &&
+                    initialPayment === halfPayment(calculation.total)
+                  "
+                  @click="pay(halfPayment(calculation.total))"
+                >
+                  DP 50%
+                </button>
+                <button
+                  type="button"
+                  :disabled="!calculation.total"
+                  :aria-pressed="
+                    initialPayment > 0 && initialPayment === calculation.total
+                  "
+                  @click="pay(calculation.total)"
+                >
+                  Lunas
                 </button>
               </div>
               <template v-if="initialPayment > 0"
@@ -938,6 +984,26 @@ onMounted(load);
                     step="1"
                     required /></label
               ></template>
+            </div>
+            <div
+              v-if="initialPayment > 0 && method === 'tunai'"
+              class="ws-quick"
+              role="group"
+              aria-label="Uang diterima"
+            >
+              <button
+                v-for="amount in cashSuggestions(Number(initialPayment))"
+                :key="amount"
+                type="button"
+                :aria-pressed="tendered === amount"
+                @click="tendered = amount"
+              >
+                {{
+                  amount === Number(initialPayment)
+                    ? "Uang pas"
+                    : rupiah(amount)
+                }}
+              </button>
             </div>
             <p class="co-note">
               Semua metode dicatat manual. Pastikan dana telah diterima sebelum
@@ -991,11 +1057,29 @@ onMounted(load);
             }}
             unit · {{ channelLabel(channel) }}
           </p>
+          <ul class="ws-cart">
+            <li v-for="(line, index) in lines" :key="line.id">
+              <span>{{ line.name || "Item " + (index + 1) }}</span
+              ><strong>{{
+                rupiah(
+                  (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0),
+                )
+              }}</strong
+              ><small
+                >{{ line.quantity || 0 }} ×
+                {{
+                  line.kind === "product"
+                    ? "Produk"
+                    : line.serviceNames.join(", ") || "Belum ada layanan"
+                }}</small
+              >
+            </li>
+          </ul>
           <div class="co-summary-line">
             <span>Subtotal</span
             ><strong>{{ rupiah(calculation.subtotal) }}</strong>
           </div>
-          <div class="co-summary-line">
+          <div v-if="calculation.discount" class="co-summary-line">
             <span>Diskon</span
             ><strong>−{{ rupiah(calculation.discount) }}</strong>
           </div>
@@ -1003,7 +1087,7 @@ onMounted(load);
             <span>Antar jemput</span
             ><strong>{{ rupiah(Number(deliveryFee)) }}</strong>
           </div>
-          <div class="co-summary-line co-grand">
+          <div class="ws-total on-brand">
             <span>Total</span><strong>{{ rupiah(calculation.total) }}</strong>
           </div>
           <div class="co-summary-line">
@@ -1026,14 +1110,14 @@ onMounted(load);
           </p>
           <button
             type="submit"
-            class="button"
+            class="button ws-submit"
             :disabled="saving || !lines.length"
           >
-            <Check :size="18" />Tinjau & buat order
+            Tinjau & buat order<span>{{ rupiah(calculation.total) }}</span>
           </button>
           <p class="co-note">Order baru dimulai dengan status Diproses.</p>
         </aside>
-        <div class="ws-mobile-total">
+        <div class="ws-mobile-total on-brand">
           <span
             ><small>Total</small
             ><strong>{{ rupiah(calculation.total) }}</strong></span

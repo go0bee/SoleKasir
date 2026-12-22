@@ -18,7 +18,7 @@
   background: var(--muted);
 }
 .breadcrumb strong {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--foreground);
 }
@@ -36,7 +36,7 @@
   min-height: 40px;
   border-radius: var(--radius-sm);
   padding-left: 12px;
-  font-size: 14px;
+  font-size: 15px;
 }
 .ws-toolbar .icon-button {
   margin-left: auto;
@@ -66,13 +66,13 @@
   justify-content: space-between;
   gap: 8px;
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
 }
 .ws-queue strong {
-  font-size: 30px;
-  line-height: 1.2;
-  font-weight: 600;
+  font-size: 38px;
+  line-height: 1.15;
+  font-weight: 500;
   letter-spacing: -0.03em;
 }
 .ws-queue small {
@@ -115,7 +115,7 @@
   color: var(--foreground);
   font-weight: 500;
   box-shadow: var(--shadow-xs);
-  font-size: 14px;
+  font-size: 15px;
 }
 .ws-chips button:hover:not(:disabled) {
   background: var(--accent);
@@ -170,7 +170,7 @@
 }
 .ws-mono {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: -0.02em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -287,26 +287,25 @@
 .ws-options legend {
   padding: 0;
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .ws-options > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 10px;
 }
 .ws-option {
   position: relative;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 14px;
+  display: grid;
+  align-content: space-between;
+  gap: 10px;
+  min-height: 84px;
+  padding: 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--card);
   cursor: pointer;
-  box-shadow: var(--shadow-xs);
 }
 .ws-option input:not([type="number"]) {
   position: absolute;
@@ -331,9 +330,21 @@ label.ws-option > span {
   border-color: var(--ring);
 }
 .ws-option:has(:checked) {
-  background: var(--accent);
+  background: var(--primary);
   border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.ws-option:has(:checked) > :is(span, small) {
+  color: var(--primary-foreground);
+}
+.ws-option > svg {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  color: var(--primary-foreground);
+  visibility: hidden;
+}
+.ws-option:has(:checked) > svg {
+  visibility: visible;
 }
 .ws-option:has(:focus-visible) {
   outline: 2px solid var(--primary);
@@ -344,7 +355,7 @@ label.ws-option > span {
 }
 .ws-item-row {
   display: grid;
-  grid-template-columns: 148px minmax(0, 1fr) minmax(0, 1.3fr);
+  grid-template-columns: 172px minmax(0, 1fr);
   gap: 14px;
 }
 .ws-stepper {
@@ -395,11 +406,9 @@ label.ws-option > span {
 }
 
 @media (max-width: 1180px) {
-  .ws-item-row {
-    grid-template-columns: 148px minmax(0, 1fr);
-  }
-  .ws-item-row > :last-child {
-    grid-column: 1 / -1;
+  .co-layout {
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 18px;
   }
 }
 @media (max-width: 1000px) {
@@ -438,7 +447,7 @@ label.ws-option > span {
     display: none;
   }
   .ws-steps strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .ws-item {
     padding: 14px;
@@ -456,9 +465,7 @@ label.ws-option > span {
     justify-content: space-between;
     gap: 14px;
     padding: 10px 18px;
-    background: var(--card);
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -10px 24px -18px #14211b59;
+    background: var(--background);
   }
   .ws-mobile-total small {
     display: block;
@@ -583,5 +590,120 @@ label.ws-option > span {
 @media (max-width: 760px), (pointer: coarse) {
   .ws-stepper {
     height: 44px;
+  }
+}
+
+/* Panel total: satu bidang hijau tua yang selalu menandai angka terpenting di layar. */
+.ws-total {
+  display: grid;
+  gap: 2px;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.ws-total span {
+  color: var(--muted-foreground);
+}
+.ws-total strong {
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cm-summary > .on-brand {
+  background: var(--background);
+  border-color: var(--background);
+}
+.ws-cart {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 34vh;
+  overflow-y: auto;
+  border-block: 1px solid var(--border);
+}
+.ws-cart li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  padding-block: 12px;
+}
+.ws-cart li + li {
+  border-top: 1px solid var(--border);
+}
+.ws-cart strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ws-cart small {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+}
+.ws-submit {
+  justify-content: space-between;
+  min-height: 56px !important; /* mengalahkan tinggi minimum tombol umum */
+  padding-inline: 18px;
+}
+.ws-submit span {
+  font-variant-numeric: tabular-nums;
+}
+.ws-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-quick button {
+  padding: 6px 14px;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ws-quick button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.ws-quick button[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.ws-notes {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .ws-options > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ws-option:has(:checked) > span {
+    padding-right: 18px;
+  }
+  .ws-pay-full {
+    padding-top: 0;
+  }
+}
+/* Tablet kasir: panel total tetap di samping, isian memakai lebar yang tersisa. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .co-form .co-section {
+    padding: 18px;
+  }
+  .co-form .ws-item {
+    padding: 14px;
+  }
+  .ws-options > div {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  }
+  .ws-option:has(:checked) > span {
+    padding-right: 18px;
+  }
+  .ws-item-head .cm-tabs {
+    order: 3;
+  }
+  .ws-item-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

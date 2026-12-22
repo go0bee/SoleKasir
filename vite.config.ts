@@ -14,7 +14,7 @@ export default defineConfig(({ command, mode }) => {
       manifest: {
         name: 'SoleKasir', short_name: 'SoleKasir',
         description: 'Kasir layanan, bundling, produk, outlet, dan shift usaha jasa',
-        theme_color: '#155b48', background_color: '#f6f7f4', display: 'standalone', id: '/', start_url: '/app',
+        theme_color: '#0e2a22', background_color: '#f6f8f6', display: 'standalone', id: '/', start_url: '/app',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },

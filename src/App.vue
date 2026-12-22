@@ -163,7 +163,7 @@ function active(to: string) {
     v-else-if="session.member && session.accessState === 'active'"
     class="app-shell"
   >
-    <aside class="sidebar no-print">
+    <aside class="sidebar on-brand no-print">
       <RouterLink to="/app" class="brand"
         ><span class="brand-mark"><Footprints :size="22" /></span
         ><span

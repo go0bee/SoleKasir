@@ -24,50 +24,75 @@
 }
 
 /*
- * Token shadcn/ui, tema neutral (https://ui.shadcn.com/docs/theming).
- * Nama variabel mengikuti shadcn, jadi komponen shadcn-vue dapat dipasang tanpa mengubah tema.
- * Penyesuaian: muted-foreground dan input sedikit lebih gelap agar terbaca di meja kasir.
+ * Nama token mengikuti shadcn/ui (https://ui.shadcn.com/docs/theming), nilainya milik SoleKasir.
+ * Tiga permukaan: halaman terang, .on-brand (hijau tua: navigasi, total, halaman publik),
+ * dan .on-light untuk kertas nota yang diletakkan di atas hijau tua.
  */
-:root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
+:root,
+.on-light {
+  --background: #f6f8f6;
+  --foreground: #101a16;
   --card: #ffffff;
-  --card-foreground: #0a0a0a;
+  --card-foreground: #101a16;
   --popover: #ffffff;
-  --popover-foreground: #0a0a0a;
-  --primary: #171717;
-  --primary-hover: #2e2e2e;
-  --primary-foreground: #fafafa;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #171717;
-  --muted: #f5f5f5;
-  --muted-foreground: #666666;
-  --accent: #f5f5f5;
-  --accent-foreground: #171717;
-  --destructive: #c10007;
-  --destructive-soft: #fef2f2;
-  --destructive-border: #ffc9c9;
-  --border: #e5e5e5;
-  --input: #d4d4d4;
-  --ring: #a1a1a1;
-  --sidebar: #fafafa;
-  /* Merek SoleKasir: logo dan grafik saja */
+  --popover-foreground: #101a16;
+  --primary: #143c31;
+  --primary-hover: #1e5143;
+  --primary-foreground: #f7faf6;
+  --secondary: #eef2ef;
+  --secondary-foreground: #143c31;
+  --muted: #eef2ef;
+  --muted-foreground: #56635d;
+  --accent: #eef2ef;
+  --accent-foreground: #143c31;
+  --border: #dfe5e1;
+  --input: #c5cfc9;
+  --ring: #6f9485;
+  --sidebar: #f6f8f6;
+  --chart-1: #1f6b55;
+}
+.on-brand {
+  --background: #0e2a22;
+  --foreground: #f3f7f3;
+  --card: #15372d;
+  --card-foreground: #f3f7f3;
+  --primary: #dbe8a4;
+  --primary-hover: #e8f2bd;
+  --primary-foreground: #0e2a22;
+  --secondary: #1b4338;
+  --secondary-foreground: #f3f7f3;
+  --muted: #1b4338;
+  --muted-foreground: #a9beb4;
+  --accent: #1b4338;
+  --accent-foreground: #f3f7f3;
+  --border: #ffffff1f;
+  --input: #ffffff3d;
+  --ring: #dbe8a4;
+  --sidebar: #0e2a22;
+}
+.on-brand,
+.on-light {
+  color: var(--foreground);
+}
+:root {
+  --destructive: #a8201a;
+  --destructive-soft: #fdf3f1;
+  --destructive-border: #f1c9c3;
   --brand: #155b48;
   --brand-foreground: #d6e88b;
-  --chart-1: var(--brand);
   /* Status order */
-  --warn: #894b00;
-  --warn-soft: #fefce8;
-  --warn-border: #fff085;
-  --ok: #016630;
-  --ok-soft: #f0fdf4;
-  --ok-border: #b9f8cf;
+  --warn: #7d4b00;
+  --warn-soft: #fdf7e6;
+  --warn-border: #ecd9a3;
+  --ok: #0f5c3c;
+  --ok-soft: #ecf6f0;
+  --ok-border: #bfdfcd;
   /* Bentuk */
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --radius-sm: calc(var(--radius) - 2px);
   --radius-xl: calc(var(--radius) + 4px);
-  --shadow-xs: 0 1px 2px 0 #0000000d;
-  --shadow: 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a;
+  --shadow-xs: none;
+  --shadow: 0 1px 2px 0 #10241d0a;
   --font: "Geist Variable", "Segoe UI", system-ui, sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, Consolas, monospace;
   font-family: var(--font);
@@ -75,7 +100,7 @@
   background: var(--background);
   font-synthesis: none;
   font-weight: 400;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.55;
 }
 * {
@@ -127,7 +152,7 @@ select:focus,
 textarea:focus {
   outline: 0;
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px #a1a1a180;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 35%, transparent);
 }
 h1,
 h2,
@@ -136,20 +161,20 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: 24px;
-  letter-spacing: -0.025em;
+  font-size: 30px;
+  letter-spacing: -0.035em;
   line-height: 1.2;
-  font-weight: 600;
+  font-weight: 500;
   text-wrap: balance;
 }
 h2 {
-  font-size: 16px;
+  font-size: 18px;
   letter-spacing: -0.01em;
   line-height: 1.35;
   font-weight: 600;
 }
 h3 {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
   font-weight: 500;
 }
@@ -157,7 +182,7 @@ strong {
   font-weight: 600;
 }
 small {
-  font-size: 12px;
+  font-size: 13px;
 }
 svg {
   flex-shrink: 0;
@@ -166,7 +191,7 @@ label {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--foreground);
 }
@@ -183,7 +208,7 @@ textarea {
   min-height: 40px;
   padding: 8px 12px;
   color: var(--foreground);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   line-height: 1.4;
   box-shadow: var(--shadow-xs);
@@ -220,7 +245,7 @@ input[type="number"] {
   background: var(--primary);
   color: var(--primary-foreground);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
   font-weight: 500;
   text-align: center;
@@ -296,7 +321,7 @@ input[type="number"] {
   align-items: center;
   gap: 6px;
   color: var(--primary);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   min-height: 32px;
 }
@@ -317,14 +342,14 @@ input[type="number"] {
 }
 .eyebrow {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   font-weight: 600;
   color: var(--muted-foreground);
   line-height: 1.5;
 }
 .tiny-label {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 1.15px;
   font-weight: 700;
 }
@@ -337,7 +362,7 @@ input[type="number"] {
 }
 .field-help {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted-foreground);
   line-height: 1.6;
@@ -349,12 +374,12 @@ input[type="number"] {
   border-radius: var(--radius);
   padding: 14px 17px;
   margin: 12px 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.65;
 }
 .notice.compact {
   padding: 11px 12px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .form-error {
   background: var(--destructive-soft);
@@ -362,7 +387,7 @@ input[type="number"] {
   border: 1px solid var(--destructive-border);
   border-radius: var(--radius);
   padding: 13px 15px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   margin: 13px 0;
   overflow-wrap: anywhere;
@@ -373,7 +398,7 @@ input[type="number"] {
   border: 1px solid var(--ok-border);
   border-radius: var(--radius);
   padding: 12px 15px;
-  font-size: 13px;
+  font-size: 14px;
   margin: 12px 0;
   display: flex;
   gap: 8px;
@@ -382,7 +407,7 @@ input[type="number"] {
 .check-label {
   flex-direction: row;
   align-items: center;
-  font-size: 13px;
+  font-size: 14px;
   min-height: 44px;
   font-weight: 500;
 }
@@ -395,7 +420,7 @@ input[type="number"] {
   border: 1px solid var(--warn-border);
   border-radius: 999px;
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
@@ -422,7 +447,7 @@ input[type="number"] {
   border-radius: var(--radius-sm);
   background: var(--muted);
   color: var(--primary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -433,7 +458,7 @@ input[type="number"] {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: 13px;
   background: var(--muted);
 }
 .avatar.large {
@@ -458,7 +483,7 @@ input[type="number"] {
   gap: 16px;
 }
 .panel-heading p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 6px;
 }
@@ -506,7 +531,7 @@ input[type="number"] {
   margin-top: 18px;
 }
 .confirmation p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   line-height: 1.7;
   margin: 8px 0 15px;
@@ -522,7 +547,7 @@ input[type="number"] {
   gap: 6px;
   align-items: center;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   min-height: 34px;
   margin-bottom: 12px;
 }
@@ -551,7 +576,7 @@ input[type="number"] {
   align-items: center;
   gap: 11px;
   font-size: 19px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 .brand-mark {
@@ -567,7 +592,7 @@ input[type="number"] {
 }
 .brand small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0;
   font-weight: 400;
   color: var(--muted-foreground);
@@ -580,7 +605,7 @@ input[type="number"] {
 }
 .nav-label {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0;
   color: var(--muted-foreground);
   font-weight: 500;
@@ -600,16 +625,16 @@ input[type="number"] {
   padding: 8px;
   border-radius: var(--radius-sm);
   color: var(--foreground);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
 }
 .sidebar nav > a.active {
-  background: #ebebeb;
+  background: var(--accent);
   color: var(--foreground);
   font-weight: 500;
 }
 .sidebar nav > a:hover {
-  background: #ebebeb;
+  background: var(--accent);
 }
 .manage-label {
   margin-top: 20px;
@@ -625,12 +650,12 @@ input[type="number"] {
 }
 .sidebar-account strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
 }
 .sidebar-account small {
   display: block;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 2px;
 }
 .workspace {
@@ -651,7 +676,7 @@ input[type="number"] {
   padding: 0 32px;
 }
 .breadcrumb {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .breadcrumb strong {
@@ -671,7 +696,7 @@ input[type="number"] {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .connection i {
@@ -687,7 +712,7 @@ input[type="number"] {
   background: var(--warn);
 }
 .today {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .main-content {
@@ -703,7 +728,7 @@ input[type="number"] {
   justify-content: space-between;
   gap: 15px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 .mobile-nav {
   display: none;
@@ -716,7 +741,7 @@ input[type="number"] {
   display: flex;
   gap: 10px;
   align-items: center;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .workspace > .notice {
@@ -733,7 +758,7 @@ input[type="number"] {
   margin-top: 0;
 }
 .page-heading p {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted-foreground);
   margin-top: 4px;
 }
@@ -747,7 +772,7 @@ input[type="number"] {
 }
 .greeting-meta .badge {
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .dashboard-heading h1 {
   margin-top: 12px;
@@ -777,7 +802,7 @@ input[type="number"] {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .metric-label svg {
@@ -793,7 +818,7 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 .metric-card small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 8px;
 }
@@ -844,10 +869,10 @@ input[type="number"] {
   border-radius: 12px;
 }
 .attention-copy h2 {
-  font-size: 14px;
+  font-size: 15px;
 }
 .attention-copy p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 6px;
   line-height: 1.6;
@@ -861,7 +886,7 @@ input[type="number"] {
   display: flex;
   gap: 7px;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   border-left: 1px solid var(--border);
   padding-left: 18px;
@@ -878,7 +903,7 @@ input[type="number"] {
   padding: 12px 49px 12px 83px;
   background: var(--sidebar);
   border-block: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .table-labels > span:last-child {
@@ -916,18 +941,18 @@ input[type="number"] {
 }
 .order-identity strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
 }
 .order-identity small {
   display: block;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 4px;
 }
 .order-date {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .order-date small {
@@ -944,13 +969,13 @@ input[type="number"] {
 }
 .order-money strong {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
 }
 .order-money small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 5px;
   font-variant-numeric: tabular-nums;
@@ -963,7 +988,7 @@ input[type="number"] {
   gap: 7px;
   align-items: center;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: -5px;
 }
 .filters-panel {
@@ -973,7 +998,7 @@ input[type="number"] {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-bottom: 16px;
 }
@@ -991,10 +1016,10 @@ input[type="number"] {
 }
 .filter-checks .check-label {
   min-height: 27px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .filters label {
-  font-size: 12px;
+  font-size: 13px;
 }
 .filters input,
 .filters select {
@@ -1023,7 +1048,7 @@ input[type="number"] {
 }
 .state-block > span:not(.empty-icon) {
   max-width: 390px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--muted-foreground);
 }
@@ -1079,7 +1104,7 @@ input[type="number"] {
 .search-hint {
   padding: 0 24px 17px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   border-bottom: 1px solid var(--border);
 }
 .customer-row {
@@ -1098,7 +1123,7 @@ input[type="number"] {
 }
 .customer-row strong {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
 }
 .customer-row small {
   display: block;
@@ -1122,7 +1147,7 @@ input[type="number"] {
   margin-bottom: 7px;
 }
 .customer-profile p {
-  font-size: 13px;
+  font-size: 14px;
   margin-top: 10px;
 }
 .customer-profile > .button {
@@ -1147,7 +1172,7 @@ input[type="number"] {
   margin-left: auto;
 }
 .step-heading p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 5px;
 }
@@ -1164,7 +1189,7 @@ input[type="number"] {
   background: var(--muted);
   color: var(--muted-foreground);
   border-radius: 9px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -1182,11 +1207,11 @@ input[type="number"] {
 }
 .selected-customer strong {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
 }
 .selected-customer small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 4px;
 }
@@ -1248,7 +1273,7 @@ input[type="number"] {
   align-items: center;
 }
 .shoe-label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   border: 1px solid var(--border);
   background: var(--muted);
@@ -1263,11 +1288,11 @@ input[type="number"] {
   padding-top: 16px;
   margin-top: 17px;
   border-top: 1px dashed var(--border);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .item-price strong {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
@@ -1294,12 +1319,12 @@ input[type="number"] {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .summary-lines strong {
   color: var(--foreground);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1310,7 +1335,7 @@ input[type="number"] {
   flex-direction: column;
   gap: 8px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 .summary-total strong {
   font-size: 27px;
@@ -1319,7 +1344,7 @@ input[type="number"] {
   letter-spacing: -0.7px;
 }
 .summary-note {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   line-height: 1.7;
   text-align: center;
@@ -1334,7 +1359,7 @@ input[type="number"] {
   background: var(--muted);
   border-radius: 9px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 .change-box strong {
   font-size: 21px;
@@ -1364,7 +1389,7 @@ input[type="number"] {
   margin: 8px 0 5px;
 }
 .detail-customer a.muted {
-  font-size: 12px;
+  font-size: 13px;
 }
 .shoe-detail {
   padding: 24px 0;
@@ -1387,7 +1412,7 @@ input[type="number"] {
   font-size: 16px;
 }
 .shoe-detail-heading p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 4px;
 }
@@ -1416,13 +1441,13 @@ input[type="number"] {
   grid-column: 1/-1;
 }
 .shoe-facts dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-bottom: 5px;
 }
 .shoe-facts dd {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   line-height: 1.7;
   white-space: pre-wrap;
@@ -1435,7 +1460,7 @@ input[type="number"] {
   border-top: 1px solid var(--border);
   margin-top: 24px;
   padding-top: 20px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .order-note p {
@@ -1466,11 +1491,11 @@ input[type="number"] {
 }
 .owner-payment-actions > .button {
   flex: 1;
-  font-size: 12px;
+  font-size: 13px;
   padding: 10px;
 }
 .fulfillment-panel p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   line-height: 1.75;
   margin: 13px 0;
@@ -1479,7 +1504,7 @@ input[type="number"] {
   margin-top: 10px;
 }
 .fulfillment-panel .field-help {
-  font-size: 12px;
+  font-size: 13px;
 }
 .payment-row {
   display: flex;
@@ -1508,23 +1533,23 @@ input[type="number"] {
   min-width: 0;
 }
 .payment-row > div > strong {
-  font-size: 12px;
+  font-size: 13px;
   display: block;
 }
 .payment-row small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 5px;
   overflow-wrap: anywhere;
 }
 .payment-row p {
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 8px;
   color: var(--muted-foreground);
 }
 .payment-row > strong {
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1566,16 +1591,16 @@ input[type="number"] {
 }
 .event-list strong {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
 }
 .event-list p {
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 7px;
   color: var(--muted-foreground);
 }
 .event-list small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 6px;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
@@ -1606,7 +1631,7 @@ input[type="number"] {
   font-size: 22px;
 }
 .modal-panel > p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted-foreground);
   margin: 14px 0 22px;
   line-height: 1.8;
@@ -1722,10 +1747,10 @@ input[type="number"] {
   flex-wrap: wrap;
 }
 .service-copy h2 .badge {
-  font-size: 12px;
+  font-size: 13px;
 }
 .service-copy p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 7px;
 }
@@ -1734,7 +1759,7 @@ input[type="number"] {
   align-items: center;
   gap: 5px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 9px;
 }
 .service-price {
@@ -1744,7 +1769,7 @@ input[type="number"] {
 }
 .service-price small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   font-weight: 400;
   text-align: right;
@@ -1766,7 +1791,7 @@ input[type="number"] {
   padding: 14px;
   margin-bottom: 20px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 2;
 }
 .template-help code {
@@ -1774,7 +1799,7 @@ input[type="number"] {
   background: var(--muted);
   border-radius: 4px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .report-period {
@@ -1787,14 +1812,14 @@ input[type="number"] {
   min-width: 180px;
   flex: 1;
   max-width: 230px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .report-period > .field-help {
   padding-bottom: 13px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .report-caption {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin: 7px 0 22px;
 }
@@ -1821,7 +1846,7 @@ input[type="number"] {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .finance-lines strong {
@@ -1842,7 +1867,7 @@ input[type="number"] {
   align-items: center;
 }
 .finance-total > span {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 .finance-total strong {
@@ -1864,7 +1889,7 @@ input[type="number"] {
   align-items: center;
   padding: 17px 0;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 13px;
 }
 .popular-number {
   width: 30px;
@@ -1875,13 +1900,13 @@ input[type="number"] {
   background: var(--muted);
   border-radius: 8px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 .popular-list strong {
   flex: 1;
 }
 .popular-list li > span:last-child {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .expense-row {
@@ -1890,11 +1915,11 @@ input[type="number"] {
   gap: 16px;
   padding: 19px 25px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 13px;
 }
 .expense-row small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 6px;
   overflow-wrap: anywhere;
@@ -1919,14 +1944,14 @@ input[type="number"] {
   flex: 1;
 }
 .store-profile p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 8px;
 }
 .store-profile small {
   display: block;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 5px;
 }
 .more-links > a {
@@ -1957,11 +1982,11 @@ input[type="number"] {
 }
 .more-links strong {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
 }
 .more-links small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 5px;
 }
@@ -1969,7 +1994,7 @@ input[type="number"] {
   color: var(--muted-foreground);
 }
 .more-layout > .panel p {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
 }
 .install-panel {
@@ -1996,7 +2021,7 @@ input[type="number"] {
 .install-panel > p {
   color: var(--muted-foreground);
   margin-top: 13px;
-  font-size: 12px !important;
+  font-size: 13px !important;
 }
 .install-steps {
   list-style: none;
@@ -2010,7 +2035,7 @@ input[type="number"] {
   padding: 15px 0;
   border-top: 1px solid var(--border);
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .install-steps li > span {
@@ -2020,7 +2045,7 @@ input[type="number"] {
   width: 23px;
   height: 23px;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   background: var(--muted);
   border-radius: 50%;
@@ -2037,7 +2062,7 @@ input[type="number"] {
   min-height: 100dvh;
 }
 .login-story {
-  background: var(--muted);
+  background: var(--background);
   color: var(--foreground);
   border-right: 1px solid var(--border);
   display: flex;
@@ -2076,7 +2101,7 @@ input[type="number"] {
   margin: 0 0 8px;
 }
 .login-form > .muted {
-  font-size: 14px;
+  font-size: 15px;
   margin-bottom: 30px;
 }
 .login-form form {
@@ -2089,7 +2114,7 @@ input[type="number"] {
   margin-top: 8px;
 }
 .login-help {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   line-height: 1.7;
   text-align: center;
@@ -2166,7 +2191,7 @@ input[type="number"] {
     font-size: 27px;
   }
   .metric-label {
-    font-size: 12px;
+    font-size: 13px;
   }
   .metric-label svg {
     width: 18px;
@@ -2300,12 +2325,12 @@ input[type="number"] {
     background: var(--muted);
   }
   .mobile-nav small {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
   }
   .mobile-nav .mobile-create > span {
     background: var(--primary);
-    color: white;
+    color: var(--primary-foreground);
     width: 39px;
     height: 33px;
     margin-top: -8px;
@@ -2350,7 +2375,7 @@ input[type="number"] {
     gap: 15px;
   }
   .breadcrumb {
-    font-size: 13px;
+    font-size: 14px;
   }
   .desktop-only {
     display: none;
@@ -2359,7 +2384,7 @@ input[type="number"] {
     padding: 25px 18px 22px;
   }
   .workspace-footer {
-    font-size: 12px;
+    font-size: 13px;
     padding: 8px 18px 108px;
     align-items: flex-start;
   }
@@ -2377,23 +2402,23 @@ input[type="number"] {
     letter-spacing: -1px;
   }
   .page-heading .eyebrow {
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 1.4px;
   }
   .page-heading p {
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.7;
     max-width: 330px;
     margin-top: 8px;
   }
   .page-heading > .button {
     min-height: 43px;
-    font-size: 12px;
+    font-size: 13px;
     padding: 11px 12px;
     margin-top: 18px;
   }
   .page-heading > .badge {
-    font-size: 12px;
+    font-size: 13px;
     margin-top: 18px;
     max-width: 120px;
     white-space: normal;
@@ -2404,7 +2429,7 @@ input[type="number"] {
     gap: 9px;
   }
   .greeting-meta .badge {
-    font-size: 12px;
+    font-size: 13px;
   }
   .dashboard-heading {
     display: block;
@@ -2412,7 +2437,7 @@ input[type="number"] {
     padding-bottom: 60px;
   }
   .dashboard-heading .eyebrow {
-    font-size: 11px;
+    font-size: 12px;
   }
   .dashboard-heading h1 {
     font-size: 34px;
@@ -2436,7 +2461,7 @@ input[type="number"] {
     border-radius: 11px;
   }
   .metric-label {
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.6;
     align-items: flex-start;
   }
@@ -2450,7 +2475,7 @@ input[type="number"] {
     margin-top: 12px;
   }
   .metric-card small {
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.55;
     max-width: 125px;
     margin-top: 7px;
@@ -2476,10 +2501,10 @@ input[type="number"] {
     border-radius: 10px;
   }
   .attention-copy h2 {
-    font-size: 13px;
+    font-size: 14px;
   }
   .attention-copy p {
-    font-size: 12px;
+    font-size: 13px;
     max-width: 260px;
   }
   .attention-actions {
@@ -2491,7 +2516,7 @@ input[type="number"] {
   .attention-actions a {
     padding-left: 0;
     border: 0;
-    font-size: 12px;
+    font-size: 13px;
     gap: 6px;
     flex: 1;
     min-height: 32px;
@@ -2515,10 +2540,10 @@ input[type="number"] {
     font-size: 16px;
   }
   .panel-heading p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .panel-heading .text-link {
-    font-size: 12px;
+    font-size: 13px;
     white-space: nowrap;
   }
   .panel-heading .icon-button {
@@ -2551,10 +2576,10 @@ input[type="number"] {
     grid-row: 1;
   }
   .order-identity strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .order-identity small {
-    font-size: 12px;
+    font-size: 13px;
     margin-top: 4px;
   }
   .order-row > .muted {
@@ -2567,7 +2592,7 @@ input[type="number"] {
     min-width: 0;
   }
   .order-progress .badge {
-    font-size: 12px;
+    font-size: 13px;
     padding: 4px 6px;
   }
   .order-money {
@@ -2576,14 +2601,14 @@ input[type="number"] {
     align-self: center;
   }
   .order-money strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .order-money small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .dashboard-note {
     align-items: flex-start;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.7;
     margin-top: 1px;
   }
@@ -2609,13 +2634,13 @@ input[type="number"] {
     grid-column: 1/-1;
   }
   .filters label {
-    font-size: 12px;
+    font-size: 13px;
   }
   .filter-title {
-    font-size: 12px;
+    font-size: 13px;
   }
   .filters .check-label {
-    font-size: 12px;
+    font-size: 13px;
     min-height: 35px;
   }
   .pagination {
@@ -2649,7 +2674,7 @@ input[type="number"] {
     gap: 17px 13px;
   }
   label {
-    font-size: 12px;
+    font-size: 13px;
   }
   .step-heading {
     margin-bottom: 22px;
@@ -2659,18 +2684,18 @@ input[type="number"] {
     font-size: 17px;
   }
   .step-heading p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .step-number {
     width: 32px;
     height: 32px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .shoe-form {
     padding-block: 20px;
   }
   .shoe-form h3 {
-    font-size: 14px;
+    font-size: 15px;
   }
   .shoe-form-heading {
     margin-bottom: 18px;
@@ -2694,7 +2719,7 @@ input[type="number"] {
     min-width: 0;
   }
   .inset-search .button {
-    font-size: 12px;
+    font-size: 13px;
     padding-inline: 10px;
   }
   .inset-search > svg {
@@ -2713,21 +2738,21 @@ input[type="number"] {
     display: none;
   }
   .selected-customer .button {
-    font-size: 12px;
+    font-size: 13px;
     padding-inline: 8px;
   }
   .selected-customer strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .selected-customer small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .search-bar {
     padding: 15px 16px;
     gap: 9px;
   }
   .search-bar .button {
-    font-size: 12px;
+    font-size: 13px;
     padding-inline: 12px;
   }
   .search-bar > svg {
@@ -2735,17 +2760,17 @@ input[type="number"] {
   }
   .search-hint {
     padding-inline: 18px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .customer-row {
     padding: 17px 18px;
     min-height: 79px;
   }
   .customer-row strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .customer-row small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .customer-profile {
     flex-wrap: wrap;
@@ -2775,7 +2800,7 @@ input[type="number"] {
     font-size: 18px;
   }
   .detail-customer .badge {
-    font-size: 12px;
+    font-size: 13px;
     white-space: normal;
     max-width: 105px;
     text-align: center;
@@ -2789,22 +2814,22 @@ input[type="number"] {
     flex-wrap: wrap;
   }
   .shoe-detail-heading h3 {
-    font-size: 14px;
+    font-size: 15px;
   }
   .shoe-detail-heading .badge {
-    font-size: 12px;
+    font-size: 13px;
   }
   .shoe-detail-heading p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .shoe-facts {
     gap: 15px;
   }
   .shoe-facts dd {
-    font-size: 12px;
+    font-size: 13px;
   }
   .shoe-facts dt {
-    font-size: 12px;
+    font-size: 13px;
   }
   .detail-balance {
     font-size: 32px;
@@ -2819,19 +2844,19 @@ input[type="number"] {
   }
   .payment-row > strong {
     margin-left: 45px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .payment-row small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .payment-row > div > strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .event-list {
     padding: 0 18px 20px;
   }
   .event-list small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .fulfillment-panel .button {
     min-height: 47px;
@@ -2879,10 +2904,10 @@ input[type="number"] {
     gap: 8px;
   }
   .service-copy p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .service-copy small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .service-price {
     grid-column: 2;
@@ -2893,12 +2918,12 @@ input[type="number"] {
     text-align: left;
     display: inline;
     margin-left: 4px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .service-row > .button {
     grid-column: 3;
     grid-row: 2;
-    font-size: 12px;
+    font-size: 13px;
     min-height: 42px;
     padding-inline: 13px;
   }
@@ -2915,7 +2940,7 @@ input[type="number"] {
   }
   .report-stats .metric-card small {
     max-width: none;
-    font-size: 12px;
+    font-size: 13px;
   }
   .report-period {
     gap: 15px;
@@ -2930,10 +2955,10 @@ input[type="number"] {
   }
   .report-period > .field-help {
     padding: 0;
-    font-size: 12px;
+    font-size: 13px;
   }
   .report-caption {
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.7;
     margin-bottom: 18px;
   }
@@ -2942,10 +2967,10 @@ input[type="number"] {
   }
   .expense-row {
     padding: 18px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .expense-row small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .popular-list {
     padding-inline: 18px;
@@ -2957,7 +2982,7 @@ input[type="number"] {
   }
   .page-heading > .inline-actions .button {
     padding: 10px 12px;
-    font-size: 12px;
+    font-size: 13px;
     min-height: 42px;
   }
   .page-heading > .inline-actions .button svg {
@@ -2972,20 +2997,20 @@ input[type="number"] {
     font-size: 17px;
   }
   .store-profile p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .store-profile .badge {
     margin-left: 50px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .more-links > a {
     padding: 20px 18px;
   }
   .more-links strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .more-links small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .install-panel {
     padding: 24px;
@@ -3022,14 +3047,14 @@ input[type="number"] {
     color: var(--muted-foreground);
   }
   .login-form > .eyebrow {
-    font-size: 11px;
+    font-size: 12px;
   }
   .login-form h2 {
     font-size: 31px;
     margin-top: 10px;
   }
   .login-form > .muted {
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.8;
     margin-bottom: 18px;
   }
@@ -3038,17 +3063,17 @@ input[type="number"] {
   }
   .login-form form label {
     margin-bottom: 20px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .login-form .notice {
-    font-size: 12px;
+    font-size: 13px;
   }
   .login-help {
-    font-size: 12px;
+    font-size: 13px;
   }
   .offline-banner {
     padding: 13px 18px;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.7;
     align-items: flex-start;
   }
@@ -3057,7 +3082,7 @@ input[type="number"] {
   }
   .workspace > .notice {
     margin-inline: 18px;
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 @media (max-width: 380px) {
@@ -3068,7 +3093,7 @@ input[type="number"] {
     padding: 16px 13px;
   }
   .metric-label {
-    font-size: 12px;
+    font-size: 13px;
   }
   .metric-value {
     font-size: 25px;
@@ -3078,7 +3103,7 @@ input[type="number"] {
     font-size: 20px;
   }
   .metric-card small {
-    font-size: 12px;
+    font-size: 13px;
   }
   .dashboard-grid {
     gap: 9px;
@@ -3104,10 +3129,10 @@ input[type="number"] {
     padding: 17px 14px;
   }
   .order-money strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .order-identity strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .page-heading > .inline-actions {
     flex-direction: column;
@@ -3116,13 +3141,13 @@ input[type="number"] {
     gap: 10px;
   }
   .attention-actions a {
-    font-size: 12px;
+    font-size: 13px;
   }
   .attention-actions a + a {
     padding-left: 10px;
   }
   .order-progress .badge {
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3162,11 +3187,11 @@ a.brand {
 }
 button,
 a.button {
-  font-size: 13px !important;
+  font-size: 15px !important;
 }
 .panel-heading .text-link,
 .attention-actions a {
-  font-size: 12px !important;
+  font-size: 13px !important;
 }
 .metric-label,
 .metric-card small,
@@ -3265,7 +3290,7 @@ textarea::placeholder {
   max-width: none;
 }
 .report-stats .metric-card small {
-  font-size: 12px;
+  font-size: 13px;
 }
 .event-list li > div {
   min-width: 0;
@@ -3284,7 +3309,7 @@ textarea::placeholder {
 }
 .event-field-change {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .event-field-change > span {
@@ -3295,7 +3320,7 @@ textarea::placeholder {
 }
 .audit-details {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
@@ -3337,7 +3362,7 @@ textarea::placeholder {
     flex-wrap: wrap;
   }
   .order-progress .badge {
-    font-size: 12px;
+    font-size: 13px;
     white-space: normal;
   }
   .order-row {
@@ -3420,7 +3445,7 @@ textarea::placeholder {
   margin-top: 22px;
 }
 .platform-nav a {
-  font-size: 12px !important;
+  font-size: 13px !important;
 }
 .signup-form {
   max-width: 640px;
@@ -3450,7 +3475,7 @@ textarea::placeholder {
   margin-top: 16px;
 }
 .signup-form .login-help .text-link {
-  font-size: 13px;
+  font-size: 14px;
 }
 .signup-page .login-story {
   min-height: 100dvh;
@@ -3494,13 +3519,13 @@ textarea::placeholder {
   gap: 18px 20px;
 }
 .application-facts dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-bottom: 5px;
 }
 .application-facts dd {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -4115,7 +4140,7 @@ textarea::placeholder {
   align-items: center;
   gap: 14px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 24px;
 }
 .auth-divider:before,
@@ -4159,7 +4184,7 @@ textarea::placeholder {
   margin-bottom: 14px !important;
 }
 .phone-auth-form .field-help {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   margin-bottom: 16px;
 }
@@ -4169,11 +4194,11 @@ textarea::placeholder {
   min-width: 0;
 }
 .phone-auth-form .otp-input::placeholder {
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
 }
 .phone-code-destination {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
   margin-bottom: 16px;
   overflow-wrap: anywhere;
@@ -4189,7 +4214,7 @@ textarea::placeholder {
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .auth-captcha {
   margin-top: 16px;
@@ -4205,7 +4230,7 @@ textarea::placeholder {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
   margin-top: 14px;
 }
@@ -4214,7 +4239,7 @@ textarea::placeholder {
   margin-top: 3px;
 }
 .social-signup-help {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   margin-top: 14px;
 }
@@ -4233,14 +4258,14 @@ textarea::placeholder {
   gap: 16px;
   padding: 15px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 14px;
+  font-size: 15px;
 }
 .account-provider-list li > span:first-child {
   min-width: 0;
 }
 .account-provider-list small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   margin-top: 4px;
   overflow-wrap: anywhere;
@@ -4271,7 +4296,7 @@ textarea::placeholder {
     padding: 16px 12px;
   }
   .phone-auth-heading h3 {
-    font-size: 14px;
+    font-size: 15px;
   }
   .account-methods-panel .auth-provider-buttons {
     grid-template-columns: 1fr;
@@ -4286,7 +4311,7 @@ textarea::placeholder {
     gap: 10px;
   }
   .account-provider-list .badge {
-    font-size: 12px;
+    font-size: 13px;
   }
   .login-form > .auth-methods + .auth-divider + form {
     margin-top: 20px;

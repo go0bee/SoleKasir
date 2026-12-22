@@ -36,7 +36,7 @@ const steps = [
     </header>
 
     <main id="landing-main">
-      <section class="landing-hero" aria-labelledby="landing-title">
+      <section class="landing-hero on-brand" aria-labelledby="landing-title">
         <div class="landing-width">
           <div class="landing-hero-copy">
             <h1 id="landing-title">Kasir untuk usaha cuci sepatu dan jasa perawatan.</h1>
@@ -88,7 +88,7 @@ const steps = [
       </section>
 
       <section class="landing-width" aria-labelledby="landing-final-title">
-        <div class="landing-final">
+        <div class="landing-final on-brand">
           <div><h2 id="landing-final-title">Rapikan catatan toko mulai hari ini.</h2><p>Sudah punya akun? <RouterLink to="/login">Masuk ke toko</RouterLink></p></div>
           <RouterLink to="/signup" class="button">Daftarkan usaha<ArrowRight :size="18" /></RouterLink>
         </div>
@@ -121,7 +121,7 @@ const steps = [
 
 .landing-hero { background: var(--background); border-bottom: 1px solid var(--border); overflow: hidden; }
 .landing-hero > div { display: grid; grid-template-columns: 1.2fr 0.9fr; gap: 72px; align-items: center; padding-block: 76px 84px; }
-.landing-hero h1 { font-size: clamp(36px, 4.6vw, 54px); line-height: 1.08; letter-spacing: -0.04em; font-weight: 600; }
+.landing-hero h1 { font-size: clamp(36px, 4.6vw, 54px); line-height: 1.08; letter-spacing: -0.045em; font-weight: 500; }
 .landing-hero-copy > p { max-width: 32em; margin-top: 22px; font-size: 18px; }
 .landing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .landing-hero-copy > .landing-activation { display: flex; align-items: center; gap: 8px; margin-top: 20px; font-size: 14px; }
@@ -157,7 +157,7 @@ const steps = [
 .landing-faq [open] summary svg { rotate: 180deg; }
 .landing-faq details p { padding: 0 36px 22px 0; font-size: 15px; }
 
-.landing-final { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 44px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--sidebar); }
+.landing-final { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 44px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--background); }
 .landing-final p { margin-top: 10px; }
 .landing-final a:not(.button) { color: var(--foreground); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
 .landing-final .button { flex-shrink: 0; }

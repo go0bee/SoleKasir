@@ -524,7 +524,7 @@ onMounted(() => {
         </div>
         <template v-if="tab === 'sales'">
           <div class="cm-summary">
-            <article class="cm-primary-metric">
+            <article class="cm-primary-metric on-brand">
               <span class="cm-kicker">Nilai penjualan</span
               ><strong>{{ rupiah(report.orderValue) }}</strong
               ><small
@@ -694,7 +694,7 @@ onMounted(() => {
         </template>
         <template v-else-if="tab === 'finance'">
           <div class="cm-summary">
-            <article class="cm-primary-metric">
+            <article class="cm-primary-metric on-brand">
               <span class="cm-kicker">Penerimaan bersih</span
               ><strong>{{ rupiah(report.net) }}</strong
               ><small>Pembayaran − refund − koreksi</small>

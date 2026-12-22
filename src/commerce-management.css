@@ -56,7 +56,7 @@
   color: var(--muted-foreground);
   border-radius: var(--radius-sm);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 15px;
 }
 .cm-tabs button[aria-selected="true"],
 .cm-tabs button[aria-pressed="true"] {
@@ -82,7 +82,7 @@
 .cm-kicker {
   display: block;
   letter-spacing: 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   color: var(--muted-foreground);
   margin-bottom: 0;
@@ -131,7 +131,7 @@
 }
 .cm-facts dt {
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 15px;
   margin-bottom: 5px;
 }
 .cm-facts dd {
@@ -167,7 +167,7 @@
   font-weight: 600;
 }
 .cm-ops span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .cm-two-columns {
@@ -190,7 +190,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 .cm-quick-links a:hover {
@@ -306,7 +306,7 @@
 }
 .cm-fieldset legend {
   padding: 0 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .cm-note {
@@ -317,7 +317,7 @@
   border: 0;
   border-radius: 8px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .cm-note svg {
@@ -370,7 +370,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 14px;
+  font-size: 15px;
   margin-bottom: 7px;
 }
 .cm-bar-track {
@@ -394,7 +394,7 @@
   padding: 14px 0;
   cursor: pointer;
   color: var(--primary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .cm-chart-data summary:focus-visible {
@@ -408,7 +408,7 @@
 }
 .cm-calendar-head {
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
   padding-bottom: 4px;
 }
@@ -425,11 +425,11 @@
 }
 .cm-calendar-day strong {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
 }
 .cm-calendar-day small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
@@ -443,11 +443,11 @@
 .cm-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 15px;
   text-align: left;
 }
 .cm-table th {
-  font-size: 14px;
+  font-size: 15px;
   text-transform: none;
   color: var(--foreground);
   font-weight: 500;
@@ -566,7 +566,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .cm-period-tabs button {
-    font-size: 12px;
+    font-size: 13px;
     padding: 10px 6px;
   }
   .cm-summary {
@@ -645,7 +645,7 @@
     min-height: 65px;
   }
   .cm-calendar-day small {
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 @media print {

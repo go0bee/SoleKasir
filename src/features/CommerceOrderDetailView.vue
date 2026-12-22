@@ -594,7 +594,7 @@ const stage = computed(() =>
             <div class="co-summary-line">
               <span>Subtotal</span><strong>{{ rupiah(order.subtotal) }}</strong>
             </div>
-            <div class="co-summary-line">
+            <div v-if="order.discount" class="co-summary-line">
               <span>{{ order.discountInput?.label || "Diskon" }}</span
               ><strong>−{{ rupiah(order.discount) }}</strong>
             </div>
@@ -602,16 +602,16 @@ const stage = computed(() =>
               <span>Antar jemput</span
               ><strong>{{ rupiah(order.deliveryFee) }}</strong>
             </div>
-            <div class="co-summary-line co-grand">
+            <div class="co-summary-line">
               <span>Total</span><strong>{{ rupiah(order.total) }}</strong>
             </div>
             <div class="co-summary-line">
               <span>Pembayaran bersih</span
               ><strong>{{ rupiah(order.paid) }}</strong>
             </div>
-            <div class="co-summary-line">
-              <strong>Sisa tagihan</strong
-              ><strong>{{ rupiah(order.balance) }}</strong>
+            <div class="ws-total on-brand">
+              <span>{{ order.balance ? "Sisa tagihan" : "Sudah lunas" }}</span
+              ><strong>{{ rupiah(order.balance || order.total) }}</strong>
             </div>
             <template v-if="!order.cancelled"
               ><button
