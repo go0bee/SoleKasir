@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import { Footprints, ArrowRight, ShieldCheck } from "lucide-vue-next";
+import { Footprints, ArrowRight } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { configured, emulator } from "../lib/firebase";
 import { authErrorText } from "../lib/auth-methods";
+import NotaPreview from "../components/NotaPreview.vue";
 import AuthMethods from "../components/AuthMethods.vue";
 const session = useSession(),
   router = useRouter(),
@@ -41,25 +42,18 @@ async function submit() {
     <section class="login-story">
       <RouterLink to="/" class="brand">
         <span class="brand-mark"><Footprints :size="28" /></span
-        ><span>SoleKasir<small>Jasa, barang, dan usaha.</small></span>
+        ><span>SoleKasir</span>
       </RouterLink>
       <div>
-        <span class="eyebrow">RUANG KERJA USAHA ANDA</span>
-        <h1>Setiap order,<br />dikelola dengan<br /><em>lebih tenang.</em></h1>
-        <p>
-          Dari order masuk sampai pekerjaan selesai. Satu tempat untuk
-          mengurus semuanya.
-        </p>
+        <h1>Semua order toko, di satu tempat.</h1>
+        <p>Lanjutkan pekerjaan hari ini: order yang diproses, siap diambil, dan belum lunas.</p>
       </div>
-      <span class="login-foot"
-        ><ShieldCheck :size="18" /> Akses khusus tim toko</span
-      >
+      <div class="login-nota"><NotaPreview /></div>
     </section>
     <section class="login-form">
       <div class="mobile-login-brand">
         <Footprints :size="28" /><strong>SoleKasir</strong>
       </div>
-      <span class="eyebrow">SELAMAT DATANG KEMBALI</span>
       <h2>Masuk ke toko</h2>
       <p class="muted">Masuk dengan akun usaha Anda atau akun tim toko.</p>
       <div v-if="!configured" class="notice">

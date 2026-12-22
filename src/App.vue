@@ -13,6 +13,9 @@ import {
   Layers,
   WifiOff,
   ShieldCheck,
+  Wallet,
+  Store,
+  Printer,
 } from "lucide-vue-next";
 import { useSession } from "./stores/session";
 import { defaultSettings, dateTime } from "./domain/business";
@@ -113,6 +116,26 @@ const navigation = [
   { to: "/customers", label: "Pelanggan", icon: Users },
   { to: "/more", label: "Lainnya", icon: Menu },
 ];
+// Desktop: pekerjaan harian dan pengelolaan toko dipisah, tanpa lewat menu "Lainnya".
+const daily = [
+  { to: "/app", label: "Beranda", icon: House },
+  { to: "/orders", label: "Order", icon: ClipboardList },
+  { to: "/customers", label: "Pelanggan", icon: Users },
+  { to: "/shifts", label: "Shift kasir", icon: Wallet },
+];
+const manage = computed(() => [
+  ...(session.owner
+    ? [
+        { to: "/reports", label: "Laporan", icon: ChartNoAxesCombined },
+        { to: "/catalog", label: "Katalog & promosi", icon: Layers },
+        { to: "/locations", label: "Outlet", icon: Store },
+      ]
+    : []),
+  { to: "/printer", label: "Printer & nota", icon: Printer },
+  ...(session.owner
+    ? [{ to: "/settings", label: "Pengaturan", icon: SlidersHorizontal }]
+    : []),
+]);
 const initials = computed(() =>
   (session.member?.name || session.user?.email || "S")
     .split(" ")
@@ -142,72 +165,58 @@ function active(to: string) {
   >
     <aside class="sidebar no-print">
       <RouterLink to="/app" class="brand"
-        ><span class="brand-mark"><Footprints :size="25" /></span
+        ><span class="brand-mark"><Footprints :size="22" /></span
         ><span
-          >{{ settings.name }}<small>Jasa, barang, dan usaha.</small></span
+          >{{ settings.name }}</span
         ></RouterLink
       >
-      <span class="nav-label">RUANG KERJA</span>
+      <RouterLink to="/orders/new" class="button sidebar-create"
+        ><Plus :size="18" />Buat order</RouterLink
+      >
       <nav aria-label="Navigasi utama">
         <RouterLink
-          v-for="nav in navigation"
+          v-for="nav in daily"
           :key="nav.to"
           :to="nav.to"
-          :class="{
-            active: active(nav.to),
-            'new-nav': nav.to === '/orders/new',
-          }"
-          ><component :is="nav.icon" :size="20" />{{ nav.label }}</RouterLink
+          :class="{ active: active(nav.to) }"
+          :aria-current="active(nav.to) ? 'page' : undefined"
+          ><component :is="nav.icon" :size="19" />{{ nav.label }}</RouterLink
         >
       </nav>
-      <template v-if="session.owner"
-        ><span class="nav-label manage-label">KELOLA TOKO</span>
-        <nav aria-label="Pengelolaan toko">
-          <RouterLink
-            to="/reports"
-            :class="{ active: route.path === '/reports' }"
-            ><ChartNoAxesCombined :size="20" />Laporan</RouterLink
-          ><RouterLink
-            to="/catalog"
-            :class="{ active: route.path === '/catalog' }"
-            ><Layers :size="20" />Katalog & promosi</RouterLink
-          ><RouterLink
-            to="/settings"
-            :class="{ active: route.path === '/settings' }"
-            ><SlidersHorizontal :size="20" />Pengaturan</RouterLink
-          >
-        </nav></template
-      >
-      <nav
-        v-if="session.platformAdmin"
-        class="platform-nav"
-        aria-label="Administrasi platform"
-      >
+      <span class="nav-label manage-label">Kelola toko</span>
+      <nav aria-label="Pengelolaan toko">
         <RouterLink
+          v-for="nav in manage"
+          :key="nav.to"
+          :to="nav.to"
+          :class="{ active: active(nav.to) }"
+          :aria-current="active(nav.to) ? 'page' : undefined"
+          ><component :is="nav.icon" :size="19" />{{ nav.label }}</RouterLink
+        >
+        <RouterLink
+          v-if="session.platformAdmin"
           to="/admin/subscriptions"
           :class="{ active: route.meta.admin }"
-          ><ShieldCheck :size="20" />Persetujuan langganan</RouterLink
+          ><ShieldCheck :size="19" />Persetujuan langganan</RouterLink
         >
       </nav>
-      <div class="sidebar-note">
-        <span class="tiny-label">SATU LANGKAH LEBIH RAPI</span>
-        <p>Semua layanan dan transaksi,<br />dalam satu tempat.</p>
-        <Footprints :size="32" />
-      </div>
-      <div class="sidebar-account">
+      <RouterLink
+        to="/more"
+        class="sidebar-account"
+        :class="{ active: active('/more') }"
+        aria-label="Akun dan menu lainnya"
+      >
         <span class="avatar">{{ initials }}</span
         ><span
           ><strong>{{ session.member?.name || "Tim toko" }}</strong
           ><small>{{ session.owner ? "Pemilik toko" : "Kasir" }}</small></span
-        >
-      </div>
+        ><Menu :size="18" />
+      </RouterLink>
     </aside>
     <div class="workspace">
       <header class="topbar no-print">
         <div class="breadcrumb">
-          <span class="desktop-only"
-            >Ruang kerja <span class="slash">/</span></span
-          ><strong>{{ route.meta.title }}</strong>
+          <strong>{{ route.meta.title }}</strong>
         </div>
         <div class="topbar-right">
           <span class="connection" :class="{ offline: !session.online }"
@@ -215,7 +224,9 @@ function active(to: string) {
           ><span class="today desktop-only">{{
             dateTime(Date.now()).split(",")[0]
           }}</span
-          ><span class="avatar small">{{ initials }}</span>
+          ><RouterLink to="/more" class="avatar small" aria-label="Akun Anda">{{
+            initials
+          }}</RouterLink>
         </div>
       </header>
       <div v-if="!session.online" class="offline-banner no-print" role="alert">
@@ -238,8 +249,7 @@ function active(to: string) {
       </main>
       <footer class="workspace-footer no-print">
         <span
-          >{{ settings.name }} <span class="dot">·</span> Dibuat untuk langkah
-          yang lebih baik.</span
+          >{{ settings.name }}</span
         ><span>Asia/Jakarta</span>
       </footer>
     </div>

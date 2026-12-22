@@ -83,7 +83,6 @@ onMounted(load);
   <div class="commerce-page">
     <header class="page-heading">
       <div>
-        <span class="eyebrow">DEKAT DENGAN PELANGGAN</span>
         <h1>Outlet & drop point</h1>
         <p>Kelola lokasi pengerjaan dan titik penerimaan barang.</p>
       </div>

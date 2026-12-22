@@ -364,8 +364,17 @@ watch(
   },
   { immediate: true },
 );
+// Tahap yang sedang berjalan; 4 berarti seluruh tahap selesai.
+const steps = [
+  { label: "Diterima", hint: "Nota dibuat" },
+  { label: "Diproses", hint: "Sedang dikerjakan" },
+  { label: "Selesai", hint: "Siap diambil" },
+  { label: "Diambil", hint: "Diserahkan ke pelanggan" },
+];
+const stage = computed(() =>
+  order.value?.collected ? 4 : order.value?.status === "done" ? 3 : 1,
+);
 </script>
-
 <template>
   <div class="co-page">
     <section class="page-heading">
@@ -414,13 +423,28 @@ watch(
         >
           {{ mutation.error.value }}
         </p>
+        <ol
+          v-if="!order.cancelled"
+          class="panel ws-steps"
+          aria-label="Tahapan order"
+        >
+          <li
+            v-for="(step, index) in steps"
+            :key="step.label"
+            :class="{ done: index < stage, current: index === stage }"
+            :aria-current="index === stage ? 'step' : undefined"
+          >
+            <span><Check v-if="index < stage" :size="15" /></span>
+            <strong>{{ step.label }}</strong
+            ><small>{{ step.hint }}</small>
+          </li>
+        </ol>
         <div class="co-layout">
           <div class="co-main">
             <section class="panel co-section">
               <div class="panel-heading">
                 <div>
-                  <span class="eyebrow">PELANGGAN</span>
-                  <h2>{{ order.customerName }}</h2>
+                                    <h2>{{ order.customerName }}</h2>
                   <p>{{ order.customerPhone }}</p>
                 </div>
                 <span
@@ -566,7 +590,7 @@ watch(
             </section>
           </div>
           <aside class="panel co-summary">
-            <span class="eyebrow">TAGIHAN ORDER</span>
+            <h2>Tagihan</h2>
             <div class="co-summary-line">
               <span>Subtotal</span><strong>{{ rupiah(order.subtotal) }}</strong>
             </div>
@@ -637,7 +661,7 @@ watch(
               <template v-if="session.owner && !order.collected"
                 ><button
                   type="button"
-                  class="text-link"
+                  class="text-link danger-text"
                   :disabled="mutation.busy.value"
                   @click="confirmAction('cancel')"
                 >

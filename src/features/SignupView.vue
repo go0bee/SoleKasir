@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { Footprints, ArrowRight, ShieldCheck } from "lucide-vue-next";
+import { Footprints, ArrowRight } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { configured } from "../lib/firebase";
 import { authErrorText } from "../lib/auth-methods";
+import NotaPreview from "../components/NotaPreview.vue";
 import AuthMethods from "../components/AuthMethods.vue";
 const session = useSession(),
   router = useRouter();
@@ -61,27 +62,19 @@ async function submit() {
       <RouterLink to="/" class="brand"
         ><span class="brand-mark"><Footprints :size="28" /></span
         ><span
-          >SoleKasir<small>Jasa, barang, dan usaha.</small></span
+          >SoleKasir</span
         ></RouterLink
       >
       <div>
-        <span class="eyebrow">UNTUK PEMILIK USAHA CUCI SEPATU</span>
-        <h1>Ruang kerja<br />untuk langkah<br /><em>usaha Anda.</em></h1>
-        <p>
-          Daftarkan usaha Anda. Pengelola SoleKasir akan memeriksa permohonan
-          dan mengonfirmasi langganan sebelum akses toko dibuka.
-        </p>
+        <h1>Mulai dengan nota yang rapi.</h1>
+        <p>Pengelola SoleKasir memeriksa permohonan Anda dan mengonfirmasi langganan sebelum akses toko dibuka.</p>
       </div>
-      <span class="login-foot"
-        ><ShieldCheck :size="18" /> Setiap usaha memiliki ruang kerjanya
-        sendiri</span
-      >
+      <div class="login-nota"><NotaPreview /></div>
     </section>
     <section class="login-form signup-form">
       <div class="mobile-login-brand">
         <Footprints :size="28" /><strong>SoleKasir</strong>
       </div>
-      <span class="eyebrow">MULAI DARI USAHA ANDA</span>
       <h2>Daftarkan usaha</h2>
       <p class="muted">
         Akses kasir dibuka setelah langganan Anda disetujui pengelola.

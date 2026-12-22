@@ -189,7 +189,6 @@ watch(() => route.query.tab, syncTab);
   <div class="commerce-page">
     <header class="page-heading">
       <div>
-        <span class="eyebrow">SATU KATALOG, BANYAK PILIHAN</span>
         <h1>Katalog & promosi</h1>
         <p>Atur layanan, paket, produk, dan penawaran usaha.</p>
       </div>

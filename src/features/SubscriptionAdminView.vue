@@ -162,7 +162,6 @@ watch(
     </header>
     <section class="page-heading">
       <div>
-        <span class="eyebrow">KHUSUS PENGELOLA SOLEKASIR</span>
         <h1>Persetujuan langganan</h1>
         <p>
           Tinjau usaha, buka akses, dan kelola masa langganan secara manual.
@@ -176,10 +175,12 @@ watch(
         <RefreshCw :size="18" />Perbarui daftar
       </button>
     </section>
-    <div class="notice compact">
-      <ShieldCheck :size="17" /> Persetujuan membuka ruang kerja terpisah untuk
-      pemilik usaha. Konfirmasi langganan dilakukan di luar aplikasi; keputusan
-      ini tidak mencatat pembayaran otomatis.
+    <div class="notice compact ws-notice">
+      <ShieldCheck :size="17" /><span
+        >Persetujuan membuka ruang kerja terpisah untuk pemilik usaha. Konfirmasi
+        langganan dilakukan di luar aplikasi; keputusan ini tidak mencatat
+        pembayaran otomatis.</span
+      >
     </div>
     <p v-if="action.success.value" class="success-message" role="status">
       <Check :size="18" />{{ action.success.value }}

@@ -32,7 +32,6 @@ onMounted(load);
 <template>
   <section class="page-heading">
     <div>
-      <span class="eyebrow">TOKO ANDA, CARA ANDA</span>
       <h1>Pengaturan toko</h1>
       <p>Identitas, ketentuan, dan pesan untuk pelanggan.</p>
     </div>

@@ -81,7 +81,6 @@ onBeforeUnmount(cleanPrint);
   <div class="commerce-page">
     <header class="page-heading">
       <div>
-        <span class="eyebrow">NOTA RAPI UNTUK PELANGGAN</span>
         <h1>Printer & nota</h1>
         <p>Pilih format nota dan uji hasil cetak dari perangkat ini.</p>
       </div>

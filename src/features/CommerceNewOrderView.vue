@@ -7,7 +7,7 @@ import {
   Plus,
   Search,
   Trash2,
-  Package,
+  Minus,
   Check,
   UserRound,
 } from "lucide-vue-next";
@@ -212,6 +212,23 @@ function selectCatalog(line: DraftLine) {
       "Layanan paket",
   );
   if (line.kind === "product") line.name = entry.name;
+}
+const kinds: { value: OrderLine["kind"]; label: string }[] = [
+  { value: "service", label: "Layanan" },
+  { value: "bundle", label: "Paket" },
+  { value: "product", label: "Produk" },
+];
+function setKind(line: DraftLine, kind: OrderLine["kind"]) {
+  if (line.kind === kind) return;
+  if (line.kind === "product") line.name = "";
+  line.kind = kind;
+  changeKind(line);
+}
+function changeQuantity(line: DraftLine, step: number) {
+  line.quantity = Math.min(
+    999,
+    Math.max(1, (Number(line.quantity) || 0) + step),
+  );
 }
 function changeKind(line: DraftLine) {
   line.catalogId = "";
@@ -430,11 +447,11 @@ onMounted(load);
       :error="task.error.value"
       @retry="load"
     >
-      <form class="co-layout co-form" @submit.prevent="review">
+      <form class="co-layout co-form has-mobile-total" @submit.prevent="review">
         <div class="co-main">
           <section class="panel co-section">
             <div class="co-title">
-              <span class="co-number">01</span>
+              <span class="co-number">1</span>
               <h2>Pelanggan</h2>
             </div>
             <div v-if="customer" class="co-selected-customer">
@@ -541,7 +558,7 @@ onMounted(load);
 
           <section class="panel co-section">
             <div class="co-title">
-              <span class="co-number">02</span>
+              <span class="co-number">2</span>
               <h2>Penerimaan & estimasi</h2>
             </div>
             <p v-if="!outlets.length" class="notice">
@@ -636,11 +653,11 @@ onMounted(load);
           <section class="panel co-section">
             <div class="panel-heading">
               <div class="co-title">
-                <span class="co-number">03</span>
+                <span class="co-number">3</span>
                 <div>
                   <h2>Barang & layanan</h2>
                   <p>
-                    {{ lines.length }} dari 20 baris · hingga 999 unit per baris
+                    {{ lines.length }} dari maksimal 20 item
                   </p>
                 </div>
               </div>
@@ -652,94 +669,159 @@ onMounted(load);
               >
               sebelum membuat order.
             </div>
-            <table class="co-table">
-              <thead>
-                <tr>
-                  <th style="width: 44px">#</th>
-                  <th>Detail</th>
-                  <th style="width: 56px">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="(line, index) in lines"
-                  :key="line.id"
-                  class="co-item-row"
-                >
-                  <td>{{ index + 1 }}</td>
-                  <td>
-                    <div class="co-fields">
-                      <label
-                        >Jenis item<select
-                          v-model="line.kind"
-                          @change="changeKind(line)"
-                        >
-                          <option value="service">Layanan</option>
-                          <option value="product">Produk</option>
-                        </select></label
-                      ><label
-                        >Qty<input
-                          v-model.number="line.quantity"
-                          type="number"
-                          required
-                          min="1"
-                          max="999"
-                          step="1" /></label
-                      ><label v-if="line.kind === 'product'" class="co-full"
-                        >Produk<select
-                          v-model="line.catalogId"
-                          required
-                          @change="selectCatalog(line)"
-                        >
-                          <option value="" disabled>Pilih produk</option>
-                          <option
-                            v-for="entry in products"
-                            :key="entry.id"
-                            :value="entry.id"
-                          >
-                            {{ entry.name }} · {{ rupiah(entry.price) }}
-                          </option></select
-                        ></label
-                      ><label v-if="line.kind === 'service'" class="co-full"
-                        >Nama layanan<input
-                          v-model="line.name"
-                          required
-                          maxlength="160"
-                          placeholder="Contoh: Cuci sepatu"
-                      /></label
+            <ol v-else class="ws-items">
+              <li v-for="(line, index) in lines" :key="line.id" class="ws-item">
+                <div class="ws-item-head">
+                  <strong>Item {{ index + 1 }}</strong>
+                  <div
+                    class="cm-tabs"
+                    role="group"
+                    :aria-label="'Jenis item ' + (index + 1)"
+                  >
+                    <button
+                      v-for="kind in kinds"
+                      :key="kind.value"
+                      type="button"
+                      :aria-pressed="line.kind === kind.value"
+                      @click="setKind(line, kind.value)"
+                    >
+                      {{ kind.label }}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    :aria-label="'Hapus item ' + (index + 1)"
+                    :disabled="lines.length === 1"
+                    @click="lines.splice(index, 1)"
+                  >
+                    <Trash2 :size="18" />
+                  </button>
+                </div>
+                <label v-if="line.kind !== 'product'"
+                  >Nama barang<input
+                    v-model="line.name"
+                    required
+                    maxlength="160"
+                    placeholder="Contoh: Nike Air Force 1 putih"
+                /></label>
+                <fieldset v-if="line.kind === 'service'" class="ws-options">
+                  <legend>Layanan, boleh lebih dari satu</legend>
+                  <div>
+                    <label
+                      v-for="service in services"
+                      :key="service.id"
+                      class="ws-option"
+                      ><input
+                        v-model="line.serviceIds"
+                        type="checkbox"
+                        :value="service.id"
+                        :disabled="
+                          !line.serviceIds.includes(service.id) &&
+                          line.serviceIds.length >= 10
+                        "
+                        @change="selectServices(line)"
+                      /><span>{{ service.name }}</span
+                      ><small>{{ rupiah(service.price) }}</small></label
+                    >
+                  </div>
+                  <p v-if="!services.length" class="co-note">
+                    Belum ada layanan aktif di katalog.
+                  </p>
+                </fieldset>
+                <fieldset v-else class="ws-options">
+                  <legend>
+                    {{ line.kind === "bundle" ? "Paket" : "Produk" }}
+                  </legend>
+                  <div>
+                    <label
+                      v-for="entry in line.kind === 'bundle'
+                        ? bundles
+                        : products"
+                      :key="entry.id"
+                      class="ws-option"
+                      ><input
+                        v-model="line.catalogId"
+                        type="radio"
+                        :name="'katalog-' + line.id"
+                        :value="entry.id"
+                        required
+                        @change="selectCatalog(line)"
+                      /><span>{{ entry.name }}</span
+                      ><small>{{ rupiah(entry.price) }}</small></label
+                    >
+                  </div>
+                  <p
+                    v-if="!(line.kind === 'bundle' ? bundles : products).length"
+                    class="co-note"
+                  >
+                    Belum ada {{ line.kind === "bundle" ? "paket" : "produk" }}
+                    aktif di katalog.
+                  </p>
+                  <p
+                    v-if="line.kind === 'bundle' && line.serviceNames.length"
+                    class="co-note"
+                  >
+                    Termasuk {{ line.serviceNames.join(", ") }}.
+                  </p>
+                </fieldset>
+                <div class="ws-item-row">
+                  <label :for="'jumlah-' + line.id"
+                    >Jumlah
+                    <div class="ws-stepper">
+                      <button
+                        type="button"
+                        :aria-label="'Kurangi jumlah item ' + (index + 1)"
+                        :disabled="line.quantity <= 1"
+                        @click.prevent="changeQuantity(line, -1)"
                       >
-                    </div>
-                    <div class="co-fields">
-                      <label
-                        >Harga (Rp)<input
-                          v-model.number="line.unitPrice"
-                          type="number"
-                          required
-                          min="0"
-                          max="100000000"
-                          step="1"
-                        /></label
-                      ><label
-                        >Catatan <input
-                          v-model="line.notes"
-                          maxlength="1000"
-                          placeholder="Opsional"
-                      /></label>
-                    </div>
-                    <p class="co-item-total">
-                      {{ line.quantity || 0 }} ×
-                      {{ rupiah(Number(line.unitPrice) || 0) }} =
-                      {{
-                        rupiah(
-                          (Number(line.quantity) || 0) *
-                            (Number(line.unitPrice) || 0),
-                        )
-                      }}
-                    </p>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                        <Minus :size="16" /></button
+                      ><input
+                        :id="'jumlah-' + line.id"
+                        v-model.number="line.quantity"
+                        type="number"
+                        required
+                        min="1"
+                        max="999"
+                        step="1"
+                        inputmode="numeric"
+                      /><button
+                        type="button"
+                        :aria-label="'Tambah jumlah item ' + (index + 1)"
+                        :disabled="line.quantity >= 999"
+                        @click.prevent="changeQuantity(line, 1)"
+                      >
+                        <Plus :size="16" />
+                      </button></div></label
+                  ><label
+                    >Harga per unit (Rp)<input
+                      v-model.number="line.unitPrice"
+                      type="number"
+                      required
+                      min="0"
+                      max="100000000"
+                      step="1"
+                      inputmode="numeric" /></label
+                  ><label
+                    >Catatan barang<input
+                      v-model="line.notes"
+                      maxlength="1000"
+                      placeholder="Opsional, misalnya noda di sol"
+                  /></label>
+                </div>
+                <p class="ws-item-total">
+                  <span
+                    >{{ line.quantity || 0 }} ×
+                    {{ rupiah(Number(line.unitPrice) || 0) }}</span
+                  ><strong>{{
+                    rupiah(
+                      (Number(line.quantity) || 0) *
+                        (Number(line.unitPrice) || 0),
+                    )
+                  }}</strong>
+                </p>
+              </li>
+            </ol>
             <div class="co-actions">
               <button
                 type="button"
@@ -747,14 +829,14 @@ onMounted(load);
                 :disabled="lines.length >= 20"
                 @click="addLine()"
               >
-                <Plus :size="17" />Tambah baris
+                <Plus :size="17" />Tambah item
               </button>
             </div>
           </section>
 
           <section class="panel co-section">
             <div class="co-title">
-              <span class="co-number">04</span>
+              <span class="co-number">4</span>
               <h2>Diskon & pembayaran</h2>
             </div>
             <label
@@ -824,7 +906,7 @@ onMounted(load);
                   >Isi 0 untuk bayar nanti.</small
                 ></label
               >
-              <div style="align-self: start">
+              <div class="ws-pay-full">
                 <button
                   type="button"
                   class="button secondary"
@@ -901,8 +983,8 @@ onMounted(load);
           </section>
         </div>
         <aside class="panel co-summary">
-          <span class="eyebrow">RINGKASAN ORDER</span>
-          <h2>{{ customer?.name || "Pelanggan belum dipilih" }}</h2>
+          <h2>Ringkasan</h2>
+          <p>{{ customer?.name || "Pelanggan belum dipilih" }}</p>
           <p class="co-note">
             {{
               lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)
@@ -951,6 +1033,15 @@ onMounted(load);
           </button>
           <p class="co-note">Order baru dimulai dengan status Diproses.</p>
         </aside>
+        <div class="ws-mobile-total">
+          <span
+            ><small>Total</small
+            ><strong>{{ rupiah(calculation.total) }}</strong></span
+          >
+          <button type="submit" class="button" :disabled="saving">
+            Tinjau order
+          </button>
+        </div>
       </form>
     </AsyncState>
     <div
@@ -967,7 +1058,7 @@ onMounted(load);
       >
         <h2 id="co-create-title">Buat order ini?</h2>
         <p>
-          {{ customer?.name }} · {{ lines.length }} baris ·
+          {{ customer?.name }} · {{ lines.length }} item ·
           {{ channelLabel(channel) }}
         </p>
         <div class="co-summary-line">

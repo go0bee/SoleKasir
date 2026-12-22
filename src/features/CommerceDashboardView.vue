@@ -4,6 +4,7 @@ import {
   Plus,
   ArrowRight,
   RefreshCw,
+  PackageCheck,
   Wallet,
   ClipboardList,
   Users,
@@ -128,66 +129,94 @@ onMounted(() => {
 </script>
 <template>
   <div class="commerce-page">
-    <header class="page-heading dashboard-heading">
+    <header class="page-heading">
       <div>
-        <span class="eyebrow">RUANG KERJA USAHA ANDA</span>
-        <h1>
-          Halo, {{ session.member?.name.split(" ")[0] || "tim"
-          }}<span class="greeting-dot">.</span>
-        </h1>
-        <p>Transaksi rapi, pelanggan terlayani, laci terpantau.</p>
+        <h1>Halo, {{ session.member?.name.split(" ")[0] || "tim" }}</h1>
+        <p>Ini kondisi toko Anda saat ini.</p>
       </div>
       <RouterLink :to="newOrderLink" class="button"
-        ><Plus :size="18" />Buat transaksi</RouterLink
+        ><Plus :size="18" />Buat order</RouterLink
       >
     </header>
-    <section class="panel cm-panel">
-      <form class="cm-toolbar" @submit.prevent="load()">
-        <div
-          v-if="session.owner"
-          class="cm-tabs cm-period-tabs"
-          role="group"
-          aria-label="Periode ringkasan"
+    <div class="ws-toolbar">
+      <div
+        v-if="session.owner"
+        class="cm-tabs cm-period-tabs"
+        role="group"
+        aria-label="Periode ringkasan"
+      >
+        <button
+          v-for="(label, key) in periodLabels"
+          :key="key"
+          type="button"
+          :title="label"
+          :aria-pressed="period === key"
+          :disabled="task.busy.value"
+          @click="choosePeriod(key)"
         >
-          <button
-            v-for="(label, key) in periodLabels"
-            :key="key"
-            type="button"
-            :title="label"
-            :aria-pressed="period === key"
-            :disabled="task.busy.value"
-            @click="choosePeriod(key)"
-          >
-            {{ key === "week" ? "7 hari" : label }}
-          </button>
-        </div>
-        <label
-          >Outlet<select v-model="outletId" :disabled="task.busy.value">
-            <option value="">Semua outlet</option>
-            <option v-for="o in outlets" :key="o.id" :value="o.id">
-              {{ o.name }}{{ o.active ? "" : " · Nonaktif" }}
-            </option>
-          </select></label
-        ><button class="button secondary" :disabled="task.busy.value">
-          <RefreshCw :size="16" />Tampilkan
+          {{ key === "week" ? "7 hari" : label }}
         </button>
-      </form>
-    </section>
+      </div>
+      <select
+        v-model="outletId"
+        aria-label="Outlet"
+        :disabled="task.busy.value"
+        @change="load()"
+      >
+        <option value="">Semua outlet</option>
+        <option v-for="o in outlets" :key="o.id" :value="o.id">
+          {{ o.name }}{{ o.active ? "" : " · Nonaktif" }}
+        </option>
+      </select>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Perbarui ringkasan"
+        :disabled="task.busy.value"
+        @click="load()"
+      >
+        <RefreshCw :size="18" />
+      </button>
+    </div>
     <AsyncState
       :loading="task.busy.value"
       :error="task.error.value"
       @retry="load(true)"
     >
+      <section aria-label="Antrean semua tanggal">
+        <div class="ws-queue">
+          <RouterLink :to="statsLink({ status: 'processing' })"
+            ><span class="ws-queue-label"
+              >Diproses<ClipboardList :size="18" /></span
+            ><strong>{{ processing }}</strong
+            ><small>order sedang dikerjakan</small></RouterLink
+          ><RouterLink :to="statsLink({ status: 'done' })"
+            ><span class="ws-queue-label"
+              >Siap diambil<PackageCheck :size="18" /></span
+            ><strong>{{ ready }}</strong
+            ><small>menunggu pelanggan</small></RouterLink
+          ><RouterLink
+            :to="statsLink({ overdue: '1' })"
+            :class="{ alert: overdue > 0 }"
+            ><span class="ws-queue-label"
+              >Lewat estimasi<Clock3 :size="18" /></span
+            ><strong>{{ overdue }}</strong
+            ><small>perlu didahulukan</small></RouterLink
+          ><RouterLink :to="statsLink({ unpaid: '1' })"
+            ><span class="ws-queue-label"
+              >Belum lunas<Wallet :size="18" /></span
+            ><strong>{{ unpaid }}</strong
+            ><small>masih ada tagihan</small></RouterLink
+          >
+        </div>
+      </section>
       <section
         v-if="session.owner && report"
         aria-label="Ringkasan keuangan"
         class="commerce-page"
       >
-        <div class="cm-panel-heading" style="margin-bottom: -8px">
-          <div>
-            <span class="cm-kicker">TRANSAKSI BARU · {{ loadedPeriod }}</span>
-            <h2>Ringkasan usaha</h2>
-          </div>
+        <div class="ws-section-heading">
+          <h2>Ringkasan {{ loadedPeriod.toLowerCase() }}</h2>
           <RouterLink
             :to="{
               path: '/reports',
@@ -199,7 +228,7 @@ onMounted(() => {
         </div>
         <div class="cm-summary">
           <article class="cm-primary-metric">
-            <span class="cm-kicker">NILAI PENJUALAN</span
+            <span class="cm-kicker">Nilai penjualan</span
             ><strong>{{ rupiah(report.orderValue) }}</strong
             ><small
               >{{ report.orderCount }} transaksi masuk · setelah diskon,
@@ -207,12 +236,12 @@ onMounted(() => {
             >
           </article>
           <article>
-            <span class="cm-kicker">PENGELUARAN</span
+            <span class="cm-kicker">Pengeluaran</span
             ><strong>{{ rupiah(report.expenseTotal) }}</strong
             ><small>Biaya yang dicatat pada periode ini</small>
           </article>
           <article>
-            <span class="cm-kicker">SURPLUS KAS</span
+            <span class="cm-kicker">Surplus kas</span
             ><strong>{{ rupiah(report.cashSurplus) }}</strong
             ><small>Penerimaan bersih dikurangi pengeluaran</small>
           </article>
@@ -239,89 +268,10 @@ onMounted(() => {
           </p>
         </section>
       </section>
-      <section aria-label="Antrean semua tanggal" class="commerce-page">
-        <div>
-          <span class="cm-kicker">ANTREAN AKTIF · SEMUA TANGGAL</span>
-          <h2>Operasional hari ini</h2>
-        </div>
-        <div class="cm-ops">
-          <RouterLink :to="statsLink({ status: 'processing' })"
-            ><ClipboardList :size="20" /><strong>{{ processing }}</strong
-            ><span>Dalam proses</span></RouterLink
-          ><RouterLink :to="statsLink({ status: 'done' })"
-            ><ArrowRight :size="20" /><strong>{{ ready }}</strong
-            ><span>Selesai, belum diambil</span></RouterLink
-          ><RouterLink :to="statsLink({ overdue: '1' })"
-            ><Clock3 :size="20" /><strong>{{ overdue }}</strong
-            ><span>Lewat estimasi</span></RouterLink
-          ><RouterLink :to="statsLink({ unpaid: '1' })"
-            ><Wallet :size="20" /><strong>{{ unpaid }}</strong
-            ><span>Belum lunas</span></RouterLink
-          >
-        </div>
-      </section>
       <div class="cm-two-columns">
-        <section class="panel cm-panel">
-          <div class="cm-panel-heading">
-            <div>
-              <span class="cm-kicker">LACI KASIR</span>
-              <h2>Shift aktif</h2>
-            </div>
-            <RouterLink to="/shifts" class="text-link"
-              >Kelola <ArrowRight :size="16"
-            /></RouterLink>
-          </div>
-          <template v-if="openShifts.length"
-            ><article v-for="s in openShifts" :key="s.id" class="cm-record">
-              <span class="cm-record-icon"><Wallet :size="21" /></span>
-              <div class="cm-record-copy">
-                <h3>
-                  {{ s.outletName }}<span class="badge green">Terbuka</span>
-                </h3>
-                <p>Sejak {{ dateTime(s.openedAt) }}</p>
-                <small
-                  >Awal {{ rupiah(s.openingCash) }} · Masuk
-                  {{ rupiah(s.cashIn) }} · Keluar {{ rupiah(s.cashOut) }}</small
-                >
-              </div>
-              <div class="cm-record-price">
-                <strong>{{
-                  rupiah(s.openingCash + s.cashIn - s.cashOut)
-                }}</strong
-                ><small>Seharusnya di laci</small>
-              </div>
-            </article></template
-          >
-          <div v-else>
-            <p class="cm-empty-inline">
-              Belum ada shift terbuka. Buka shift sebelum menerima pembayaran
-              tunai.
-            </p>
-            <RouterLink to="/shifts" class="button secondary"
-              >Buka kasir <ArrowRight :size="16"
-            /></RouterLink>
-          </div>
-        </section>
-        <section class="panel cm-panel">
-          <div class="cm-panel-heading">
-            <div>
-              <span class="cm-kicker">LANGSUNG KE TUJUAN</span>
-              <h2>Akses cepat</h2>
-            </div>
-          </div>
-          <nav class="cm-quick-links" aria-label="Akses cepat">
-            <RouterLink v-for="link in quickLinks" :key="link.to" :to="link.to"
-              ><component :is="link.icon" :size="21" />{{
-                link.label
-              }}</RouterLink
-            >
-          </nav>
-        </section>
-      </div>
       <section class="panel cm-panel">
         <div class="cm-panel-heading">
           <div>
-            <span class="cm-kicker">AKTIVITAS TERAKHIR</span>
             <h2>Transaksi terbaru</h2>
           </div>
           <RouterLink to="/orders" class="text-link"
@@ -373,6 +323,63 @@ onMounted(() => {
           >
         </div>
       </section>
+        <div class="ws-side">
+        <section class="panel cm-panel">
+          <div class="cm-panel-heading">
+            <div>
+              <h2>Shift aktif</h2>
+            </div>
+            <RouterLink to="/shifts" class="text-link"
+              >Kelola <ArrowRight :size="16"
+            /></RouterLink>
+          </div>
+          <template v-if="openShifts.length"
+            ><article v-for="s in openShifts" :key="s.id" class="cm-record">
+              <span class="cm-record-icon"><Wallet :size="21" /></span>
+              <div class="cm-record-copy">
+                <h3>
+                  {{ s.outletName }}<span class="badge green">Terbuka</span>
+                </h3>
+                <p>Sejak {{ dateTime(s.openedAt) }}</p>
+                <small
+                  >Awal {{ rupiah(s.openingCash) }} · Masuk
+                  {{ rupiah(s.cashIn) }} · Keluar {{ rupiah(s.cashOut) }}</small
+                >
+              </div>
+              <div class="cm-record-price">
+                <strong>{{
+                  rupiah(s.openingCash + s.cashIn - s.cashOut)
+                }}</strong
+                ><small>Seharusnya di laci</small>
+              </div>
+            </article></template
+          >
+          <div v-else>
+            <p class="cm-empty-inline">
+              Belum ada shift terbuka. Buka shift sebelum menerima pembayaran
+              tunai.
+            </p>
+            <RouterLink to="/shifts" class="button secondary"
+              >Buka kasir <ArrowRight :size="16"
+            /></RouterLink>
+          </div>
+        </section>
+        <section class="panel cm-panel">
+          <div class="cm-panel-heading">
+            <div>
+              <h2>Akses cepat</h2>
+            </div>
+          </div>
+          <nav class="cm-quick-links" aria-label="Akses cepat">
+            <RouterLink v-for="link in quickLinks" :key="link.to" :to="link.to"
+              ><component :is="link.icon" :size="21" />{{
+                link.label
+              }}</RouterLink
+            >
+          </nav>
+        </section>
+      </div>
+      </div>
     </AsyncState>
     <p class="cm-note">
       <Info :size="17" /><span>Ringkasan usaha menggunakan waktu Asia/Jakarta.</span>

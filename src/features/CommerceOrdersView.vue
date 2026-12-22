@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
-import { Filter, Plus, RefreshCw } from "lucide-vue-next";
+import { ChevronDown, Filter, RefreshCw } from "lucide-vue-next";
 import { listLocations, listPosOrders } from "../data/commerce";
 import type { Location, PosOrder, PosOrderFilters } from "../domain/commerce";
 import { dateTime, rupiah } from "../domain/business";
 import {
-  channelLabel,
   posStatusLabel,
 } from "../lib/commerce-order-presentation";
 import { useTask } from "../components/state";
@@ -50,35 +49,70 @@ async function load(more = false) {
       );
   });
 }
+const statusOptions: { value: PosOrderFilters["status"]; label: string }[] = [
+  { value: undefined, label: "Semua" },
+  { value: "processing", label: "Diproses" },
+  { value: "done", label: "Siap diambil" },
+  { value: "collected", label: "Sudah diambil" },
+  { value: "cancelled", label: "Dibatalkan" },
+];
+function chooseStatus(value: PosOrderFilters["status"]) {
+  filters.status = value;
+  void load();
+}
+function toggle(key: "unpaid" | "overdue") {
+  filters[key] = filters[key] ? undefined : true;
+  void load();
+}
+const late = (order: PosOrder) =>
+  order.status === "processing" &&
+  !order.cancelled &&
+  order.dueAt.toMillis() < Date.now();
 onMounted(() => load());
 </script>
 <template>
   <div class="co-page">
     <section class="page-heading">
       <div>
-        <span class="eyebrow">SEMUA TRANSAKSI TERCATAT</span>
         <h1>Order</h1>
         <p>Dari penerimaan sampai selesai, cukup satu tempat.</p>
       </div>
-      <RouterLink to="/orders/new" class="button"
-        ><Plus :size="18" />Buat order</RouterLink
-      >
     </section>
-    <section class="panel co-section">
-      <div class="co-title">
-        <Filter :size="18" />
-        <h2>Temukan order</h2>
-      </div>
-      <form @submit.prevent="load()" class="co-fields">
+    <div class="ws-chips" role="group" aria-label="Saring status order">
+      <button
+        v-for="option in statusOptions"
+        :key="option.label"
+        type="button"
+        :aria-pressed="filters.status === option.value"
+        :disabled="task.busy.value"
+        @click="chooseStatus(option.value)"
+      >
+        {{ option.label }}
+      </button>
+      <i aria-hidden="true" />
+      <button
+        type="button"
+        :aria-pressed="!!filters.unpaid"
+        :disabled="task.busy.value"
+        @click="toggle('unpaid')"
+      >
+        Belum lunas
+      </button>
+      <button
+        type="button"
+        :aria-pressed="!!filters.overdue"
+        :disabled="task.busy.value"
+        @click="toggle('overdue')"
+      >
+        Lewat estimasi
+      </button>
+    </div>
+    <details class="ws-filter" :open="!!filters.outletId">
+      <summary>
+        <Filter :size="17" />Outlet & tanggal<ChevronDown :size="18" />
+      </summary>
+      <form @submit.prevent="load()">
         <label
-          >Status<select v-model="filters.status">
-            <option :value="undefined">Semua status</option>
-            <option value="processing">Diproses</option>
-            <option value="done">Selesai, belum diambil</option>
-            <option value="collected">Sudah diambil</option>
-            <option value="cancelled">Dibatalkan</option>
-          </select></label
-        ><label
           >Outlet<select v-model="filters.outletId">
             <option :value="undefined">Semua outlet</option>
             <option
@@ -94,35 +128,16 @@ onMounted(() => load());
           >Sampai tanggal<input
             type="date"
             v-model="filters.to"
-            :min="filters.from"
-        /></label>
-        <div class="co-actions co-full">
-          <label class="co-check"
-            ><input v-model="filters.unpaid" type="checkbox" />Belum
-            lunas</label
-          ><label class="co-check"
-            ><input v-model="filters.overdue" type="checkbox" />Lewat
-            estimasi</label
-          ><button
-            type="submit"
-            class="button secondary"
-            :disabled="task.busy.value"
-          >
-            Terapkan filter</button
-          ><button
-            v-if="filters.customerId"
-            type="button"
-            class="button secondary"
-            @click="
-              filters.customerId = undefined;
-              load();
-            "
-          >
-            Semua pelanggan
-          </button>
-        </div>
+            :min="filters.from" /></label
+        ><button
+          type="submit"
+          class="button secondary"
+          :disabled="task.busy.value"
+        >
+          Terapkan
+        </button>
       </form>
-    </section>
+    </details>
     <section class="panel">
       <div class="panel-heading">
         <div>
@@ -133,6 +148,17 @@ onMounted(() => load());
             }}
           </p>
         </div>
+        <button
+          v-if="filters.customerId"
+          type="button"
+          class="button secondary"
+          @click="
+            filters.customerId = undefined;
+            load();
+          "
+        >
+          Semua pelanggan
+        </button>
         <button
           type="button"
           class="icon-button"
@@ -157,15 +183,14 @@ onMounted(() => load());
             :to="'/orders/' + order.id"
             class="co-order"
             ><div class="co-order-main">
-              <small>{{ order.number }} · {{ dateTime(order.createdAt) }}</small
-              ><strong>{{ order.customerName }}</strong
-              ><small
+              <strong>{{ order.customerName }}</strong>
+              <span
                 >{{
                   order.lines.reduce((sum, line) => sum + line.quantity, 0)
                 }}
-                unit · {{ order.outletName }} ·
-                {{ channelLabel(order.channel) }}</small
-              >
+                unit · {{ order.lines.map((line) => line.name).join(", ") }}</span
+              ><small>{{ order.outletName }} · {{ dateTime(order.createdAt) }}</small
+              ><small class="ws-mono">{{ order.number }}</small>
             </div>
             <div class="co-order-status">
               <span
@@ -175,11 +200,14 @@ onMounted(() => load());
                   neutral: order.cancelled,
                 }"
                 >{{ posStatusLabel(order) }}</span
-              ><small>Estimasi {{ dateTime(order.dueAt) }}</small>
+              ><small :class="{ late: late(order) }"
+                >{{ late(order) ? "Lewat estimasi" : "Estimasi" }}
+                {{ dateTime(order.dueAt) }}</small
+              >
             </div>
             <div class="co-order-finance">
               <strong>{{ rupiah(order.total) }}</strong
-              ><small>{{
+              ><small :class="order.balance > 0 ? 'due' : 'paid'">{{
                 order.balance > 0 ? "Sisa " + rupiah(order.balance) : "Lunas"
               }}</small>
             </div></RouterLink

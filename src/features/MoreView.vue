@@ -36,7 +36,6 @@ async function logout() {
 <template>
   <section class="page-heading">
     <div>
-      <span class="eyebrow">SEMUA YANG ANDA BUTUHKAN</span>
       <h1>Lainnya</h1>
       <p>Kelola toko dan ruang kerja Anda.</p>
     </div>

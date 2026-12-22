@@ -350,7 +350,6 @@ onMounted(() => {
   <div class="commerce-page">
     <header class="page-heading">
       <div>
-        <span class="eyebrow">ANGKA JELAS, KEPUTUSAN TERARAH</span>
         <h1>Laporan usaha</h1>
         <p>Penjualan, arus uang, dan operasional per outlet.</p>
       </div>

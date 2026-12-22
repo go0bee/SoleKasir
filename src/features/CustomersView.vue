@@ -121,7 +121,6 @@ onMounted(() => load());
   >
   <section class="page-heading">
     <div>
-      <span class="eyebrow">PELANGGAN & LANGGANAN</span>
       <h1>{{ detail ? detail.name : "Pelanggan" }}</h1>
       <p>
         {{
@@ -254,7 +253,7 @@ onMounted(() => load());
             v-for="order in posOrders"
             :key="order.id"
             :to="'/orders/' + order.id"
-            class="customer-row"
+            class="customer-row ws-history-row"
           >
             <span
               ><strong>{{ order.number }}</strong

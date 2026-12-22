@@ -115,7 +115,6 @@ onMounted(() => {
   <div class="commerce-page">
     <header class="page-heading">
       <div>
-        <span class="eyebrow">UANG LACI, TERCATAT RAPI</span>
         <h1>Shift kasir</h1>
         <p>Buka laci, catat transaksi, lalu cocokkan uang saat tutup.</p>
       </div>
