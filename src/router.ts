@@ -109,10 +109,12 @@ const router = createRouter({
 });
 router.beforeEach(async (to) => {
   // The introduction is available immediately, including before auth has loaded.
-  if (to.meta.landing) return;
+  if (to.meta.landing || to.path.startsWith("/invoice/")) return;
   const session = useSession();
+  // On phones Firebase Auth loads Google scripts first. Show the form meanwhile:
+  // its buttons stay disabled and App.vue redirects once the session is known.
+  if (to.meta.public && session.loading) return;
   await session.ready;
-  if (to.path.startsWith("/invoice/")) return;
   if (to.meta.public) {
     if (session.user)
       return session.member && session.accessState === "active"

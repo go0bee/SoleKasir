@@ -88,3 +88,24 @@ it("inactive accounts cannot reach new operational or management routes", async 
 });
 
 it("legacy pages are no longer registered", () => { expect(harness.routes.some(route => route.path.startsWith("/legacy/"))).toBe(false); });
+
+it.each(["/login", "/signup"])("%s renders while the session is still being checked", async (path) => {
+  Object.assign(harness.session, { loading: true, ready: { then: () => { throw new Error("Form must not wait for auth"); } } });
+  expect(await visit(path)).toBeUndefined();
+});
+
+it("customer invoices never wait for the cashier session", async () => {
+  Object.assign(harness.session, { loading: true, ready: { then: () => { throw new Error("Invoice must not wait for auth"); } } });
+  expect(await harness.guard!({ path: "/invoice/abc", meta: { public: true } })).toBeUndefined();
+});
+
+it("workspace still waits for the session check before opening", async () => {
+  let release!: () => void;
+  Object.assign(harness.session, { loading: true, ready: new Promise<void>((resolve) => { release = resolve; }) });
+  let settled = false;
+  const result = visit("/app").then((value) => { settled = true; return value; });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(settled).toBe(false);
+  release();
+  expect(await result).toBe("/login");
+});

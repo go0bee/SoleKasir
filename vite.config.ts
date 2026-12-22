@@ -10,7 +10,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     define: { __SOLEKASIR_FIREBASE_CONFIG__: JSON.stringify(resolveFirebaseWebConfig(env)) },
     plugins: [vue(), tailwindcss(), VitePWA({
-      registerType: 'prompt', includeAssets: ['icons/*.png'],
+      registerType: 'prompt', injectRegister: 'script-defer', includeAssets: ['icons/*.png'],
       manifest: {
         name: 'SoleKasir', short_name: 'SoleKasir',
         description: 'Kasir layanan, bundling, produk, outlet, dan shift usaha jasa',
