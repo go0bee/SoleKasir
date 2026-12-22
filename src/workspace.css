@@ -48,6 +48,7 @@
 }
 .ws-queue a {
   display: grid;
+  align-content: start;
   gap: 2px;
   padding: 18px;
   background: var(--surface);
@@ -536,4 +537,7 @@ label.ws-option > span {
   .co-page .page-heading > .co-actions .button {
     flex: 1;
   }
+}
+.sidebar {
+  overflow-x: hidden;
 }
