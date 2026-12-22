@@ -440,7 +440,7 @@ const stage = computed(() =>
             ><small>{{ step.hint }}</small>
           </li>
         </ol>
-        <div class="co-layout">
+        <div class="co-layout co-layout-detail">
           <div class="co-main">
             <section class="panel co-section">
               <div class="panel-heading">

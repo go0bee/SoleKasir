@@ -713,3 +713,26 @@ label.ws-option > span {
   border-color: var(--destructive-border);
   color: var(--destructive);
 }
+/* Ponsel: tagihan dan tombol simpan selalu mudah dijangkau. */
+@media (max-width: 767px) {
+  .co-layout-detail > .co-summary {
+    order: -1;
+  }
+  .co-dialog .form-actions {
+    position: sticky;
+    bottom: -24px;
+    z-index: 1;
+    margin: 0 -20px -24px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+  }
+  .co-dialog .form-actions .button {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+  .cm-panel-heading:has(> .cm-record-icon) {
+    flex-wrap: nowrap;
+  }
+}
