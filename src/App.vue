@@ -31,6 +31,7 @@ import { useSession } from "./stores/session";
 import { defaultSettings, dateTime } from "./domain/business";
 import { getSettings } from "./data/repository";
 import { settingsKey, reloadSettingsKey } from "./components/state";
+import UpdateNotice from "./components/UpdateNotice.vue";
 const session = useSession(),
   route = useRoute(),
   router = useRouter(),
@@ -291,6 +292,7 @@ function active(to: string) {
           disimpan saat online.</span
         >
       </div>
+      <UpdateNotice />
       <div v-if="settingsError" class="notice no-print">
         {{ settingsError }}
       </div>

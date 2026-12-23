@@ -80,6 +80,7 @@ import {
   maxLines,
   type DraftLine,
 } from "../lib/pos-cart";
+import { appUpdate } from "../lib/app-update";
 import { useSession } from "../stores/session";
 import PosItemDialog from "../components/PosItemDialog.vue";
 import "../commerce-orders.css";
@@ -124,7 +125,8 @@ const shift = ref<Shift | null>(null),
   submitError = ref(""),
   saving = ref(false),
   confirmation = ref(false);
-const operationId = crypto.randomUUID();
+let operationId: string = crypto.randomUUID(),
+  attempted = false;
 const outlets = computed(() =>
   locations.value.filter(
     (location) => location.kind === "outlet" && location.active,
@@ -565,7 +567,9 @@ async function submit() {
   saving.value = true;
   submitError.value = "";
   try {
-    const id = await createPosOrder(input(), operationId);
+    const order = input();
+    attempted = true;
+    const id = await createPosOrder(order, operationId);
     const failed = await afterCreate(
       id,
       lines.value.map((line) => line.workerId),
@@ -591,17 +595,29 @@ watch(autoPrint, (value) => saveAutoPrint({ ...value }));
 
 // Draf keranjang di perangkat ini. Data pelanggan tidak ikut, hanya ID-nya.
 const draftKey = `solekasir:draf:${session.activeStoreId}:${session.user?.uid}`;
-const readDraft = (): {
+interface Draft {
   lines: DraftLine[];
   notes: string;
   customerId: string;
-} | null => {
+  /** Ada bila order pernah dikirim, supaya pengulangan tidak menjadi order kedua. */
+  operationId?: string;
+}
+const rawDraft = () => {
   try {
-    return JSON.parse(localStorage.getItem(draftKey) || "null");
+    return localStorage.getItem(draftKey) || "";
+  } catch {
+    return "";
+  }
+};
+const readDraft = (): Draft | null => {
+  try {
+    return JSON.parse(rawDraft() || "null");
   } catch {
     return null;
   }
 };
+// Isi draf yang berasal dari keranjang ini; selain itu berarti draf lain.
+let ownDraft = "";
 const draft = ref(readDraft()),
   draftStatus = ref("");
 function dropDraft() {
@@ -613,24 +629,32 @@ function dropDraft() {
   }
 }
 function saveDraft() {
+  const value: Draft = {
+    lines: lines.value,
+    notes: notes.value,
+    customerId: customer.value?.id || "",
+    ...(attempted ? { operationId } : {}),
+  };
   try {
-    localStorage.setItem(
-      draftKey,
-      JSON.stringify({
-        lines: lines.value,
-        notes: notes.value,
-        customerId: customer.value?.id || "",
-      }),
-    );
+    const raw = JSON.stringify(value);
+    localStorage.setItem(draftKey, raw);
+    ownDraft = raw;
     draftStatus.value = "Draf disimpan di perangkat ini.";
+    return true;
   } catch {
     draftStatus.value = "Perangkat menolak menyimpan draf.";
+    return false;
   }
 }
 async function openDraft() {
   const saved = draft.value;
   if (!saved) return;
   draft.value = null;
+  ownDraft = rawDraft();
+  if (saved.operationId) {
+    operationId = saved.operationId;
+    attempted = true;
+  }
   lines.value = saved.lines;
   notes.value = saved.notes;
   if (saved.customerId)
@@ -640,7 +664,40 @@ async function openDraft() {
       draftStatus.value = "Pelanggan draf tidak ditemukan, pilih lagi.";
     }
 }
-onMounted(load);
+// Pembaruan aplikasi memuat ulang halaman: keranjang disimpan, lalu dibuka lagi.
+const reopenKey = "solekasir:buka-draf";
+onBeforeUnmount(
+  appUpdate.guardCart(() => ({
+    lines: lines.value.length,
+    busy: saving.value || savingCustomer.value,
+    replaces: !!rawDraft() && rawDraft() !== ownDraft,
+    save() {
+      if (!saveDraft()) return false;
+      try {
+        sessionStorage.setItem(reopenKey, draftKey);
+      } catch {
+        // Draf tetap tersimpan dan bisa dibuka lewat tombolnya.
+      }
+      return true;
+    },
+  })),
+);
+async function reopenDraft() {
+  try {
+    if (sessionStorage.getItem(reopenKey) !== draftKey) return;
+    sessionStorage.removeItem(reopenKey);
+  } catch {
+    return;
+  }
+  if (!draft.value) return;
+  draftStatus.value =
+    "Keranjang dibuka lagi. Periksa jadwal, pengantaran, diskon, dan pembayaran.";
+  await openDraft();
+}
+onMounted(async () => {
+  await load();
+  await reopenDraft();
+});
 </script>
 
 <template>

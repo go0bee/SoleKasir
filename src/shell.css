@@ -174,3 +174,56 @@ button.nav-label {
     border: 0;
   }
 }
+
+/* Ajakan versi baru ikut alur halaman, jadi tidak pernah menutupi tombol simpan. */
+.update-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--primary-soft);
+  font-size: 14px;
+}
+.update-notice > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.update-notice > [role="status"] {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.update-notice p {
+  margin: 0;
+}
+.update-notice .update-error {
+  color: var(--destructive);
+}
+.update-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+@media (max-width: 960px) {
+  .update-notice {
+    padding-inline: 18px;
+  }
+}
+/* Kolom kasir menyusut setinggi ajakan supaya tombol simpan tetap di layar. */
+@media (min-width: 1001px) {
+  .is-pos .workspace:has(> .update-notice) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 16px);
+  }
+  .is-pos .update-notice ~ .main-content {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+  }
+  .is-pos .update-notice ~ .main-content :is(.pos-page, .pos) {
+    height: 100%;
+  }
+}
