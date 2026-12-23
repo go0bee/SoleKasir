@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>SoleKasir</title>
+  <rect width="512" height="512" rx="112" fill="#155b48"/>
+  <g transform="translate(256 256) scale(3.35) translate(-94 -105)">
+    <path fill="none" stroke="#d6e88b" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" d="M42 70 65 85 88 74 115 106 143 112 153 128 145 140H40L35 127ZM37 121H147"/>
+  </g>
+</svg>
