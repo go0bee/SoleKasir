@@ -294,7 +294,7 @@ function validatePayment(): PosPaymentInput {
   if (payment.kind !== "payment" && amount > order.value.paid)
     throw new Error("Nominal melebihi pembayaran bersih yang tercatat.");
   if (payment.kind !== "payment" && !session.owner)
-    throw new Error("Refund dan koreksi hanya dapat dilakukan owner.");
+    throw new Error("Pengembalian dana dan koreksi hanya bisa dicatat pemilik toko.");
   if (payment.kind !== "payment" && !payment.reason.trim())
     throw new Error("Isi alasan refund atau koreksi.");
   if (payment.kind === "void") {
@@ -372,7 +372,7 @@ async function commitAction() {
       );
     }
     return true;
-  }, "Order berhasil diperbarui.");
+  }, "Status order sudah diubah.");
   if (result) {
     actionDialog.value = undefined;
     if (action) await runAftercare(action);
@@ -393,7 +393,7 @@ async function exportInvoice(format: "png" | "pdf") {
     );
     if (format === "png") await downloadInvoicePNG(snapshot);
     else await downloadInvoicePDF(snapshot);
-  }, "Nota berhasil diunduh.");
+  }, "Nota sudah diunduh.");
 }
 async function printInvoice(labels = false) {
   await exportTask.run(async () => {
@@ -447,7 +447,7 @@ const whatsappUrl = computed(() =>
 async function copyReceipt() {
   try {
     await navigator.clipboard.writeText(receiptText.value);
-    copyStatus.value = "Nota berhasil disalin.";
+    copyStatus.value = "Nota sudah disalin. Tinggal tempel di chat.";
   } catch {
     copyStatus.value =
       "Penyalinan otomatis tidak tersedia. Unduh nota PNG atau PDF.";

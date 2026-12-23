@@ -63,7 +63,7 @@ export function normalizePhone(raw: string) {
   if (p.startsWith("8")) p = "62" + p;
   if (!/^628\d{8,11}$/.test(p))
     throw new Error(
-      "Nomor WhatsApp Indonesia tidak valid. Contoh: 081234567890.",
+      "Isi nomor WhatsApp Indonesia, misalnya 081234567890.",
     );
   return p;
 }

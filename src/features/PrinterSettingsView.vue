@@ -103,7 +103,7 @@ onBeforeUnmount(cleanPrint);
                 {{
                   session.owner
                     ? "Pengaturan ini dipakai pada nota transaksi berikutnya."
-                    : "Owner mengatur format nota. Anda tetap dapat melakukan uji cetak."
+                    : "Format nota diatur pemilik toko. Anda tetap bisa mencoba cetak."
                 }}
               </p>
             </div>

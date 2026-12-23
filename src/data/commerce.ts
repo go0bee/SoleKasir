@@ -51,11 +51,11 @@ export function createCommerceOperations(ctx: Context) {
   const ref = (p: string) => doc(ctx.db, `stores/${ctx.storeId}/${p}`),
     col = (p: string) => collection(ctx.db, `stores/${ctx.storeId}/${p}`);
   const guard = (owner = false) => {
-    if (!ctx.uid) throw new Error("Silakan login kembali.");
+    if (!ctx.uid) throw new Error("Sesi Anda berakhir. Masuk lagi untuk melanjutkan.");
     if (typeof navigator !== "undefined" && navigator.onLine === false)
       throw new Error("Anda offline. Sambungkan internet sebelum menyimpan.");
     if (owner && ctx.role !== "owner")
-      throw new Error("Fitur ini hanya tersedia untuk owner.");
+      throw new Error("Bagian ini hanya untuk pemilik toko.");
   };
   const identifier = (id: string) => {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(id))
@@ -111,7 +111,7 @@ export function createCommerceOperations(ctx: Context) {
       data.serviceIds.length > 10 ||
       (data.kind !== "bundle" && data.serviceIds.length)
     )
-      throw new Error("Katalog tidak valid.");
+      throw new Error("Periksa lagi isian katalog. Nama wajib diisi.");
     await runTransaction(ctx.db, async (tx) => {
       if (data.kind === "bundle") {
         if (!data.serviceIds.length) throw new Error("Pilih isi bundling.");
@@ -141,7 +141,7 @@ export function createCommerceOperations(ctx: Context) {
       data.phone.length > 80 ||
       !["outlet", "drop_point"].includes(data.kind)
     )
-      throw new Error("Lokasi tidak valid.");
+      throw new Error("Periksa lagi isian lokasi. Nama wajib diisi.");
     await runTransaction(ctx.db, async (tx) => {
       const previous = await tx.get(ref(`posLocations/${id}`));
       const lock = await tx.get(ref(`posActiveShifts/${id}`));
@@ -237,7 +237,7 @@ export function createCommerceOperations(ctx: Context) {
       input.refId.length > 80 ||
       (input.kind !== "payment" && !input.reason.trim())
     )
-      throw new Error("Data pembayaran tidak valid.");
+      throw new Error("Periksa lagi nominal, cara bayar, dan alasannya.");
     const tendered =
       input.kind === "payment" && input.method === "tunai"
         ? input.tendered
@@ -283,7 +283,7 @@ export function createCommerceOperations(ctx: Context) {
           if (
             !["outlet", "pickup_delivery", "drop_point"].includes(input.channel)
           )
-            throw new Error("Jalur penerimaan tidak valid.");
+            throw new Error("Pilih cara barang diterima.");
           let dropPointName = "";
           if (input.channel === "drop_point") {
             const drop = await read<Location>(
@@ -593,10 +593,10 @@ export function createCommerceOperations(ctx: Context) {
             (input.kind === "payment" && input.refId) ||
             (input.kind === "refund" && input.refId)
           )
-            throw new Error("Referensi hanya untuk koreksi pembayaran.");
+            throw new Error("Pembayaran asal hanya dipilih saat mengoreksi pembayaran.");
           if (input.kind === "void") {
             if (o.collected)
-              throw new Error("Order telah diambil; gunakan refund.");
+              throw new Error("Barang sudah diambil. Catat sebagai pengembalian dana.");
             const original = await read<PosPayment>(
               tx,
               `posPayments/${identifier(input.refId)}`,
@@ -683,7 +683,7 @@ export function createCommerceOperations(ctx: Context) {
         status === "processing" &&
         (ctx.role !== "owner" || !reason.trim())
       )
-        throw new Error("Koreksi progres memerlukan owner dan alasan.");
+        throw new Error("Hanya pemilik yang bisa mengembalikan status, dan alasannya wajib diisi.");
       return { status };
     });
   const collectPosOrder = (id: string) =>
@@ -794,7 +794,7 @@ export function createCommerceOperations(ctx: Context) {
       if (s.status === "closed") return;
       if (ctx.role !== "owner" && s.openedBy !== ctx.uid)
         throw new Error(
-          "Hanya pembuka shift atau owner yang dapat menutup shift.",
+          "Shift ini hanya bisa ditutup oleh pembukanya atau pemilik toko.",
         );
       const lock = await tx.get(ref(`posActiveShifts/${s.outletId}`));
       if (!lock.exists() || lock.data().shiftId !== id)
@@ -831,7 +831,7 @@ export function createCommerceOperations(ctx: Context) {
       !input.amount ||
       !paymentMethods.some((m) => m.value === input.method)
     )
-      throw new Error("Pengeluaran tidak valid.");
+      throw new Error("Isi keperluan dan nominal pengeluaran.");
     await witness(
       `posExpenses/${operationId}`,
       "createdBy",
@@ -895,7 +895,7 @@ export function createCommerceOperations(ctx: Context) {
     const start = dayRange(from).start,
       end = dayRange(to).end;
     if (start.toMillis() >= end.toMillis())
-      throw new Error("Periode laporan tidak valid.");
+      throw new Error("Pilih tanggal awal dan akhir laporan dengan benar.");
     const scoped = async <
       T extends {
         outletId: string;

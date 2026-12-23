@@ -50,11 +50,11 @@ export function createBackofficeOperations(ctx: Context) {
   const ref = (path: string) => doc(ctx.db, `stores/${ctx.storeId}/${path}`),
     col = (path: string) => collection(ctx.db, `stores/${ctx.storeId}/${path}`);
   const guard = (owner = false) => {
-    if (!ctx.uid) throw new Error("Silakan login kembali.");
+    if (!ctx.uid) throw new Error("Sesi Anda berakhir. Masuk lagi untuk melanjutkan.");
     if (typeof navigator !== "undefined" && navigator.onLine === false)
       throw new Error("Anda offline. Sambungkan internet sebelum menyimpan.");
     if (owner && ctx.role !== "owner")
-      throw new Error("Fitur ini hanya tersedia untuk owner.");
+      throw new Error("Bagian ini hanya untuk pemilik toko.");
   };
   const identifier = (id: string) => {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(id))
@@ -190,7 +190,7 @@ export function createBackofficeOperations(ctx: Context) {
   /* Gaji */
   const periodPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
   const checkPeriod = (period: string) => {
-    if (!periodPattern.test(period)) throw new Error("Periode gaji tidak valid.");
+    if (!periodPattern.test(period)) throw new Error("Pilih bulan gaji.");
     return period;
   };
   async function listPayroll() {

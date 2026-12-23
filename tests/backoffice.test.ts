@@ -54,7 +54,7 @@ describe('modul pengelolaan', () => {
     await assertFails(updateDoc(doc(database(env), `stores/main/posPayroll/${month()}`), { total: 1, updatedAt: serverTimestamp() }));
     await office().savePayroll(month(), slips, 'paid');
     expect((await office().listPayroll())[0]).toMatchObject({ status: 'paid', total: 1012000 });
-    await expect(office('kasir').listPayroll()).rejects.toThrow('owner');
+    await expect(office('kasir').listPayroll()).rejects.toThrow('pemilik toko');
     await assertFails(getDoc(doc(database(env, 'kasir'), `stores/main/posPayroll/${month()}`)));
   });
   it('stok berkurang sekali per order dan kembali saat batal', async () => {
@@ -68,7 +68,7 @@ describe('modul pengelolaan', () => {
     expect(await count()).toEqual({ cairan: 460, semir: 2 });
     await assertFails(updateDoc(doc(database(env, 'kasir'), 'stores/main/posStock/cairan'), { quantity: 999, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(database(env), 'stores/main/posStock/cairan'), { quantity: 999, updatedAt: serverTimestamp() }));
-    await expect(office('kasir').moveStock('cairan', 5, 'restock', '', 'curang')).rejects.toThrow('owner');
+    await expect(office('kasir').moveStock('cairan', 5, 'restock', '', 'curang')).rejects.toThrow('pemilik toko');
     await expect(office().moveStock('cairan', -5, 'adjust', '', 'tanpa-alasan')).rejects.toThrow('alasan');
     await office().moveStock('cairan', -60, 'adjust', 'Tumpah', 'koreksi');
     await office().saveStockItem({ kind: 'material', name: 'Cairan pembersih', unit: 'ml', minimum: 50, active: true }, 'cairan');
@@ -91,7 +91,7 @@ describe('modul pengelolaan', () => {
     expect(member).toMatchObject({ planName: 'Langganan 30', value: 10 });
     expect(member!.endsAt.toMillis() - member!.startsAt.toMillis()).toBe(30 * 86400000);
     await assertFails(updateDoc(doc(database(env, 'kasir'), 'stores/main/posMemberships/alya'), { endsAt: Timestamp.fromMillis(Date.now() + 9e10) }));
-    await expect(office('kasir').endMembership('alya')).rejects.toThrow('owner');
+    await expect(office('kasir').endMembership('alya')).rejects.toThrow('pemilik toko');
     await office().endMembership('alya');
     expect(await office().getMembership('alya')).toBe(null);
   });

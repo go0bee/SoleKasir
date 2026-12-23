@@ -105,7 +105,7 @@ async function submit() {
             !configured
           "
         >
-          {{ busy ? "Memeriksa akun…" : "Masuk ke ruang kerja"
+          {{ busy ? "Memeriksa akun…" : "Masuk"
           }}<ArrowRight :size="18" />
         </button>
       </form>

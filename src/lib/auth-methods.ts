@@ -24,13 +24,13 @@ export function authErrorText(error: unknown): string {
       ? String(error.code)
       : "";
   const messages: Record<string, string> = {
-    "auth/popup-closed-by-user": "Jendela Google ditutup. Silakan coba lagi.",
+    "auth/popup-closed-by-user": "Jendela Google tertutup. Coba lagi.",
     "auth/cancelled-popup-request":
       "Proses Google dibatalkan. Silakan coba lagi.",
     "auth/popup-blocked":
       "Izinkan jendela masuk Google di browser, lalu coba lagi.",
     "auth/unauthorized-domain":
-      "Domain aplikasi belum diizinkan untuk login. Hubungi pengelola.",
+      "Alamat aplikasi ini belum bisa dipakai untuk masuk. Hubungi pengelola.",
     "auth/operation-not-allowed":
       "Metode masuk ini belum aktif. Hubungi pengelola.",
     "auth/operation-not-supported-in-this-environment":
@@ -45,7 +45,7 @@ export function authErrorText(error: unknown): string {
     "auth/requires-recent-login":
       "Masuk ulang sebelum menghubungkan metode baru.",
     "auth/invalid-phone-number":
-      "Nomor tidak valid. Gunakan nomor Indonesia, misalnya 081234567890.",
+      "Isi nomor Indonesia, misalnya 081234567890.",
     "auth/missing-phone-number": "Isi nomor telepon terlebih dahulu.",
     "auth/invalid-verification-code":
       "Kode SMS tidak cocok. Periksa enam angka yang diterima.",
@@ -56,20 +56,20 @@ export function authErrorText(error: unknown): string {
     "auth/quota-exceeded":
       "Layanan SMS sementara mencapai batas. Gunakan email atau Google.",
     "auth/billing-not-enabled":
-      "Layanan SMS belum tersedia pada project ini. Gunakan email atau Google, atau hubungi pengelola.",
+      "Masuk lewat SMS belum tersedia. Gunakan email atau Google, atau hubungi pengelola.",
     "auth/captcha-check-failed":
       "Pemeriksaan keamanan belum berhasil. Coba verifikasi kembali.",
     "auth/missing-app-credential":
       "Pemeriksaan keamanan belum selesai. Coba lagi.",
     "auth/invalid-app-credential":
-      "Pemeriksaan keamanan tidak valid. Muat ulang lalu coba lagi.",
+      "Pemeriksaan keamanan belum selesai. Muat ulang halaman, lalu coba lagi.",
     "auth/network-request-failed":
       "Koneksi terputus. Periksa internet lalu coba lagi.",
   };
   return (
     messages[code] ||
     (code.startsWith("auth/")
-      ? "Proses masuk belum berhasil. Periksa data atau coba metode lain."
+      ? "Belum bisa masuk. Periksa isian Anda, atau pakai cara masuk lain."
       : errorText(error))
   );
 }

@@ -71,7 +71,7 @@ async function save() {
       editId.value,
     );
     return true;
-  }, "Lokasi berhasil disimpan.");
+  }, "Lokasi tersimpan.");
   if (ok) {
     editing.value = false;
     await load();

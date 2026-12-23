@@ -24,7 +24,7 @@ async function save() {
       prefix: form.value.prefix.toUpperCase(),
     });
     return true;
-  }, "Pengaturan toko berhasil disimpan.");
+  }, "Pengaturan toko tersimpan.");
   if (result && reload) await reload();
 }
 onMounted(load);
@@ -70,7 +70,7 @@ onMounted(load);
               maxlength="200"
               placeholder="09.00–18.00 WIB" /></label
           ><label
-            >Prefix nomor order<input
+            >Awalan nomor order<input
               v-model="form.prefix"
               maxlength="6"
               pattern="[A-Za-z0-9]{2,6}"

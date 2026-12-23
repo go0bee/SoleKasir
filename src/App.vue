@@ -288,8 +288,7 @@ function active(to: string) {
       </header>
       <div v-if="!session.online" class="offline-banner no-print" role="alert">
         <WifiOff :size="19" /><span
-          >Koneksi terputus. Order, pembayaran, dan perubahan hanya dapat
-          disimpan saat online.</span
+          >Internet terputus. Order dan pembayaran baru bisa disimpan setelah tersambung lagi.</span
         >
       </div>
       <UpdateNotice />

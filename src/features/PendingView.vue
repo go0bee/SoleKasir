@@ -77,7 +77,7 @@ async function save() {
       phone: session.user?.phoneNumber || form.phone,
     });
     await session.refresh();
-  }, "Permohonan berhasil dikirim. Tunggu konfirmasi pengelola.");
+  }, "Permohonan terkirim. Tunggu konfirmasi pengelola.");
 }
 async function logout() {
   await task.run(async () => {

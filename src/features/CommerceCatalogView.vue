@@ -131,7 +131,7 @@ function edit(item?: CatalogEntry | Promotion) {
 async function save() {
   const result = await saveTask.run(async () => {
     if (!session.owner)
-      throw new Error("Hanya owner yang dapat mengubah katalog.");
+      throw new Error("Hanya pemilik toko yang bisa mengubah katalog.");
     if (tab.value === "promotion") {
       if (
         promotion.startsOn &&
@@ -165,7 +165,9 @@ async function save() {
       );
     }
     return true;
-  }, "Perubahan berhasil disimpan.");
+  }, tab.value === "promotion"
+    ? "Promosi tersimpan."
+    : "Katalog tersimpan. Berlaku untuk order berikutnya.");
   if (result) {
     editing.value = false;
     await load();
@@ -549,8 +551,7 @@ watch(() => route.query.tab, syncTab);
     <p class="cm-note">
       <Info :size="16" /><span
         >Harga, biaya, dan diskon tersimpan bersama order. Perubahan katalog
-        berlaku untuk order berikutnya. Produk dicatat sebagai penjualan; stok
-        belum dikelola.</span
+        berlaku untuk order berikutnya. Stok bahan dan produk diatur di menu Stok.</span
       >
     </p>
   </div>

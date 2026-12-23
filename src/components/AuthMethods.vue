@@ -91,7 +91,7 @@ async function google() {
     if (props.mode === "link") {
       await session.linkGoogle();
       success.value =
-        "Google berhasil dihubungkan. Anda bisa memakai Google untuk masuk ke akun ini.";
+        "Google sudah terhubung. Anda bisa masuk ke akun ini lewat Google.";
     } else {
       await session.loginGoogle();
       emit("authenticated");
@@ -147,7 +147,7 @@ async function confirmCode() {
     phoneOpen.value = false;
     if (props.mode === "link")
       success.value =
-        "Nomor berhasil dihubungkan. Gunakan nomor ini untuk masuk ke akun Anda.";
+        "Nomor sudah terhubung. Anda bisa masuk ke akun ini lewat nomor tersebut.";
     else emit("authenticated");
   } catch (e) {
     error.value = authErrorText(e);

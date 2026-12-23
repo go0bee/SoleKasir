@@ -34,7 +34,7 @@ async function submit() {
   if (busy.value || socialBusy.value) return;
   error.value = "";
   if (password.value !== confirmation.value) {
-    error.value = "Konfirmasi kata sandi belum cocok.";
+    error.value = "Kedua kata sandi belum sama. Ketik ulang.";
     return;
   }
   busy.value = true;
@@ -172,7 +172,7 @@ async function submit() {
             !configured
           "
         >
-          {{ busy ? "Mengirim permohonan…" : "Kirim permohonan langganan"
+          {{ busy ? "Mengirim permohonan…" : "Kirim pendaftaran"
           }}<ArrowRight :size="18" />
         </button>
       </form>

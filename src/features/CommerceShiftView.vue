@@ -94,8 +94,8 @@ async function save() {
       return true;
     },
     current.value
-      ? "Shift berhasil ditutup. Hasil hitung tersimpan di riwayat."
-      : "Shift berhasil dibuka. Transaksi tunai sudah bisa dicatat.",
+      ? "Shift sudah ditutup. Hasil hitung ada di riwayat."
+      : "Shift sudah dibuka. Uang tunai bisa mulai dicatat.",
   );
   if (ok) {
     form.openingCash = 0;
@@ -325,8 +325,7 @@ onMounted(() => {
         </section>
         <p v-else-if="current" class="cm-note">
           <Info :size="17" /><span
-            >Shift ini dibuka petugas lain. Pembuka shift atau owner dapat
-            menutup dan mencatat hasil hitung.</span
+            >Shift ini dibuka petugas lain. Yang bisa menutupnya hanya petugas itu atau pemilik toko.</span
           >
         </p>
       </div>

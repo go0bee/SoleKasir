@@ -36,7 +36,7 @@ export function createOperations(ctx: Context) {
   const guard = () => {
     if (typeof navigator !== "undefined" && navigator.onLine === false)
       throw new Error("Anda offline. Sambungkan internet sebelum menyimpan.");
-    if (!ctx.uid) throw new Error("Silakan login kembali.");
+    if (!ctx.uid) throw new Error("Sesi Anda berakhir. Masuk lagi untuk melanjutkan.");
   };
   async function idempotent<T>(
     path: string,
@@ -381,7 +381,7 @@ export function createOperations(ctx: Context) {
     guard();
     const phone = normalizePhone(value.phone),
       name = value.name.trim();
-    if (!name) throw new Error("Nama pelanggan wajib diisi.");
+    if (!name) throw new Error("Isi nama pelanggan.");
     if (
       (value.address?.length ?? 0) > 1000 ||
       (value.labels &&

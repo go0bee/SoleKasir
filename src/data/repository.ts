@@ -59,7 +59,7 @@ function guard(owner = false) {
       "Akses toko belum aktif atau masa langganan telah berakhir.",
     );
   if (owner && !s.owner)
-    throw new Error("Fitur ini hanya tersedia untuk owner.");
+    throw new Error("Bagian ini hanya untuk pemilik toko.");
   return s;
 }
 const operations = () => {
@@ -139,7 +139,7 @@ export async function getSettings() {
 export async function saveSettings(s: Settings) {
   guard(true);
   if (!s.name.trim() || !s.prefix.match(/^[A-Z0-9]{2,6}$/))
-    throw new Error("Isi nama toko dan prefix 2–6 huruf kapital/angka.");
+    throw new Error("Isi nama toko dan awalan nomor order, 2–6 huruf besar atau angka.");
   if (s.phone) normalizePhone(s.phone);
   await setDoc(ref("settings/general"), s);
 }

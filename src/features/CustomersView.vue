@@ -127,7 +127,7 @@ onMounted(() => load());
         {{
           detail
             ? "Informasi dan riwayat order pelanggan."
-            : "Data pelanggan rapi, pelayanan lebih personal."
+            : "Kontak, alamat, dan riwayat titipan tiap pelanggan."
         }}
       </p>
     </div>
@@ -188,8 +188,7 @@ onMounted(() => load());
         </label>
       </div>
       <p class="field-help">
-        Nomor Indonesia dinormalisasi menjadi 62. Nomor yang sudah terdaftar
-        akan ditolak.
+        Tulis 08 atau 62, keduanya bisa. Satu nomor hanya untuk satu pelanggan.
       </p>
       <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
       <div class="form-actions">

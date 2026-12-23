@@ -33,7 +33,7 @@ async function commit() {
   if (id === props.order.id && result) { invoice.value = result.invoice; confirmation.value = undefined; copyStatus.value = ''; }
 }
 async function copyLink() {
-  try { await navigator.clipboard.writeText(linkUrl.value); copyStatus.value = 'Link invoice berhasil disalin.'; }
+  try { await navigator.clipboard.writeText(linkUrl.value); copyStatus.value = 'Link invoice sudah disalin.'; }
   catch { copyStatus.value = 'Pilih dan salin link pada kolom di atas.'; }
 }
 watch(() => props.order.id, () => { invoice.value = null; loaded.value = false; confirmation.value = undefined; copyStatus.value = ''; void load(); }, { immediate: true });
