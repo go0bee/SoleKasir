@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderLine } from '../src/domain/commerce';
-import { buildSlips, pointDiscount, pointsEarned, pointsUsable, productLineId, slipTotal, stockUsage, validateSlips } from '../src/domain/backoffice';
+import { buildSlips, missedWork, payrollLockable, payrollOpensAt, pointDiscount, pointsEarned, pointsRevoked, pointsUsable, productLineId, slipTotal, stockUsage, validateSlips } from '../src/domain/backoffice';
 import type { Employee, Work } from '../src/domain/backoffice';
 const employee = (id: string, active = true): Employee => ({ id, name: id, phone: '', roles: ['teknisi'], outletId: '', active });
 const work = (employeeId: string, quantity: number, amount: number) => ({ employeeId, quantity, amount }) as Work;
@@ -21,6 +21,18 @@ describe('gaji', () => {
   it('karyawan nonaktif tetap dibayar bila punya pekerjaan selesai', () => {
     expect(buildSlips([employee('b', false)], {}, [work('b', 1, 1)])).toHaveLength(1);
   });
+  it('gaji baru bisa dikunci pukul 00.00 WIB tanggal 1 bulan berikutnya, termasuk pergantian tahun', () => {
+    expect(new Date(payrollOpensAt('2026-12')).toISOString()).toBe('2026-12-31T17:00:00.000Z');
+    expect(payrollLockable('2026-12', Date.parse('2026-12-31T16:59:59Z'))).toBe(false);
+    expect(payrollLockable('2026-12', Date.parse('2026-12-31T17:00:00Z'))).toBe(true);
+    expect(payrollLockable('2026-11', Date.parse('2026-12-23T00:00:00Z'))).toBe(true);
+  });
+  it('menemukan pekerjaan yang selesai tetapi tidak masuk slip terkunci', () => {
+    const slips = buildSlips([employee('a')], {}, [work('a', 2, 100000)]);
+    const named = { ...work('b', 1, 30000), employeeName: 'Budi' } as Work;
+    expect(missedWork(slips, [work('a', 2, 100000)])).toEqual([]);
+    expect(missedWork(slips, [work('a', 2, 100000), work('a', 1, 50000), named])).toEqual([{ employeeId: 'a', name: 'a', items: 1, work: 50000 }, { employeeId: 'b', name: 'Budi', items: 1, work: 30000 }]);
+  });
 });
 describe('stok dan poin', () => {
   it('menghitung bahan dari resep dan produk dari ID baris', () => {
@@ -34,5 +46,11 @@ describe('stok dan poin', () => {
     expect(pointsUsable(10, 5050, rate)).toBe(10);
     expect(pointsUsable(10, 5050, { ...rate, active: false })).toBe(0);
     expect(pointDiscount(50, rate)).toMatchObject({ kind: 'fixed', value: 5000 });
+  });
+  it('refund menarik poin sebanding, tidak lebih dari yang didapat', () => {
+    expect(pointsRevoked(10, 100000, 100000, 75000)).toBe(3);
+    expect(pointsRevoked(10, 100000, 75000, 0)).toBe(7);
+    expect(pointsRevoked(0, 100000, 100000, 0)).toBe(0);
+    expect(pointsRevoked(10, 0, 0, 0)).toBe(0);
   });
 });

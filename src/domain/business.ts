@@ -22,6 +22,21 @@ export const defaultSettings: Settings = {
     "Halo {nama}, order {order} sudah selesai dan siap diambil. Sisa tagihan {sisa}. Sampai jumpa di {toko}!",
   prefix: "SK",
 };
+/** Batas ini sama dengan `settings/general` di firestore.rules. */
+export const settingsLimits = {
+  name: [160, "Nama toko"],
+  address: [500, "Alamat"],
+  hours: [160, "Jam operasional"],
+  terms: [3000, "Ketentuan"],
+  receivedTemplate: [2000, "Pesan order diterima"],
+  readyTemplate: [2000, "Pesan siap diambil"],
+} as const;
+export function settingsTooLong(settings: Settings) {
+  for (const [key, [limit, label]] of Object.entries(settingsLimits))
+    if (settings[key as keyof typeof settingsLimits].length > limit)
+      return `${label} terlalu panjang. Maksimal ${limit} karakter.`;
+  return "";
+}
 export function rupiah(value: number) {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -131,20 +146,6 @@ export function canCollect(
 }
 export function receipt(o: Order, s: Settings) {
   return `${s.name}\n${s.address}\nWA ${s.phone} • ${s.hours}\n\nNOTA ${o.number}\n${dateTime(o.createdAt)}\n${o.customerName} • ${o.customerPhone}\n\n${o.items.map((i, n) => `${n + 1}. ${i.description} (${i.color})\n   ${i.serviceName} — ${rupiah(i.price)}\n   Estimasi: ${dateTime(i.dueAt)}`).join("\n")}\n\nSubtotal: ${rupiah(o.subtotal)}\nDiskon: ${rupiah(o.discount)}\nTotal: ${rupiah(o.total)}\nPembayaran sah bersih: ${rupiah(o.paid)}\nSisa tagihan: ${rupiah(o.balance)}\nStatus: ${orderStatus(o)}\n\n${s.terms}`;
-}
-export function message(o: Order, s: Settings, ready = false) {
-  const vars: Record<string, string> = {
-    nama: o.customerName,
-    order: o.number,
-    estimasi: dateTime(Math.max(...o.items.map((i) => i.dueAt.toMillis()))),
-    total: rupiah(o.total),
-    sisa: rupiah(o.balance),
-    toko: s.name,
-  };
-  return (ready ? s.readyTemplate : s.receivedTemplate).replace(
-    /\{(nama|order|estimasi|total|sisa|toko)\}/g,
-    (_, k: string) => vars[k]!,
-  );
 }
 export function csv(rows: (string | number)[][]) {
   return (

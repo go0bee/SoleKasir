@@ -5,8 +5,15 @@ import { backoffice } from "../data/backoffice";
 import { listLocations, recordPosExpense } from "../data/commerce";
 import { paymentMethods } from "../domain/commerce";
 import type { Location, PosMethod } from "../domain/commerce";
-import { buildSlips, slipTotal } from "../domain/backoffice";
-import type { Payroll, Slip } from "../domain/backoffice";
+import {
+  buildSlips,
+  emptySalary,
+  missedWork,
+  payrollLockable,
+  payrollOpensAt,
+  slipTotal,
+} from "../domain/backoffice";
+import type { Payroll, Salary, Slip } from "../domain/backoffice";
 import { dateKey, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useSettings, useTask } from "../components/state";
@@ -24,7 +31,9 @@ const period = ref(dateKey().slice(0, 7)),
   slips = ref<Slip[]>([]),
   outlets = ref<Location[]>([]),
   confirm = ref<"final" | "paid" | "">(""),
-  paper = ref<Slip>();
+  paper = ref<Slip>(),
+  salaries = ref<Record<string, Salary>>({}),
+  missed = ref<ReturnType<typeof missedWork>>([]);
 const pay = reactive<{ outletId: string; method: PosMethod }>({
   outletId: "",
   method: "transfer",
@@ -35,6 +44,18 @@ const saved = computed(() =>
 const locked = computed(
   () => !!saved.value && saved.value.status !== "draft",
 );
+const lockable = computed(() => payrollLockable(period.value)),
+  opensOn = computed(() =>
+    new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "numeric",
+      month: "long",
+    }).format(payrollOpensAt(period.value)),
+  );
+const missedCommission = (row: { employeeId: string; items: number; work: number }) => {
+  const salary = salaries.value[row.employeeId] || emptySalary();
+  return salary.perItem * row.items + Math.floor((row.work * salary.percent) / 100);
+};
 const adjustments = [
   { key: "bonus", label: "Tambahan" },
   { key: "absence", label: "Absen" },
@@ -67,15 +88,18 @@ async function load() {
       listLocations(),
     ]);
     const found = saves.find((entry) => entry.id === current);
-    let next = found?.slips || [];
-    if (!found || found.status === "draft") {
-      const [people, salaries, work] = await Promise.all([
-        backoffice().listEmployees(),
-        backoffice().listSalaries(),
-        backoffice().listFinishedWork(current),
-      ]);
-      next = buildSlips(people, salaries, work, found?.slips);
-    }
+    const [people, rates, work] = await Promise.all([
+      backoffice().listEmployees(),
+      backoffice().listSalaries(),
+      backoffice().listFinishedWork(current),
+    ]);
+    if (current !== period.value) return;
+    salaries.value = rates;
+    const open = !found || found.status === "draft";
+    const next = open
+      ? buildSlips(people, rates, work, found?.slips)
+      : found.slips;
+    missed.value = open ? [] : missedWork(found.slips, work);
     history.value = saves;
     outlets.value = places.filter(
       (place) => place.kind === "outlet" && place.active,
@@ -93,6 +117,21 @@ async function store(status: Payroll["status"]) {
   const month = monthName(period.value);
   const ok = await saveTask.run(
     async () => {
+      if (status === "final") {
+        // Hitungan di layar bisa tertinggal dari pekerjaan yang baru ditandai selesai.
+        const [people, rates, work] = await Promise.all([
+          backoffice().listEmployees(),
+          backoffice().listSalaries(),
+          backoffice().listFinishedWork(period.value),
+        ]);
+        const fresh = buildSlips(people, rates, work, clean.value);
+        if (JSON.stringify(fresh) !== JSON.stringify(clean.value)) {
+          slips.value = fresh;
+          throw new Error(
+            "Pekerjaan atau komponen gaji baru saja berubah. Hitungannya sudah diperbarui, periksa lagi sebelum mengunci.",
+          );
+        }
+      }
       if (status === "paid" && total.value)
         // ID tetap per periode: mengulang tidak mencatat pengeluaran dua kali.
         await recordPosExpense(
@@ -263,7 +302,8 @@ onMounted(load);
             v-if="saved?.status === 'draft'"
             class="button"
             style="margin-left: 0"
-            :disabled="saveTask.busy.value || !session.online"
+            :disabled="saveTask.busy.value || !session.online || !lockable"
+            :aria-describedby="lockable ? undefined : 'gaji-belum'"
             @click="confirm = 'final'"
           >
             <Lock :size="16" />Kunci hitungan</button
@@ -275,9 +315,26 @@ onMounted(load);
           >
             Tandai dibayar
           </button>
+          <small v-if="!locked && !lockable" id="gaji-belum"
+            >Bisa dikunci mulai {{ opensOn }}, setelah bulannya selesai.</small
+          >
         </div>
       </section>
     </AsyncState>
+    <section
+      v-if="missed.length && !task.busy.value"
+      class="notice"
+      role="status"
+    >
+      <strong>Ada pekerjaan yang tidak masuk slip ini.</strong>
+      Selesainya setelah gaji dikunci. Masukkan ke Tambahan bulan berikutnya:
+      <ul>
+        <li v-for="row in missed" :key="row.employeeId">
+          {{ row.name }}: {{ row.items }} barang senilai {{ rupiah(row.work) }},
+          komisi kira-kira {{ rupiah(missedCommission(row)) }}
+        </li>
+      </ul>
+    </section>
     <section v-if="history.length" class="panel cm-panel">
       <div class="cm-panel-heading"><h2>Riwayat</h2></div>
       <button

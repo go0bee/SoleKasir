@@ -40,6 +40,7 @@ import {
   money,
   normalizePhone,
   paymentDelta,
+  settingsTooLong,
 } from "../domain/business";
 import { createOperations } from "./transactions";
 export interface Page<T> {
@@ -141,6 +142,8 @@ export async function saveSettings(s: Settings) {
   if (!s.name.trim() || !s.prefix.match(/^[A-Z0-9]{2,6}$/))
     throw new Error("Isi nama toko dan awalan nomor order, 2–6 huruf besar atau angka.");
   if (s.phone) normalizePhone(s.phone);
+  const tooLong = settingsTooLong(s);
+  if (tooLong) throw new Error(tooLong);
   await setDoc(ref("settings/general"), s);
 }
 export async function listServices() {

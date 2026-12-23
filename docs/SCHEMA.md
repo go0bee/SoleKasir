@@ -5,7 +5,7 @@ Operasi kasir berada pada `stores/{storeId}`; toko lama `main`, toko signup `bus
 | Path | Field utama / penggunaan |
 | --- | --- |
 | members/{authUid} | role owner/kasir, active bool, name. Pengelola hanya create owner saat approval; edit/tim melalui Console/IAM |
-| settings/general | name,address,phone,hours,terms,receivedTemplate,readyTemplate,prefix |
+| settings/general | name≤160,address≤500,phone,hours≤160,terms≤3000,receivedTemplate≤2000,readyTemplate≤2000,prefix. Batas yang sama ada di `settingsLimits`. prefix wajib ada tetapi belum dipakai order baru |
 | services/{id} | name,price,days1–90,description,active. Nonaktif tanpa delete |
 | customers/{uuid} | name,nameLower,phone628…,notes,createdAt. Update identitas tanpa mengubah createdAt |
 | phones/{normalizedPhone} | customerId. Phone lock dibuat/pindah atomik dengan customer |
@@ -37,13 +37,13 @@ Semua di bawah `stores/{storeId}`. Implementasi: `src/data/backoffice.ts`; atura
 | posEmployees/{id} | name,phone,roles[],outletId,active. Baca staf, tulis owner |
 | posSalaries/{employeeId} | base,perItem,percent. Hanya owner |
 | posWork/{orderId}-{baris} | snapshot barang + karyawan, done, doneAt. Staf membagikan dan menyelesaikan; final setelah selesai. Owner menghapus yang belum selesai bila order batal |
-| posPayroll/{YYYY-MM} | status draft→final→paid, slips[], total. Hanya owner |
+| posPayroll/{YYYY-MM} | status draft→final→paid, slips[], total. Hanya owner. final ditolak sebelum bulannya berakhir (WIB) |
 | posStock/{id} | kind,name,unit,quantity,minimum,active,lastMoveId. ID produk = ID katalog. quantity hanya berubah bersama posStockMoves |
 | posStockMoves/{moveId} | delta,after,kind,reason,orderId. Append-only; ID deterministik per order supaya tidak ganda |
 | posRecipes/{serviceId} | items[] ≤5 {stockId,quantity} |
-| posMemberPlans/{id}, posMemberships/{customerId} | paket dan masa aktif; aktivasi terikat order lunas |
+| posMemberPlans/{id}, posMemberships/{customerId} | paket dan masa aktif; aktivasi terikat order lunas yang lebih baru dari catatan sekarang. Owner mengakhiri dengan endsAt = waktu server; tidak bisa dihapus |
 | settings poin: posSettings/points | active,spend,value |
-| posPoints/{customerId}, posPointMoves/{id} | saldo dan mutasi; penukaran atomik dengan pembuatan order |
+| posPoints/{customerId}, posPointMoves/{id} | saldo dan mutasi; penukaran atomik dengan pembuatan order. ID mutasi `{order}-dapat/-tukar/-kembali` dan `{refund}-tarik` (kind revoke, paymentId), ditulis bersama refund. earned = didapat dikurangi ditarik |
 
 ## Tambahan signup dan invoice
 | Path global | Isi / akses |

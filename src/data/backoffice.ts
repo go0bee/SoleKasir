@@ -23,6 +23,7 @@ import type {
   MemberPlan,
   Payroll,
   PointBalance,
+  PointMove,
   PointSettings,
   RecipeItem,
   Recipes,
@@ -34,13 +35,16 @@ import type {
 } from "../domain/backoffice";
 import {
   defaultPointSettings,
+  memberActive,
+  payrollLockable,
+  payrollOpensAt,
   pointsEarned,
   staffRoles,
   stockUnits,
   stockUsage,
   validateSlips,
 } from "../domain/backoffice";
-import { dayRange } from "../domain/business";
+import { dateTime, dayRange } from "../domain/business";
 import { db, storeId } from "../lib/firebase";
 import { useSession } from "../stores/session";
 
@@ -228,6 +232,10 @@ export function createBackofficeOperations(ctx: Context) {
     guard(true);
     checkPeriod(period);
     const total = validateSlips(slips);
+    if (status === "final" && !payrollLockable(period))
+      throw new Error(
+        `Bulan ini belum selesai. Bisa dikunci mulai ${dateTime(payrollOpensAt(period)).split(",")[0]}.`,
+      );
     await runTransaction(ctx.db, async (tx) => {
       const snap = await tx.get(ref(`posPayroll/${period}`)),
         before = snap.exists() ? (snap.data() as Payroll) : null;
@@ -454,23 +462,45 @@ export function createBackofficeOperations(ctx: Context) {
       throw new Error("Lunasi pembelian membership sebelum mengaktifkannya.");
     const plan = await one<MemberPlan>(`posMemberPlans/${identifier(planId)}`);
     if (!plan) throw new Error("Order ini bukan pembelian membership.");
-    await setDoc(ref(`posMemberships/${order.customerId}`), {
-      customerName: order.customerName,
-      planId,
-      planName: plan.name,
-      kind: plan.kind,
-      value: plan.value,
-      orderId,
-      startsAt: order.createdAt,
-      endsAt: Timestamp.fromMillis(
+    const endsAt = Timestamp.fromMillis(
         order.createdAt.toMillis() + plan.days * 86400000,
       ),
-      createdBy: ctx.uid,
+      path = `posMemberships/${order.customerId}`;
+    await runTransaction(ctx.db, async (tx) => {
+      const current = (await tx.get(ref(path))).data() as
+        | Membership
+        | undefined;
+      if (current?.orderId === orderId) return;
+      if (current && current.startsAt.toMillis() >= order.createdAt.toMillis())
+        throw new Error(
+          "Pelanggan ini sudah punya pembelian member yang lebih baru.",
+        );
+      if (endsAt.toMillis() <= Date.now())
+        throw new Error("Masa paket dari order ini sudah habis.");
+      tx.set(ref(path), {
+        customerName: order.customerName,
+        planId,
+        planName: plan.name,
+        kind: plan.kind,
+        value: plan.value,
+        orderId,
+        startsAt: order.createdAt,
+        endsAt,
+        createdBy: ctx.uid,
+      });
     });
   }
+  /** Tidak dihapus: jejaknya mencegah order lama menghidupkan membership lagi. */
   async function endMembership(customerId: string) {
     guard(true);
-    await deleteDoc(ref(`posMemberships/${identifier(customerId)}`));
+    const path = `posMemberships/${identifier(customerId)}`;
+    await runTransaction(ctx.db, async (tx) => {
+      const current = (await tx.get(ref(path))).data() as
+        | Membership
+        | undefined;
+      if (!current || !memberActive(current)) return;
+      tx.update(ref(path), { endsAt: serverTimestamp() });
+    });
   }
 
   /* Poin */
@@ -506,6 +536,13 @@ export function createBackofficeOperations(ctx: Context) {
   const getPoints = async (customerId: string) => {
     guard();
     return one<PointBalance>(`posPoints/${identifier(customerId)}`);
+  };
+  const listPointMoves = async (orderId: string) => {
+    guard();
+    return rows<PointMove>(
+      "posPointMoves",
+      where("orderId", "==", identifier(orderId)),
+    );
   };
   async function movePoints(
     customerId: string,
@@ -544,7 +581,8 @@ export function createBackofficeOperations(ctx: Context) {
       one<PosOrder>(`posOrders/${identifier(orderId)}`),
       getPointSettings(),
     ]);
-    if (!order?.collected || order.cancelled) return 0;
+    // Setelah ada refund, order ini tidak lagi memberi poin.
+    if (!order?.collected || order.cancelled || order.balance) return 0;
     const points = pointsEarned(order.total, settings);
     if (points) await movePoints(order.customerId, orderId, "earn", points);
     return points;
@@ -579,6 +617,7 @@ export function createBackofficeOperations(ctx: Context) {
     savePointSettings,
     listPoints,
     getPoints,
+    listPointMoves,
     earnPoints,
   };
 }

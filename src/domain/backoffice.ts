@@ -62,6 +62,33 @@ export interface Payroll {
   updatedBy: string;
 }
 export const maxSlips = 50;
+/** Pukul 00.00 WIB tanggal 1 bulan berikutnya. */
+export function payrollOpensAt(period: string) {
+  const [year, month] = period.split("-").map(Number) as [number, number];
+  return Date.UTC(year, month, 1) - 7 * 3600000;
+}
+export const payrollLockable = (period: string, now = Date.now()) =>
+  now >= payrollOpensAt(period);
+/** Pekerjaan selesai yang tidak ikut terhitung di slip yang sudah dikunci. */
+export function missedWork(slips: Slip[], work: Work[]) {
+  const totals = new Map<
+    string,
+    { employeeId: string; name: string; items: number; work: number }
+  >();
+  for (const entry of work) {
+    const slip = slips.find((row) => row.employeeId === entry.employeeId),
+      row = totals.get(entry.employeeId) || {
+        employeeId: entry.employeeId,
+        name: slip?.name || entry.employeeName,
+        items: -(slip?.items || 0),
+        work: -(slip?.work || 0),
+      };
+    row.items += entry.quantity;
+    row.work += entry.amount;
+    totals.set(entry.employeeId, row);
+  }
+  return [...totals.values()].filter((row) => row.items > 0);
+}
 export function slipTotal(slip: Omit<Slip, "total">) {
   return (
     slip.base +
@@ -246,6 +273,27 @@ export interface PointBalance {
 }
 export const pointsEarned = (total: number, settings: PointSettings) =>
   settings.active ? Math.floor(total / settings.spend) : 0;
+/** Poin yang ditarik saat uang order dikembalikan, sebanding dengan nominalnya. */
+export const pointsRevoked = (
+  points: number,
+  total: number,
+  paidBefore: number,
+  paidAfter: number,
+) =>
+  total > 0
+    ? Math.floor((points * paidBefore) / total) -
+      Math.floor((points * paidAfter) / total)
+    : 0;
+export interface PointMove {
+  id: string;
+  customerId: string;
+  orderId: string;
+  kind: "earn" | "redeem" | "return" | "revoke";
+  points: number;
+  paymentId?: string;
+  createdAt: Timestamp;
+  createdBy: string;
+}
 export const pointsUsable = (
   balance: number,
   subtotal: number,

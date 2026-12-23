@@ -15,7 +15,7 @@ Alur operasional baru memakai istilah barang/item, layanan, bundling, dan produk
 
 ## Pelanggan dan pembayaran
 
-Profil pelanggan berisi nama, nomor WhatsApp, alamat opsional, catatan, dan maksimal 10 label khusus. Riwayat baru dan arsip lama ditampilkan terpisah. Nomor pelanggan tetap unik per usaha.
+Profil pelanggan berisi nama, nomor WhatsApp, alamat opsional, catatan, dan maksimal 10 label khusus. Nomor pelanggan tetap unik per usaha.
 
 Metode pencatatan: tunai, transfer bank, QRIS, e-wallet, kartu debit, kartu kredit, dan lainnya. DP dan pembayaran lanjutan mengurangi sisa tagihan. Penerimaan tunai menghitung kembalian dari uang diserahkan. Hanya nominal yang diterapkan ke pembayaran masuk saldo shift, bukan seluruh uang diserahkan.
 
@@ -31,15 +31,15 @@ Laporan memiliki tab Penjualan, Keuangan, Operasional, grafik harian, kalender, 
 
 Menu **Printer & nota** mengatur format thermal 58 mm, 80 mm, atau A4; syarat pada nota; 1–3 salinan; dan uji cetak. Printer dipilih melalui dialog cetak sistem perangkat. Pada printer thermal pilih ukuran kertas yang sesuai, skala 100%, nonaktifkan header/footer browser. Salinan sudah disusun aplikasi; gunakan 1 salinan pada dialog sistem agar tidak tercetak berulang ganda.
 
-Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan tautan WhatsApp untuk diperiksa/dikirim manual. PNG/PDF memakai layout dokumen tersendiri; format thermal berlaku untuk cetak browser. Printer fisik/Bluetooth langsung tidak diklaim terhubung. Invoice publik format lama tetap tersedia untuk order lama; order baru berbagi file atau teks nota.
+Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan dua tombol WhatsApp: **Kabari** memakai template dari Pengaturan toko (order diterima atau siap diambil), **Kirim nota lengkap** memakai teks nota. Keduanya diperiksa dan dikirim sendiri. Awalan nomor order tidak ditampilkan di Pengaturan sampai nomor pendek dibuat. PNG/PDF memakai layout dokumen tersendiri; format thermal berlaku untuk cetak browser. Printer fisik/Bluetooth langsung tidak diklaim terhubung. Tautan invoice publik bisa dibuat dari detail order; isinya beku dan berlaku 3 hari.
 
 ## Pengelolaan toko
 
 - **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja, bukan akun masuk; akun tetap dibuat pengelola.
 - **Pekerjaan** (semua staf): petugas dipilih per barang di kasir atau detail order. Menandai order selesai ikut menyelesaikan pekerjaannya. Pekerjaan yang selesai tidak dapat dibuka lagi supaya komisi tidak terhitung dua kali.
-- **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Draf → terkunci → dibayar. Menandai dibayar mencatat satu pengeluaran dengan ID `gaji-YYYY-MM`.
+- **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Draf → terkunci → dibayar. Bulan hanya bisa dikunci setelah berakhir (pukul 00.00 WIB tanggal 1 berikutnya), jadi pekerjaan akhir bulan tidak tertinggal. Slip yang terkunci sebelum aturan ini ada dan kurang hitung ditampilkan sebagai peringatan; slipnya tidak diubah. Menandai dibayar mencatat satu pengeluaran dengan ID `gaji-YYYY-MM`.
 - **Stok** (pemilik): bahan, produk jual, takaran per layanan, dan riwayat. Stok dipotong tepat setelah order tersimpan, satu transaksi per barang. Bila langkah ini gagal, detail order menampilkan Coba lagi; bila halaman ditutup sebelum itu, koreksi lewat Hitung ulang. Stok boleh minus. Paket (bundling) memotong bahan dari semua layanan di dalamnya.
-- **Member & poin** (pemilik): paket member dijual dari profil pelanggan sebagai order lunas. Poin masuk saat barang lunas diambil dan ditukar sebagai potongan di kasir. Satu order memakai satu jenis potongan. Poin tidak kedaluwarsa.
+- **Member & poin** (pemilik): paket member dijual dari profil pelanggan sebagai order lunas. Poin masuk saat barang lunas diambil dan ditukar sebagai potongan di kasir. Satu order memakai satu jenis potongan. Poin tidak kedaluwarsa. Refund setelah barang diambil menarik poin yang didapat sebanding dengan uangnya, paling banyak sebesar saldo; poin yang pernah ditukar tidak kembali. Refund sebelum aturan ini tidak dikoreksi otomatis. Membership hanya bisa diganti order yang lebih baru; mengakhirinya mengubah tanggal akhir, tidak menghapus catatannya.
 - **Pengeluaran** dan **Langganan** (pemilik): pencatatan uang keluar dan masa aktif toko.
 - Kasir dapat menyimpan satu draf keranjang per akun di perangkat, serta mencetak nota dan label otomatis.
 
@@ -47,8 +47,8 @@ Belum ada: foto barang, akun teknisi/kurir, absensi, kedaluwarsa poin, kuota pro
 
 ## Data lama dan batas
 
-- Koleksi order, layanan, pembayaran, dan invoice lama tetap dipertahankan. Menu **Arsip order lama**, **Laporan format lama**, dan **Katalog format lama** membukanya. Bookmark detail order lama diteruskan ke arsip jika ditemukan. Tidak ada penghapusan atau migrasi transaksi otomatis.
-- Laporan baru menghitung transaksi format baru; keuangan arsip tetap pada laporan format lama. Pelanggan digunakan bersama agar tidak perlu didaftarkan ulang.
+- Koleksi order, layanan, pembayaran, dan invoice lama tetap dipertahankan. Layar untuk membukanya sudah tidak ada. Tidak ada penghapusan atau migrasi transaksi otomatis.
+- Laporan baru menghitung transaksi format baru. Pelanggan digunakan bersama agar tidak perlu didaftarkan ulang.
 - Satu order maksimal 20 baris, masing-masing hingga 999 unit dan 10 layanan. Banyak barang serupa memakai jumlah, tanpa detail per pasang. Maksimal nominal per order/subtotal/harga pokok Rp100.000.000.
 - Harga per unit bisa disepakati manual. Snapshot nama, layanan, harga, biaya, pelanggan, dan outlet pada order tidak berubah ketika katalog diperbarui.
 - Penyimpanan tetap memerlukan internet. Tidak ada verifikasi pembayaran otomatis, gateway, pengiriman WhatsApp otomatis, atau routing kurir.

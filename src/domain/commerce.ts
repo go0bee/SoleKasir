@@ -1,5 +1,6 @@
 import type { Timestamp } from "firebase/firestore";
-import type { Customer } from "./types";
+import type { Customer, Settings } from "./types";
+import { dateTime, rupiah } from "./business";
 export type PosMethod =
   | "tunai"
   | "transfer"
@@ -229,6 +230,34 @@ export interface PosReport {
     method: string;
     amount: number;
   }[];
+}
+/** Pesan WhatsApp dari template toko. Isian yang tidak dikenal dibiarkan apa adanya. */
+export function posMessage(
+  order: Pick<
+    PosOrder,
+    "customerName" | "number" | "dueAt" | "total" | "balance"
+  >,
+  settings: Settings,
+  kind: "received" | "ready",
+  link = "",
+) {
+  const values: Record<string, string> = {
+    nama: order.customerName,
+    order: order.number,
+    estimasi: dateTime(order.dueAt),
+    total: rupiah(order.total),
+    sisa: rupiah(order.balance),
+    toko: settings.name,
+    link,
+  };
+  return (kind === "ready" ? settings.readyTemplate : settings.receivedTemplate)
+    .split("\n")
+    .filter((line) => link || !line.includes("{link}"))
+    .join("\n")
+    .replace(
+      /\{(nama|order|estimasi|total|sisa|toko|link)\}/g,
+      (_, key: string) => values[key]!,
+    );
 }
 export function posMoney(value: number, label = "Nominal") {
   if (!Number.isSafeInteger(value) || value < 0 || value > 100000000)

@@ -32,7 +32,7 @@ import type {
   PosPaymentInput,
   Shift,
 } from "../domain/commerce";
-import { paymentMethods, posMoney } from "../domain/commerce";
+import { paymentMethods, posMessage, posMoney } from "../domain/commerce";
 import { dateTime, rupiah } from "../domain/business";
 import { errorText, useSettings, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
@@ -51,7 +51,7 @@ import { cashSuggestions } from "../lib/counter-shortcuts";
 import { printNow } from "../lib/order-aftercare";
 import OrderLabels from "../components/OrderLabels.vue";
 import { backoffice } from "../data/backoffice";
-import { productOfLine } from "../domain/backoffice";
+import { memberActive, productOfLine } from "../domain/backoffice";
 import type { Employee, Work } from "../domain/backoffice";
 import "../commerce-orders.css";
 
@@ -144,7 +144,9 @@ const work = ref<Work[]>([]),
 const workOf = (index: number) =>
   work.value.find((entry) => entry.lineIndex === index);
 const isJob = (line: PosOrder["lines"][number]) => line.kind !== "product";
-const needsMembership = ref(false);
+const needsMembership = ref(false),
+  endableMembership = ref(false),
+  ending = ref(false);
 async function loadWork(id: string) {
   try {
     const [jobs, people] = await Promise.all([
@@ -156,15 +158,25 @@ async function loadWork(id: string) {
     employees.value = people.filter((person) => person.active);
     const first = order.value?.lines[0];
     needsMembership.value = false;
-    if (
-      first?.kind === "product" &&
-      !productOfLine(first) &&
-      !order.value!.cancelled &&
-      (await backoffice().listMemberPlans()).some((p) => p.id === first.id)
-    )
+    endableMembership.value = false;
+    if (first?.kind === "product" && !productOfLine(first)) {
+      const plan = (await backoffice().listMemberPlans()).find(
+        (entry) => entry.id === first.id,
+      );
+      if (!plan) return;
+      const current = order.value!,
+        bought = current.createdAt.toMillis(),
+        member = await backoffice().getMembership(current.customerId);
+      if (id !== actionId.value) return;
       needsMembership.value =
-        (await backoffice().getMembership(order.value!.customerId))?.orderId !==
-        id;
+        !current.cancelled &&
+        (!member || bought > member.startsAt.toMillis()) &&
+        bought + plan.days * 86400000 > Date.now();
+      endableMembership.value =
+        member?.orderId === id &&
+        memberActive(member) &&
+        (current.cancelled || current.balance > 0);
+    }
   } catch (error) {
     workTask.error.value = errorText(error);
   }
@@ -222,6 +234,18 @@ async function activateMember() {
     })) === true
   )
     needsMembership.value = false;
+}
+async function endMember() {
+  if (!ending.value) {
+    ending.value = true;
+    return;
+  }
+  const ok = await workTask.run(async () => {
+    await backoffice().endMembership(order.value!.customerId);
+    return true;
+  });
+  ending.value = false;
+  if (ok) endableMembership.value = false;
 }
 async function fetchOrder() {
   const id = actionId.value;
@@ -340,10 +364,18 @@ async function savePayment() {
   paymentError.value = "";
   const result = await mutation.run(async () => {
     const input = validatePayment();
-    await recordPosPayment(actionId.value, input, paymentOperation.value);
-    return true;
+    const points = await recordPosPayment(
+      actionId.value,
+      input,
+      paymentOperation.value,
+    );
+    return { revoked: 0, short: 0, ...points };
   }, "Riwayat pembayaran diperbarui.");
   if (result) {
+    if (result.revoked)
+      mutation.success.value += ` ${result.revoked} poin pelanggan ditarik.`;
+    if (result.short)
+      mutation.success.value += ` ${result.short} poin sudah terpakai, jadi tidak bisa ditarik.`;
     paymentOpen.value = false;
     paymentConfirm.value = false;
     await load();
@@ -439,11 +471,22 @@ const receiptText = computed(() => {
     .filter(Boolean)
     .join("\n");
 });
-const whatsappUrl = computed(() =>
-  order.value
-    ? `https://wa.me/${order.value.customerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(receiptText.value)}`
-    : "",
-);
+const whatsappUrl = (text: string) =>
+  `https://wa.me/${order.value!.customerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+// Kabar singkat memakai template dari Pengaturan toko, sesuai tahap order.
+const update = computed(() => {
+  const current = order.value;
+  if (!current || current.cancelled || current.collected) return null;
+  const ready = current.status === "done";
+  const text = posMessage(
+    current,
+    settings.value,
+    ready ? "ready" : "received",
+  ).trim();
+  return text
+    ? { label: ready ? "Kabari siap diambil" : "Kabari sudah diterima", text }
+    : null;
+});
 async function copyReceipt() {
   try {
     await navigator.clipboard.writeText(receiptText.value);
@@ -546,6 +589,23 @@ const stage = computed(() =>
           >
             Aktifkan
           </button>
+        </p>
+        <p
+          v-if="endableMembership"
+          class="notice"
+        >
+          Uang order ini sudah dikembalikan atau ordernya batal, tetapi
+          membership pelanggan masih aktif.
+          <button
+            v-if="session.owner"
+            type="button"
+            class="text-link"
+            :disabled="workTask.busy.value"
+            @click="endMember"
+          >
+            {{ ending ? "Ya, akhiri membership" : "Akhiri membership" }}
+          </button>
+          <template v-else>Minta pemilik toko mengakhirinya.</template>
         </p>
         <p
           v-if="mutation.error.value && !actionDialog && !paymentOpen"
@@ -885,11 +945,18 @@ const stage = computed(() =>
             >
               <Download :size="17" />PDF</button
             ><a
-              :href="whatsappUrl"
+              v-if="update"
+              :href="whatsappUrl(update.text)"
               target="_blank"
               rel="noopener noreferrer"
               class="button secondary"
-              ><MessageCircle :size="17" />WhatsApp</a
+              ><MessageCircle :size="17" />{{ update.label }}</a
+            ><a
+              :href="whatsappUrl(receiptText)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="button secondary"
+              ><MessageCircle :size="17" />Kirim nota lengkap</a
             ><button
               type="button"
               class="button secondary"
@@ -962,6 +1029,10 @@ const stage = computed(() =>
               ? "Koreksi membalik penuh pembayaran yang dipilih. Riwayat asli tetap tersimpan."
               : "Pencatatan manual. Pastikan dana sudah diterima atau dikembalikan."
           }}
+        </p>
+        <p v-if="payment.kind === 'refund' && order?.collected" class="co-note">
+          Poin dari order ini ikut berkurang sebanding dengan uang yang
+          dikembalikan. Poin yang pernah ditukar tidak kembali.
         </p>
         <form
           class="co-main"

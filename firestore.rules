@@ -221,6 +221,8 @@ function posShiftCash(s,id,a,b) {
     && d.orderNumber==order.number && d.lineName==line.name && d.quantity==line.quantity && d.amount==line.quantity*line.unitPrice && employee.active && employee.name==d.employeeName && d.done==false && d.doneAt==null && d.createdBy==request.auth.uid;
   }
   function boPayroll(d) { return boExact(d,['status','slips','total','updatedAt','updatedBy']) && d.slips is list && d.slips.size()<=50 && amount(d.total) && d.updatedAt==request.time && d.updatedBy==request.auth.uid; }
+  // Bulan gaji baru boleh dikunci mulai pukul 00.00 WIB tanggal 1 bulan berikutnya.
+  function boMonthOver(id) { let y=int(id[0:4]); let m=int(id[5:7]); return request.time>=timestamp.date(m==12?y+1:y,m==12?1:m+1,1)-duration.value(7,'h'); }
   function boStock(d) { return boExact(d,['kind','name','unit','quantity','minimum','active','lastMoveId','updatedAt']) && d.kind in ['material','product'] && boName(d.name) && d.unit in ['pcs','ml','gr','lembar','pasang'] && boCount(d.quantity) && boCount(d.minimum) && d.minimum>=0 && d.active is bool && text(d.lastMoveId,200) && d.updatedAt==request.time; }
   function boStockMoved(s,id,a,b) {
    let move=getAfter(posDoc(s,'posStockMoves',a.lastMoveId)).data;
@@ -244,14 +246,22 @@ function posShiftCash(s,id,a,b) {
   function boPoints(s,id,a,b) {
    let move=getAfter(posDoc(s,'posPointMoves',a.lastMoveId)).data;
    return boExact(a,['customerName','balance','earned','redeemed','lastMoveId','updatedAt']) && a.updatedAt==request.time && !exists(posDoc(s,'posPointMoves',a.lastMoveId)) && move.customerId==id && a.balance>=0
-    && a.balance==b.balance+(move.kind=='redeem'?-move.points:move.points) && a.earned==b.earned+(move.kind=='earn'?move.points:0) && a.redeemed==b.redeemed+(move.kind=='redeem'?move.points:(move.kind=='return'?-move.points:0));
+    && a.balance==b.balance+(move.kind in ['redeem','revoke']?-move.points:move.points) && a.earned==b.earned+(move.kind=='earn'?move.points:(move.kind=='revoke'?-move.points:0)) && a.redeemed==b.redeemed+(move.kind=='redeem'?move.points:(move.kind=='return'?-move.points:0));
+  }
+  // Refund setelah diambil: poin yang didapat ditarik sebanding, paling banyak sebesar saldo.
+  function boPointRevoke(s,id,d) {
+   let order=posAfter(s,d.orderId); let pay=posPay(s,d.paymentId); let got=get(posDoc(s,'posPointMoves',d.orderId+'-dapat')).data.points;
+   let had=get(posDoc(s,'posPoints',d.customerId)).data; let now=getAfter(posDoc(s,'posPoints',d.customerId)).data;
+   return boExact(d,['customerId','orderId','kind','points','paymentId','createdAt','createdBy']) && owner(s) && id==d.paymentId+'-tarik' && d.points is int && d.points>0 && d.createdAt==request.time && d.createdBy==request.auth.uid
+    && order.customerId==d.customerId && order.collected && order.lastEventId==d.paymentId && pay.kind=='refund' && pay.orderId==d.orderId && pay.createdAt==request.time
+    && now.lastMoveId==id && now.customerName==had.customerName && d.points==min2(had.balance,(got*(order.paid+pay.amount)) / order.total-(got*order.paid) / order.total);
   }
   function boPointMove(s,id,d) {
    let order=posAfter(s,d.orderId); let rate=get(posDoc(s,'posSettings','points')).data;
    return boExact(d,['customerId','orderId','kind','points','createdAt','createdBy']) && d.points is int && d.points>0 && d.createdAt==request.time && d.createdBy==request.auth.uid && order.customerId==d.customerId
     && getAfter(posDoc(s,'posPoints',d.customerId)).data.lastMoveId==id && getAfter(posDoc(s,'posPoints',d.customerId)).data.customerName==order.customerName
     && (d.kind=='redeem' ? (id==d.orderId+'-tukar' && rate.active && order.createdAt==request.time && order.discountInput.kind=='fixed' && order.discountInput.promotionId=='' && order.discountInput.value==d.points*rate.value)
-     : (d.kind=='earn' ? (id==d.orderId+'-dapat' && rate.active && order.collected && !order.cancelled && d.points==(order.total / rate.spend))
+     : (d.kind=='earn' ? (id==d.orderId+'-dapat' && rate.active && order.collected && !order.cancelled && order.balance==0 && d.points==(order.total / rate.spend))
       : (d.kind=='return' && id==d.orderId+'-kembali' && owner(s) && order.cancelled && d.points==get(posDoc(s,'posPointMoves',d.orderId+'-tukar')).data.points)));
   }
   match /stores/{s} {
@@ -316,7 +326,7 @@ function posShiftCash(s,id,a,b) {
    match /posPayroll/{id} {
     allow read: if owner(s);
     allow create: if owner(s)&&id.matches('[0-9]{4}-(0[1-9]|1[0-2])')&&boPayroll(request.resource.data)&&request.resource.data.status=='draft';
-    allow update: if owner(s)&&boPayroll(request.resource.data)&&(resource.data.status=='draft'?request.resource.data.status in ['draft','final']:(resource.data.status=='final'&&request.resource.data.status=='paid'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','updatedBy'])));
+    allow update: if owner(s)&&boPayroll(request.resource.data)&&(resource.data.status=='draft'?(request.resource.data.status=='draft'||(request.resource.data.status=='final'&&boMonthOver(id))):(resource.data.status=='final'&&request.resource.data.status=='paid'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','updatedBy'])));
    }
    match /posStock/{id} {
     allow read: if staff(s);
@@ -326,14 +336,20 @@ function posShiftCash(s,id,a,b) {
    match /posStockMoves/{id} { allow read: if staff(s); allow create: if staff(s)&&boMove(s,id,request.resource.data); }
    match /posRecipes/{id} { allow read: if staff(s); allow create,update: if owner(s)&&boExact(request.resource.data,['items'])&&request.resource.data.items is list&&request.resource.data.items.size()<=5; }
    match /posMemberPlans/{id} { allow read: if staff(s); allow create,update: if owner(s)&&boPlan(request.resource.data); }
-   match /posMemberships/{id} { allow read: if staff(s); allow create,update: if staff(s)&&boMember(s,id,request.resource.data); allow delete: if owner(s); }
+   match /posMemberships/{id} { 
+    allow read: if staff(s);
+    allow create: if staff(s)&&boMember(s,id,request.resource.data)&&request.resource.data.endsAt>request.time;
+    // Hanya order yang lebih baru boleh mengganti. Pemilik mengakhiri tanpa menghapus, supaya order lama tidak bisa menghidupkannya lagi.
+    allow update: if (staff(s)&&boMember(s,id,request.resource.data)&&request.resource.data.startsAt>resource.data.startsAt&&request.resource.data.endsAt>request.time)
+     ||(owner(s)&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endsAt'])&&request.resource.data.endsAt==request.time&&resource.data.endsAt>request.time);
+   }
    match /posSettings/points { allow read: if staff(s); allow create,update: if owner(s)&&boPointSettings(request.resource.data); }
    match /posPoints/{id} {
     allow read: if staff(s);
     allow create: if staff(s)&&boPoints(s,id,request.resource.data,{'balance':0,'earned':0,'redeemed':0});
     allow update: if staff(s)&&boPoints(s,id,request.resource.data,resource.data);
    }
-   match /posPointMoves/{id} { allow read: if staff(s); allow create: if staff(s)&&boPointMove(s,id,request.resource.data); }
+   match /posPointMoves/{id} { allow read: if staff(s); allow create: if staff(s)&&(request.resource.data.kind=='revoke'?boPointRevoke(s,id,request.resource.data):boPointMove(s,id,request.resource.data)); }
 
    allow read,write: if false;
    match /members/{uid} {

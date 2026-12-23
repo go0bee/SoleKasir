@@ -43,7 +43,12 @@ import {
   buildPosReport,
   paymentMethods,
 } from "../domain/commerce";
-import type { PointSettings } from "../domain/backoffice";
+import type {
+  PointBalance,
+  PointMove,
+  PointSettings,
+} from "../domain/backoffice";
+import { pointsRevoked } from "../domain/backoffice";
 import { dayRange, dateKey } from "../domain/business";
 import { db, storeId } from "../lib/firebase";
 import { useSession } from "../stores/session";
@@ -557,15 +562,16 @@ export function createCommerceOperations(ctx: Context) {
       .map((d) => ({ id: d.id, ...d.data() }) as PosOrder)
       .reverse();
   }
+  /** Hasilnya poin yang ditarik oleh refund dan yang kurang karena sudah dipakai. */
   async function recordPosPayment(
     orderId: string,
     input: PosPaymentInput,
     operationId: string,
-  ) {
+  ): Promise<{ revoked: number; short: number } | undefined> {
     guard(input.kind !== "payment");
     identifier(operationId);
     identifier(orderId);
-    await witness(
+    return witness(
       `posOrders/${orderId}/payments/${operationId}`,
       "createdBy",
       () =>
@@ -611,6 +617,26 @@ export function createCommerceOperations(ctx: Context) {
             )
               throw new Error("Pembayaran asal tidak dapat dikoreksi.");
           }
+          let revoked = 0,
+            short = 0,
+            points: PointBalance | undefined;
+          if (input.kind === "refund" && o.collected) {
+            const [earned, balance] = [
+              await tx.get(ref(`posPointMoves/${orderId}-dapat`)),
+              await tx.get(ref(`posPoints/${o.customerId}`)),
+            ];
+            if (earned.exists() && balance.exists()) {
+              points = balance.data() as PointBalance;
+              const due = pointsRevoked(
+                (earned.data() as PointMove).points,
+                o.total,
+                o.paid,
+                o.paid + delta,
+              );
+              revoked = Math.min(due, points.balance);
+              short = due - revoked;
+            }
+          }
           const shift = await cashShift(tx, o.outletId, input.method),
             p = paymentData(orderId, input, o.outletId, o.version + 1, shift);
           tx.set(ref(`posPayments/${operationId}`), p);
@@ -645,6 +671,25 @@ export function createCommerceOperations(ctx: Context) {
             operationId,
             "payment",
           );
+          if (points && revoked) {
+            const moveId = `${operationId}-tarik`;
+            tx.set(ref(`posPointMoves/${moveId}`), {
+              customerId: o.customerId,
+              orderId,
+              kind: "revoke",
+              points: revoked,
+              paymentId: operationId,
+              createdAt: serverTimestamp(),
+              createdBy: ctx.uid,
+            });
+            tx.update(ref(`posPoints/${o.customerId}`), {
+              balance: points.balance - revoked,
+              earned: points.earned - revoked,
+              lastMoveId: moveId,
+              updatedAt: serverTimestamp(),
+            });
+          }
+          return { revoked, short };
         }),
       undefined,
     );

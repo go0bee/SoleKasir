@@ -2,7 +2,7 @@
 import { ref, inject, onMounted } from "vue";
 import { Save, Store, MessageCircle, ClipboardList } from "lucide-vue-next";
 import { getSettings, saveSettings } from "../data/repository";
-import { defaultSettings, normalizePhone } from "../domain/business";
+import { defaultSettings, normalizePhone, settingsLimits } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask, reloadSettingsKey } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
@@ -61,24 +61,15 @@ onMounted(load);
           ><label class="span-2"
             >Alamat<textarea
               v-model="form.address"
-              maxlength="1000"
+              :maxlength="settingsLimits.address[0]"
               required
             /></label
           ><label
             >Jam operasional<input
               v-model="form.hours"
-              maxlength="200"
-              placeholder="09.00–18.00 WIB" /></label
-          ><label
-            >Awalan nomor order<input
-              v-model="form.prefix"
-              maxlength="6"
-              pattern="[A-Za-z0-9]{2,6}"
-              required
-            /><small class="field-help"
-              >2–6 huruf kapital/angka. Berlaku untuk order baru.</small
-            ></label
-          >
+              :maxlength="settingsLimits.hours[0]"
+              placeholder="09.00–18.00 WIB"
+          /></label>
         </div>
       </section>
       <section class="panel form-panel">
@@ -93,7 +84,7 @@ onMounted(load);
           >Ketentuan<textarea
             v-model="form.terms"
             rows="5"
-            maxlength="3000"
+            :maxlength="settingsLimits.terms[0]"
             required
           />
         </label>
@@ -103,7 +94,10 @@ onMounted(load);
           <MessageCircle :size="24" />
           <div>
             <h2>Template WhatsApp</h2>
-            <p>Pesan dibuka untuk dikirim secara manual.</p>
+            <p>
+              Dipakai tombol Kabari di detail order. Anda periksa dulu, lalu
+              kirim sendiri.
+            </p>
           </div>
         </div>
         <div class="template-help">
@@ -115,14 +109,14 @@ onMounted(load);
           >Pesan order diterima<textarea
             v-model="form.receivedTemplate"
             rows="4"
-            maxlength="3000"
+            :maxlength="settingsLimits.receivedTemplate[0]"
             required
           /></label
         ><label
           >Pesan siap diambil<textarea
             v-model="form.readyTemplate"
             rows="4"
-            maxlength="3000"
+            :maxlength="settingsLimits.readyTemplate[0]"
             required
           />
         </label>

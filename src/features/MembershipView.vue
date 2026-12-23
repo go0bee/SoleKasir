@@ -242,6 +242,7 @@ onMounted(load);
                 </td>
                 <td class="act">
                   <button
+                    v-if="memberActive(row)"
                     class="button secondary"
                     :disabled="saveTask.busy.value || !session.online"
                     @click="ending === row.id ? end(row.id) : (ending = row.id)"

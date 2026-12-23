@@ -1,5 +1,8 @@
 import { describe,it,expect } from 'vitest'
 import { totals,cash,normalizePhone,canCollect,dayRange,dateKey,csv,paymentDelta } from '../src/domain/business'
+import { defaultSettings, settingsLimits, settingsTooLong } from '../src/domain/business'
+import { posMessage } from '../src/domain/commerce'
+import type { PosOrder } from '../src/domain/commerce'
 import { invoiceFingerprint } from '../src/domain/invoices'
 import type { InvoiceSnapshot } from '../src/domain/invoices'
 import { Timestamp } from 'firebase/firestore'
@@ -15,4 +18,16 @@ it('perubahan invoice tidak bergantung urutan key Firestore, tetapi mendeteksi t
  const reordered={...s,store:{terms:'',hours:'',phone:'',address:'',name:'Toko'},items:[{dueAt:Timestamp.fromMillis(2000),price:60000,serviceName:'Clean',color:'Putih',description:'Nike'}]}
  expect(invoiceFingerprint(reordered)).toBe(invoiceFingerprint(s))
  expect(invoiceFingerprint({...s,paid:60000,balance:0})).not.toBe(invoiceFingerprint(s))
+})
+describe('pesan WhatsApp',()=>{
+ const order={customerName:'Alya',number:'POS-1',dueAt:Timestamp.fromMillis(Date.parse('2026-12-24T10:00:00Z')),total:90000,balance:60000} as PosOrder
+ const isi=(text:string,change:Partial<PosOrder>={},link='')=>posMessage({...order,...change},{...defaultSettings,name:'Toko',receivedTemplate:text,readyTemplate:'Siap {order}'},'received',link).replace(/\u00a0/g,' ')
+ it('mengisi setiap isian dan membiarkan isian tak dikenal',()=>{const text=isi('{nama}|{order}|{estimasi}|{total}|{sisa}|{toko}|{lain}');expect(text).toContain('Alya|POS-1|24 Des 2026');expect(text).toContain('17.00');expect(text).toContain('Rp 90.000|Rp 60.000|Toko|{lain}')})
+ it('memakai template siap, dan tanda $ pada nama tetap utuh',()=>{expect(posMessage(order,{...defaultSettings,readyTemplate:'Siap {order}'},'ready')).toBe('Siap POS-1');expect(isi('Halo {nama}',{customerName:"$& $1 $'"})).toBe("Halo $& $1 $'")})
+ it('order lunas menulis sisa Rp0, template kosong menghasilkan teks kosong',()=>{expect(isi('{sisa}',{balance:0})).toBe('Rp 0');expect(isi('')).toBe('')})
+ it('baris berisi {link} hilang bila tautan belum ada',()=>{expect(isi('Halo\nCek {link}\nTerima kasih')).toBe('Halo\nTerima kasih');expect(isi('Cek {link}',{},'https://x.id')).toBe('Cek https://x.id')})
+})
+it('batas isian Pengaturan sama dengan firestore.rules',async()=>{
+ const rules=(await import('node:fs')).readFileSync('firestore.rules','utf8')
+ for(const [key,[limit]] of Object.entries(settingsLimits)){expect(rules).toContain(`text(request.resource.data.${key},${limit})`);expect(settingsTooLong({...defaultSettings,[key]:'a'.repeat(limit)})).toBe('');expect(settingsTooLong({...defaultSettings,[key]:'a'.repeat(limit+1)})).toContain('Maksimal '+limit)}
 })
