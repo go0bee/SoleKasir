@@ -187,6 +187,14 @@ export interface RecipeItem {
   stockId: string;
   quantity: number;
 }
+/** Ada selama stok atau petugas sebuah order baru belum selesai dicatat. */
+export interface FollowUp {
+  id: string;
+  stock: boolean;
+  workers: string[];
+  createdAt: Timestamp;
+  createdBy: string;
+}
 export type Recipes = Record<string, RecipeItem[]>;
 export const isLow = (item: StockItem) =>
   item.active && item.quantity <= item.minimum;

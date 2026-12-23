@@ -52,11 +52,11 @@ import {
 } from "../lib/commerce-order-presentation";
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import { cashSuggestions } from "../lib/counter-shortcuts";
-import { printNow } from "../lib/order-aftercare";
+import { following, followUpOrder, printNow } from "../lib/order-aftercare";
 import OrderLabels from "../components/OrderLabels.vue";
 import { backoffice } from "../data/backoffice";
 import { memberActive, productOfLine } from "../domain/backoffice";
-import type { Employee, Work } from "../domain/backoffice";
+import type { Employee, FollowUp, Work } from "../domain/backoffice";
 import "../commerce-orders.css";
 
 const route = useRoute(),
@@ -148,6 +148,27 @@ const work = ref<Work[]>([]),
   workTask = useTask(),
   aftercare = ref(""),
   printLabels = ref(false);
+// Tanda dari server: stok atau petugas order ini belum selesai dicatat.
+const pending = ref<FollowUp | null>(null),
+  recording = computed(() => following.has(actionId.value));
+const pendingText = computed(() => {
+  const mark = pending.value;
+  if (!mark || order.value?.cancelled) return "";
+  const missing = mark.workers.flatMap((employeeId, index) =>
+    employeeId && !workOf(index) ? [order.value?.lines[index]?.name] : [],
+  );
+  return [
+    mark.stock ? "Stok untuk order ini belum selesai dipotong." : "",
+    missing.length
+      ? `Petugas belum tersimpan untuk ${missing.join(", ")}. Bisa dipilih lagi di daftar barang.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ") || "Pencatatan stok dan petugas belum ditutup.";
+});
+async function retryFollowUp() {
+  await followUpOrder(actionId.value);
+}
 const workOf = (index: number) =>
   work.value.find((entry) => entry.lineIndex === index);
 const isJob = (line: PosOrder["lines"][number]) => line.kind !== "product";
@@ -156,11 +177,13 @@ const needsMembership = ref(false),
   ending = ref(false);
 async function loadWork(id: string) {
   try {
-    const [jobs, people] = await Promise.all([
+    const [jobs, people, mark] = await Promise.all([
       backoffice().listOrderWork(id),
       backoffice().listEmployees(),
+      backoffice().getFollowUp(id),
     ]);
     if (id !== actionId.value) return;
+    pending.value = mark;
     work.value = jobs;
     employees.value = people.filter((person) => person.active);
     const first = order.value?.lines[0];
@@ -195,6 +218,8 @@ async function assign(index: number, event: Event) {
     backoffice().assignWork(actionId.value, index, employeeId),
   );
   const failed = workTask.error.value;
+  // Petugas pengganti sudah dipilih, jadi tandanya bisa ditutup.
+  if (!failed && pending.value) await followUpOrder(actionId.value);
   await loadWork(actionId.value);
   if (failed) workTask.error.value = failed;
 }
@@ -217,7 +242,6 @@ async function runAftercare(action: string) {
         await office.finishWork(entry.id);
     else if (action === "collect") await office.earnPoints(actionId.value);
     else if (action === "cancel") await office.restoreOrder(actionId.value);
-    else if (action === "stok") await office.applyOrderStock(actionId.value);
   } catch {
     aftercare.value = action;
   }
@@ -229,7 +253,6 @@ const aftercareText = computed(
         done: "Pekerjaan tim belum ikut ditandai selesai.",
         collect: "Poin pelanggan belum masuk.",
         cancel: "Stok, poin, dan pembagian kerja order ini belum dikembalikan.",
-        stok: "Stok belum dipotong untuk order ini.",
       }) as Record<string, string>
     )[aftercare.value],
 );
@@ -593,20 +616,24 @@ async function copyReceipt() {
       "Penyalinan otomatis tidak tersedia. Unduh nota PNG atau PDF.";
   }
 }
+// Selesai dikerjakan di belakang layar: baca ulang petugas dan tandanya.
+watch(recording, (busy) => {
+  if (!busy && order.value) void loadWork(actionId.value);
+});
 watch(
   actionId,
   () => {
     order.value = undefined;
-    showInvoice.value = false;
+    pending.value = null;
+    showInvoice.value = !!route.query.baru;
     paymentOpen.value = false;
     editOpen.value = false;
     actionDialog.value = undefined;
     void load().then(async () => {
-      const { nota, label, susulan } = route.query;
-      if (!nota && !label && !susulan) return;
-      if (String(susulan || "").includes("stok")) aftercare.value = "stok";
-      if (String(susulan || "").includes("petugas"))
-        workTask.error.value = "Petugas belum tersimpan. Pilih lagi di bawah.";
+      const { baru, nota, label } = route.query;
+      if (!baru && !nota && !label) return;
+      if (baru && order.value)
+        mutation.success.value = "Order tersimpan. Ini notanya.";
       // Hapus penanda supaya muat ulang halaman tidak mencetak lagi.
       history.replaceState(history.state, "", route.path);
       if (nota && order.value) await printInvoice();
@@ -667,6 +694,20 @@ const stage = computed(() =>
         <p v-if="mutation.success.value" class="notice compact" role="status">
           {{ mutation.success.value }}
         </p>
+        <p v-if="recording" class="notice compact" role="status">
+          Stok dan petugas sedang dicatat…
+        </p>
+        <p v-else-if="pendingText" class="notice" role="alert">
+          {{ pendingText }}
+          <button
+            type="button"
+            class="text-link"
+            :disabled="!session.online"
+            @click="retryFollowUp"
+          >
+            Coba lagi
+          </button>
+        </p>
         <p v-if="aftercare" class="notice" role="alert">
           {{ aftercareText }}
           <button
@@ -714,6 +755,104 @@ const stage = computed(() =>
         >
           {{ mutation.error.value }}
         </p>
+        <section v-if="showInvoice" class="panel co-section co-invoice-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Nota & printer</h2>
+              <p>
+                {{ printer.format.toUpperCase() }} ·
+                {{ printer.copies }} salinan
+              </p>
+            </div>
+            <RouterLink to="/printer" class="text-link"
+              >Pengaturan printer</RouterLink
+            >
+          </div>
+          <div class="co-actions">
+            <button
+              type="button"
+              class="button"
+              :disabled="exportTask.busy.value"
+              @click="printInvoice()"
+            >
+              <Printer :size="17" />Cetak nota</button
+            ><button
+              type="button"
+              class="button secondary"
+              :disabled="exportTask.busy.value"
+              @click="printInvoice(true)"
+            >
+              <Tag :size="17" />Cetak label</button
+            ><button
+              type="button"
+              class="button secondary"
+              :disabled="exportTask.busy.value"
+              @click="exportInvoice('png')"
+            >
+              <Download :size="17" />PNG</button
+            ><button
+              type="button"
+              class="button secondary"
+              :disabled="exportTask.busy.value"
+              @click="exportInvoice('pdf')"
+            >
+              <Download :size="17" />PDF</button
+            ><a
+              v-if="update"
+              :href="whatsappUrl(update.text)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="button secondary"
+              ><MessageCircle :size="17" />{{ update.label }}</a
+            ><a
+              :href="whatsappUrl(receiptText)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="button secondary"
+              ><MessageCircle :size="17" />Kirim nota lengkap</a
+            ><button
+              type="button"
+              class="button secondary"
+              @click="copyReceipt"
+            >
+              Salin nota
+            </button>
+          </div>
+          <p v-if="printerError" class="notice" role="alert">
+            {{ printerError }}
+          </p>
+          <p class="co-note">
+            Cetak melalui dialog perangkat. WhatsApp membuka pesan untuk Anda
+            periksa dan kirim sendiri.
+          </p>
+          <p v-if="copyStatus" class="notice compact" role="status">
+            {{ copyStatus }}
+          </p>
+          <p v-if="exportTask.error.value" class="notice" role="alert">
+            {{ exportTask.error.value }}
+          </p>
+          <p v-if="exportTask.success.value" role="status" class="co-note">
+            {{ exportTask.success.value }}
+          </p>
+          <OrderInvoiceLink :order="order" :settings="settings" />
+          <div class="co-print-area co-invoice-wrap">
+            <OrderLabels v-if="printLabels" :order="order" />
+            <div
+              v-for="copy in printer.copies"
+              :key="copy"
+              v-show="!printLabels"
+              class="co-print-copy"
+              :class="{ 'co-print-only': copy > 1 }"
+            >
+              <CommerceInvoice
+                :order="order"
+                :settings="settings"
+                :format="printer.format"
+                :show-terms="printer.showTerms"
+              />
+            </div>
+          </div>
+        </section>
         <ol
           v-if="!order.cancelled"
           class="panel ws-steps"
@@ -1024,106 +1163,7 @@ const stage = computed(() =>
             <p v-else class="notice compact">Order dibatalkan.</p>
           </aside>
         </div>
-
-        <section v-if="showInvoice" class="panel co-section co-invoice-panel">
-          <div class="panel-heading">
-            <div>
-              <h2>Nota & printer</h2>
-              <p>
-                {{ printer.format.toUpperCase() }} ·
-                {{ printer.copies }} salinan
-              </p>
-            </div>
-            <RouterLink to="/printer" class="text-link"
-              >Pengaturan printer</RouterLink
-            >
-          </div>
-          <div class="co-actions">
-            <button
-              type="button"
-              class="button"
-              :disabled="exportTask.busy.value"
-              @click="printInvoice()"
-            >
-              <Printer :size="17" />Cetak nota</button
-            ><button
-              type="button"
-              class="button secondary"
-              :disabled="exportTask.busy.value"
-              @click="printInvoice(true)"
-            >
-              <Tag :size="17" />Cetak label</button
-            ><button
-              type="button"
-              class="button secondary"
-              :disabled="exportTask.busy.value"
-              @click="exportInvoice('png')"
-            >
-              <Download :size="17" />PNG</button
-            ><button
-              type="button"
-              class="button secondary"
-              :disabled="exportTask.busy.value"
-              @click="exportInvoice('pdf')"
-            >
-              <Download :size="17" />PDF</button
-            ><a
-              v-if="update"
-              :href="whatsappUrl(update.text)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="button secondary"
-              ><MessageCircle :size="17" />{{ update.label }}</a
-            ><a
-              :href="whatsappUrl(receiptText)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="button secondary"
-              ><MessageCircle :size="17" />Kirim nota lengkap</a
-            ><button
-              type="button"
-              class="button secondary"
-              @click="copyReceipt"
-            >
-              Salin nota
-            </button>
-          </div>
-          <p v-if="printerError" class="notice" role="alert">
-            {{ printerError }}
-          </p>
-          <p class="co-note">
-            Cetak melalui dialog perangkat. WhatsApp membuka pesan untuk Anda
-            periksa dan kirim sendiri.
-          </p>
-          <p v-if="copyStatus" class="notice compact" role="status">
-            {{ copyStatus }}
-          </p>
-          <p v-if="exportTask.error.value" class="notice" role="alert">
-            {{ exportTask.error.value }}
-          </p>
-          <p v-if="exportTask.success.value" role="status" class="co-note">
-            {{ exportTask.success.value }}
-          </p>
-          <OrderInvoiceLink :order="order" :settings="settings" />
-          <div class="co-print-area co-invoice-wrap">
-            <OrderLabels v-if="printLabels" :order="order" />
-            <div
-              v-for="copy in printer.copies"
-              :key="copy"
-              v-show="!printLabels"
-              class="co-print-copy"
-              :class="{ 'co-print-only': copy > 1 }"
-            >
-              <CommerceInvoice
-                :order="order"
-                :settings="settings"
-                :format="printer.format"
-                :show-terms="printer.showTerms"
-              />
-            </div>
-          </div>
-        </section> </template
-    ></AsyncState>
+      </template></AsyncState>
 
     <div
       v-if="paymentOpen"

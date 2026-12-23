@@ -20,8 +20,9 @@ import { getSettings, listCustomers } from "../data/repository";
 import { defaultPrinterPreferences, getPrinterPreferences } from "../data/printer";
 import type { Location, PosOrder, PosOrderFilters } from "../domain/commerce";
 import { csv, dateKey, dateTime, rupiah } from "../domain/business";
+import { backoffice } from "../data/backoffice";
 import { waitingDays } from "../domain/backoffice";
-import { printNow } from "../lib/order-aftercare";
+import { following, printNow } from "../lib/order-aftercare";
 import {
   posStatusLabel,
 } from "../lib/commerce-order-presentation";
@@ -50,6 +51,8 @@ const filters = reactive<PosOrderFilters>({
 // Pencarian menelusuri semua order; saringan status dan tanggal tidak ikut dipakai.
 const search = ref(""),
   waiting = ref(route.query.menunggu === "1"),
+  unfinishedOnly = ref(route.query.susulan === "1"),
+  unfinished = ref<PosOrder[]>([]),
   sort = ref<"new" | "due" | "total">("new"),
   picked = ref<string[]>([]),
   settings = useSettings(),
@@ -78,9 +81,21 @@ const chosen = computed(() =>
     : sorted.value,
 );
 watch(search, (value) => {
-  if (value.trim()) waiting.value = false;
+  if (value.trim()) waiting.value = unfinishedOnly.value = false;
   else void load();
 });
+/** Order yang stok atau petugasnya belum tercatat. Gagal memuat ini tidak menutup daftar order. */
+async function loadUnfinished() {
+  try {
+    unfinished.value = (await backoffice().listUnfinishedOrders())
+      .map((entry) => entry.order)
+      .filter((order) => !following.has(order.id));
+  } catch (error) {
+    console.error("Daftar susulan belum terbaca:", error);
+  }
+}
+const isUnfinished = (order: PosOrder) =>
+  unfinished.value.some((entry) => entry.id === order.id);
 function exportOrders() {
   downloadCsv(
     csv([
@@ -132,6 +147,13 @@ async function load(more = false) {
       locations.value = (await listLocations()).filter(
         (location) => location.kind === "outlet",
       );
+    const marks = more ? undefined : loadUnfinished();
+    if (unfinishedOnly.value) {
+      await marks;
+      hasMore.value = false;
+      rows.value = unfinished.value;
+      return;
+    }
     if (search.value.trim() || waiting.value) {
       hasMore.value = false;
       rows.value = waiting.value
@@ -164,6 +186,7 @@ const statusOptions: { value: PosOrderFilters["status"]; label: string }[] = [
 function leaveSearch() {
   search.value = "";
   waiting.value = false;
+  unfinishedOnly.value = false;
 }
 function submitSearch() {
   if (search.value.trim())
@@ -181,6 +204,17 @@ function toggleWaiting() {
   const next = !waiting.value;
   leaveSearch();
   waiting.value = next;
+  Object.assign(filters, {
+    status: undefined,
+    unpaid: undefined,
+    overdue: undefined,
+  });
+  void load();
+}
+function toggleUnfinished() {
+  const next = !unfinishedOnly.value;
+  leaveSearch();
+  unfinishedOnly.value = next;
   Object.assign(filters, {
     status: undefined,
     unpaid: undefined,
@@ -235,7 +269,10 @@ onMounted(() => load());
         :key="option.label"
         type="button"
         :aria-pressed="
-          filters.status === option.value && !waiting && !search.trim()
+          filters.status === option.value &&
+          !waiting &&
+          !unfinishedOnly &&
+          !search.trim()
         "
         :disabled="task.busy.value"
         @click="chooseStatus(option.value)"
@@ -267,6 +304,15 @@ onMounted(() => load());
       >
         Mengendap {{ waitingDays }} hari
       </button>
+      <button
+        v-if="unfinished.length || unfinishedOnly"
+        type="button"
+        :aria-pressed="unfinishedOnly"
+        :disabled="task.busy.value"
+        @click="toggleUnfinished"
+      >
+        Stok/petugas belum tercatat ({{ unfinished.length }})
+      </button>
     </div>
     <details class="ws-filter" :open="!!filters.outletId">
       <summary>
@@ -274,7 +320,7 @@ onMounted(() => load());
       </summary>
       <form
         @submit.prevent="
-          search = '';
+          leaveSearch();
           load();
         "
       >
@@ -416,6 +462,8 @@ onMounted(() => load());
               ><small :class="{ late: late(order) }"
                 >{{ late(order) ? "Lewat" : "Janji" }}
                 {{ dateTime(order.dueAt) }}</small
+              ><small v-if="isUnfinished(order)" class="late"
+                >Stok/petugas belum tercatat</small
               >
             </div>
             <div class="co-order-paid">

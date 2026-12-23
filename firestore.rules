@@ -242,6 +242,12 @@ function posShiftCash(s,id,a,b) {
      : (owner(s) && (d.kind=='return' ? (id==d.orderId+'-'+d.stockId+'-kembali' && get(posDoc(s,'posOrders',d.orderId)).data.cancelled && d.delta==-get(posDoc(s,'posStockMoves',d.orderId+'-'+d.stockId+'-pakai')).data.delta)
       : (d.orderId=='' && (d.kind=='restock' ? d.delta>0 : (d.kind=='adjust' && d.reason.size()>0))))));
   }
+  // Tanda "stok dan petugas belum tercatat". Hanya bisa dibuat bersama ordernya, lalu dihapus setelah selesai.
+  function boFollowUp(s,id,d) {
+   let order=posAfter(s,id);
+   return boExact(d,['stock','workers','createdAt','createdBy']) && d.stock==true && d.workers is list && d.workers.size()==order.lines.size() && d.workers.join(',').size()<=2000
+    && d.createdAt==request.time && d.createdBy==request.auth.uid && order.createdAt==request.time && order.version==1;
+  }
   function boPlan(d) { return boExact(d,['name','days','price','kind','value','active']) && boName(d.name) && d.days is int && d.days>=1 && d.days<=730 && amount(d.price) && d.kind in ['fixed','percent'] && amount(d.value) && d.value>0 && (d.kind!='percent'||d.value<=100) && d.active is bool; }
   function boMember(s,id,d) {
    let order=get(posDoc(s,'posOrders',d.orderId)).data; let plan=get(posDoc(s,'posMemberPlans',d.planId)).data;
@@ -341,6 +347,11 @@ function posShiftCash(s,id,a,b) {
     allow update: if staff(s)&&boStock(request.resource.data)&&((owner(s)&&request.resource.data.quantity==resource.data.quantity&&request.resource.data.lastMoveId==resource.data.lastMoveId&&request.resource.data.kind==resource.data.kind)||boStockMoved(s,id,request.resource.data,resource.data));
    }
    match /posStockMoves/{id} { allow read: if staff(s); allow create: if staff(s)&&boMove(s,id,request.resource.data); }
+   match /posFollowUps/{id} {
+    allow read,delete: if staff(s);
+    allow create: if staff(s)&&boFollowUp(s,id,request.resource.data);
+    allow update: if staff(s)&&resource.data.stock==true&&request.resource.data.stock==false&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']);
+   }
    match /posRecipes/{id} { allow read: if staff(s); allow create,update: if owner(s)&&boExact(request.resource.data,['items'])&&request.resource.data.items is list&&request.resource.data.items.size()<=5; }
    match /posMemberPlans/{id} { allow read: if staff(s); allow create,update: if owner(s)&&boPlan(request.resource.data); }
    match /posMemberships/{id} { 

@@ -1,25 +1,22 @@
+import { reactive } from "vue";
 import { backoffice } from "../data/backoffice";
 
+/** Order yang susulannya sedang dikerjakan dari perangkat ini. */
+export const following = reactive(new Set<string>());
 /**
- * Langkah setelah order tersimpan: potong stok, bagikan pekerjaan.
- * Order tidak pernah dibatalkan karena langkah ini gagal; pesan dikembalikan agar bisa diulang.
+ * Potong stok dan bagikan pekerjaan sesudah order tersimpan, tanpa ditunggu layar.
+ * Bila gagal atau halaman ditutup, tandanya tetap ada di server dan bisa diulang.
  */
-export async function afterCreate(orderId: string, workers: string[]) {
-  const failed: string[] = [];
+export async function followUpOrder(orderId: string) {
+  if (following.has(orderId)) return;
+  following.add(orderId);
   try {
-    await backoffice().applyOrderStock(orderId);
-  } catch {
-    failed.push("stok");
+    await backoffice().followUp(orderId);
+  } catch (error) {
+    console.error("Susulan order belum selesai:", error);
+  } finally {
+    following.delete(orderId);
   }
-  for (const [index, employeeId] of workers.entries()) {
-    if (!employeeId) continue;
-    try {
-      await backoffice().assignWork(orderId, index, employeeId);
-    } catch {
-      if (!failed.includes("petugas")) failed.push("petugas");
-    }
-  }
-  return failed;
 }
 
 const key = "solekasir:cetak-otomatis";

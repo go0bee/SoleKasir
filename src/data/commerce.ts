@@ -435,6 +435,14 @@ export function createCommerceOperations(ctx: Context) {
             "",
             input.initialPayment ? operationId : "",
           );
+          // Tersimpan bersama order, jadi tidak hilang walau halaman langsung ditutup.
+          if (input.workers)
+            tx.set(ref(`posFollowUps/${operationId}`), {
+              stock: true,
+              workers: input.workers,
+              createdAt: timestamp,
+              createdBy: ctx.uid,
+            });
           if (input.initialPayment) {
             const p = paymentData(
               operationId,

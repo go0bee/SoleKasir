@@ -31,6 +31,10 @@ InvoiceShares adalah proyeksi yang sengaja dibagikan, bukan dokumen order publik
 
 Rules hanya menerima event `edit` bila kolom yang berubah adalah dueAt, notes, dan deliveryAddress, `before`/`after` sama persis dengan dokumen order, estimasi baru belum lewat, dan order belum diambil atau batal. Kasir boleh melakukannya; pelakunya tercatat. Kolom lain tetap terkunci.
 
+## Tanda stok dan petugas
+
+`posFollowUps` hanya bisa dibuat bersama order baru; isi petugasnya tidak bisa diubah, dan `stock` hanya bisa berubah dari true ke false. Staf dapat menghapus tanda sebelum stok benar-benar dipotong, karena rules tidak bisa memeriksa semua mutasi stok sekaligus. Pemotongan ganda dicegah ID mutasi tetap `{order}-{barang}-pakai`, bukan oleh tanda ini. PWA versi lama membuat order tanpa tanda, jadi kegagalan stoknya tetap tidak terlihat sampai aplikasinya diperbarui.
+
 ## Membership, gaji, dan poin
 
 - Rules menolak order membership yang lebih lama atau masanya habis, dan menolak penghapusan membership. Catatan yang terlanjur dihapus versi lama tidak meninggalkan jejak: order lamanya masih bisa diaktifkan selama masa paketnya berjalan.

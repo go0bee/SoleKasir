@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
 } from "firebase/firestore";
 import type { Firestore, QueryConstraint } from "firebase/firestore";
@@ -19,6 +20,7 @@ import type { PosOrder } from "../domain/commerce";
 import { posMoney } from "../domain/commerce";
 import type {
   Employee,
+  FollowUp,
   Membership,
   MemberPlan,
   Payroll,
@@ -146,6 +148,8 @@ export function createBackofficeOperations(ctx: Context) {
     orderId: string,
     lineIndex: number,
     employeeId: string,
+    /** Biarkan bila barang ini sudah punya petugas. */
+    keep = false,
   ) {
     guard();
     const path = `posWork/${identifier(orderId)}-${lineIndex}`;
@@ -157,6 +161,7 @@ export function createBackofficeOperations(ctx: Context) {
       ];
       const data = order.data() as PosOrder | undefined,
         line = data?.lines[lineIndex];
+      if (keep && current.exists()) return;
       if (!data || !line || data.cancelled)
         throw new Error("Order ini tidak dapat dibagikan ke karyawan.");
       if (!employee.exists() || !employee.data().active)
@@ -367,21 +372,93 @@ export function createBackofficeOperations(ctx: Context) {
       );
     await setDoc(ref(`posRecipes/${serviceId}`), { items });
   }
-  /** Aman diulang: tiap barang hanya berkurang sekali per order. */
+  /**
+   * Aman diulang: tiap barang hanya berkurang sekali per order.
+   * Satu barang yang gagal tidak menghalangi barang lain.
+   */
   async function applyOrderStock(orderId: string) {
     guard();
     const order = await one<PosOrder>(`posOrders/${identifier(orderId)}`);
     if (!order || order.cancelled) return;
     const usage = stockUsage(order.lines, await listRecipes());
+    let failure: unknown;
     for (const [stockId, quantity] of usage)
-      await moveStock(
-        stockId,
-        -quantity,
-        "use",
-        order.number,
-        `${orderId}-${stockId}-pakai`,
-        orderId,
-      );
+      try {
+        await moveStock(
+          stockId,
+          -quantity,
+          "use",
+          order.number,
+          `${orderId}-${stockId}-pakai`,
+          orderId,
+        );
+      } catch (error) {
+        failure ??= error;
+      }
+    if (failure) throw failure;
+  }
+
+  /* Susulan setelah order tersimpan: potong stok, bagikan pekerjaan. */
+  const getFollowUp = async (orderId: string) => {
+    guard();
+    return one<FollowUp>(`posFollowUps/${identifier(orderId)}`);
+  };
+  /**
+   * Mengerjakan yang masih tertulis di tanda susulan, lalu menghapus tandanya.
+   * Order tanpa tanda tidak disentuh. Hasilnya null bila semuanya sudah tercatat.
+   */
+  async function followUp(orderId: string) {
+    const mark = await getFollowUp(orderId);
+    if (!mark) return null;
+    let stock = mark.stock;
+    const missing: number[] = [];
+    if (!(await one<PosOrder>(`posOrders/${orderId}`))?.cancelled) {
+      if (stock)
+        try {
+          await applyOrderStock(orderId);
+          stock = false;
+        } catch (error) {
+          console.error("Stok belum terpotong:", error);
+        }
+      for (const [index, employeeId] of mark.workers.entries()) {
+        if (!employeeId) continue;
+        try {
+          await assignWork(orderId, index, employeeId, true);
+        } catch (error) {
+          console.error("Petugas belum tersimpan:", error);
+          missing.push(index);
+        }
+      }
+      if (stock || missing.length) {
+        if (mark.stock && !stock)
+          // Bila gagal, stok hanya diperiksa ulang nanti; tidak terpotong dua kali.
+          await updateDoc(ref(`posFollowUps/${orderId}`), { stock }).catch(
+            () => undefined,
+          );
+        return { ...mark, stock, missing };
+      }
+    }
+    await deleteDoc(ref(`posFollowUps/${orderId}`));
+    return null;
+  }
+  /** Order yang susulannya belum selesai setelah sekian detik, terlama dulu. */
+  async function listUnfinishedOrders(seconds = 60) {
+    guard();
+    const marks = (
+      await rows<FollowUp>("posFollowUps", orderBy("createdAt"), limit(25))
+    ).filter(
+      (mark) => mark.createdAt.toMillis() <= Date.now() - seconds * 1000,
+    );
+    const found = await Promise.all(
+      marks.map(async (mark) => ({
+        mark,
+        order: await one<PosOrder>(`posOrders/${mark.id}`),
+      })),
+    );
+    return found.filter(
+      (entry): entry is { mark: FollowUp; order: PosOrder } =>
+        !!entry.order && !entry.order.cancelled,
+    );
   }
   /** Setelah order batal: stok dan poin yang sempat terpakai dikembalikan. */
   async function restoreOrder(orderId: string) {
@@ -406,6 +483,7 @@ export function createBackofficeOperations(ctx: Context) {
     // Yang belum selesai dibuang dari daftar pekerjaan; yang selesai tetap jadi catatan.
     for (const work of await listOrderWork(orderId))
       if (!work.done) await deleteDoc(ref(`posWork/${work.id}`));
+    await deleteDoc(ref(`posFollowUps/${orderId}`));
   }
 
   /* Membership */
@@ -606,6 +684,9 @@ export function createBackofficeOperations(ctx: Context) {
     listRecipes,
     saveRecipe,
     applyOrderStock,
+    getFollowUp,
+    followUp,
+    listUnfinishedOrders,
     restoreOrder,
     listMemberPlans,
     saveMemberPlan,

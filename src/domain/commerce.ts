@@ -178,6 +178,11 @@ export interface PosOrderInput {
   tendered: number;
   /** Poin pelanggan yang ditukar; potongannya ada di discountInput. */
   points?: number;
+  /**
+   * ID karyawan per baris, kosong bila belum dipilih. Bila diisi, order diberi tanda
+   * bahwa stok dan petugasnya masih harus dicatat (lihat `followUp`).
+   */
+  workers?: string[];
 }
 /** Yang masih boleh diubah setelah order tersimpan. */
 export type PosOrderEdit = Pick<

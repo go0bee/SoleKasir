@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { assertFails, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import type { Firestore } from 'firebase/firestore';
 import { database, ops, seed } from './fixture';
 import { createCommerceOperations } from '../src/data/commerce';
 import { createBackofficeOperations } from '../src/data/backoffice';
@@ -167,8 +168,73 @@ describe('modul pengelolaan', () => {
     await order('awal'); await close('awal'); await office().earnPoints('awal');
     await shop().saveLocation({ kind: 'drop_point', name: 'Titik', address: '', phone: '', active: true }, 'drop');
     await shop().openPosShift({ outletId: 'outlet', openingCash: 0, notes: '' }, 'shift');
-    await order('besar', { lines: Array.from({ length: 20 }, (_, index) => ({ ...base.lines[0]!, id: 'l' + index })), channel: 'drop_point', dropPointId: 'drop', points: 10, discountInput: { kind: 'fixed', value: 5000, label: 'Tukar 10 poin', promotionId: '' }, initialPayment: 5000, method: 'tunai', tendered: 5000 }, 'kasir');
+    await order('besar', { lines: Array.from({ length: 20 }, (_, index) => ({ ...base.lines[0]!, id: 'l' + index })), channel: 'drop_point', dropPointId: 'drop', workers: Array(20).fill(''), points: 10, discountInput: { kind: 'fixed', value: 5000, label: 'Tukar 10 poin', promotionId: '' }, initialPayment: 5000, method: 'tunai', tendered: 5000 }, 'kasir');
     expect((await shop().getPosOrder('besar')).total).toBe(1995000);
     expect(emptySalary().base).toBe(0);
+  });
+  describe('susulan order: stok dan petugas', () => {
+    const admin = (path: string, data: Record<string, unknown>) => env.withSecurityRulesDisabled(async (c) => updateDoc(doc(c.firestore() as unknown as Firestore, 'stores/main/' + path), data));
+    const count = async () => Object.fromEntries((await office().listStock()).map((item) => [item.id, item.quantity]));
+    const produk = (id: string, index: number) => ({ id: productLineId(id, index), kind: 'product' as const, name: id, quantity: 1, serviceIds: [], serviceNames: [], unitPrice: 0, unitCost: 0, notes: '' });
+    const person = (active: boolean) => office().saveEmployee({ name: 'Dimas', phone: '', roles: ['teknisi'], outletId: '', active }, emptySalary(), 'dimas');
+    beforeEach(async () => {
+      for (const id of ['semir', 'tali']) { await office().saveStockItem({ kind: 'product', name: id, unit: 'pcs', minimum: 0, active: true }, id); await office().moveStock(id, 5, 'restock', '', 'isi-' + id); }
+      await person(true);
+    });
+    it('tanda dibuat bersama order dan hilang setelah semuanya tercatat, walau dijalankan bersamaan', async () => {
+      await order('a', { lines: [base.lines[0]!, produk('semir', 1)], workers: ['dimas', ''] }, 'kasir');
+      expect(await office('kasir').getFollowUp('a')).toMatchObject({ stock: true, workers: ['dimas', ''] });
+      expect((await office('kasir').listUnfinishedOrders(0)).map((entry) => entry.order.id)).toEqual(['a']);
+      await Promise.all([office('kasir').followUp('a'), office().followUp('a')]);
+      expect(await office('kasir').followUp('a')).toBe(null);
+      expect(await office().getFollowUp('a')).toBe(null);
+      expect(await count()).toMatchObject({ semir: 4 });
+      expect((await office().listOrderWork('a')).map((entry) => entry.employeeId)).toEqual(['dimas']);
+      expect(await office().listUnfinishedOrders(0)).toEqual([]);
+    });
+    it('stok yang gagal tetap bertanda, dan pengulangan tidak memotong barang lain dua kali', async () => {
+      await order('b', { lines: [produk('semir', 0), produk('tali', 1)], workers: ['', ''], initialPayment: 0, tendered: 0 }, 'kasir');
+      await admin('posStock/semir', { minimum: 'rusak' });
+      expect(await office('kasir').followUp('b')).toMatchObject({ stock: true });
+      expect(await office().getFollowUp('b')).toMatchObject({ stock: true });
+      expect(await count()).toMatchObject({ semir: 5, tali: 4 });
+      await admin('posStock/semir', { minimum: 0 });
+      expect(await office('kasir').followUp('b')).toBe(null);
+      expect(await count()).toMatchObject({ semir: 4, tali: 4 });
+    });
+    it('petugas yang gagal tetap bertanda tanpa menimpa pilihan baru', async () => {
+      await order('c', { lines: [base.lines[0]!, { ...base.lines[0]!, id: 'l2' }], workers: ['dimas', 'dimas'] }, 'kasir');
+      await person(false);
+      expect(await office('kasir').followUp('c')).toMatchObject({ stock: false, workers: ['dimas', 'dimas'], missing: [0, 1] });
+      await office().saveEmployee({ name: 'Rani', phone: '', roles: ['teknisi'], outletId: '', active: true }, emptySalary(), 'rani');
+      await office('kasir').assignWork('c', 0, 'rani');
+      expect(await office('kasir').followUp('c')).toMatchObject({ missing: [1] });
+      await person(true);
+      expect(await office('kasir').followUp('c')).toBe(null);
+      expect(Object.fromEntries((await office().listOrderWork('c')).map((entry) => [entry.lineIndex, entry.employeeId]))).toEqual({ 0: 'rani', 1: 'dimas' });
+    });
+    it('order batal tidak dipotong lagi dan tandanya ikut hilang', async () => {
+      await order('d', { lines: [produk('semir', 0)], workers: [''], initialPayment: 0, tendered: 0 }, 'kasir');
+      await shop().cancelPosOrder('d', 'Batal');
+      expect(await office('kasir').listUnfinishedOrders(0)).toEqual([]);
+      await office().restoreOrder('d');
+      expect(await office().getFollowUp('d')).toBe(null);
+      expect(await count()).toMatchObject({ semir: 5 });
+    });
+    it('order tanpa tanda, misalnya dari versi lama, tidak pernah dipotong susulan', async () => {
+      await order('lama', { lines: [produk('semir', 0)], initialPayment: 0, tendered: 0 }, 'kasir');
+      expect(await office('kasir').getFollowUp('lama')).toBe(null);
+      expect(await office('kasir').followUp('lama')).toBe(null);
+      expect(await count()).toMatchObject({ semir: 5 });
+    });
+    it('rules tanda susulan: hanya bersama order baru, isi tidak bisa dipalsukan', async () => {
+      await order('e', { workers: ['dimas'] }, 'kasir'); await order('f');
+      const at = (uid: string, id: string) => doc(database(env, uid), 'stores/main/posFollowUps/' + id), fresh = { stock: true, workers: ['dimas'], createdAt: serverTimestamp(), createdBy: 'kasir' };
+      await assertFails(setDoc(at('kasir', 'f'), fresh)); await assertFails(setDoc(at('kasir', 'tidak-ada'), fresh));
+      await assertFails(updateDoc(at('kasir', 'e'), { workers: ['rani'] })); await assertFails(updateDoc(at('kasir', 'e'), { stock: 'ya' }));
+      for (const uid of ['outsider', 'inactive']) { await assertFails(getDoc(at(uid, 'e'))); await assertFails(deleteDoc(at(uid, 'e'))); }
+      await updateDoc(at('kasir', 'e'), { stock: false }); await assertFails(updateDoc(at('kasir', 'e'), { stock: true }));
+      await expect(order('g', { workers: ['dimas', 'dimas'] }, 'kasir')).rejects.toThrow();
+    });
   });
 });

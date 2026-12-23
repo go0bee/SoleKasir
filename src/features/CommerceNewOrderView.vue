@@ -57,7 +57,7 @@ import {
 } from "../domain/backoffice";
 import type { Employee, Membership } from "../domain/backoffice";
 import {
-  afterCreate,
+  followUpOrder,
   readAutoPrint,
   saveAutoPrint,
 } from "../lib/order-aftercare";
@@ -549,6 +549,7 @@ function input(): PosOrderInput {
         ? Number(tendered.value)
         : Number(initialPayment.value),
     points,
+    workers: lines.value.map((line) => line.workerId),
   };
 }
 function review() {
@@ -570,18 +571,16 @@ async function submit() {
     const order = input();
     attempted = true;
     const id = await createPosOrder(order, operationId);
-    const failed = await afterCreate(
-      id,
-      lines.value.map((line) => line.workerId),
-    );
+    // Nota tidak menunggu stok dan pembagian kerja.
+    void followUpOrder(id);
     dropDraft();
     confirmation.value = false;
     await router.push({
       path: `/orders/${id}`,
       query: {
+        baru: "1",
         ...(autoPrint.receipt ? { nota: "1" } : {}),
         ...(autoPrint.label ? { label: "1" } : {}),
-        ...(failed.length ? { susulan: failed.join(",") } : {}),
       },
     });
   } catch (error) {

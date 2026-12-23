@@ -32,6 +32,8 @@ Range tambahan pada list order memakai arah DESCENDING mengikuti orderBy(created
 ## Order baru
 `posOrders/{id}/events/{eventId}`: kind create/payment/refund/void/status/collect/cancel/edit, reason, paymentId, actor, createdAt, beforeVersion, afterVersion. Khusus kind `edit` ada `before` dan `after`, masing-masing berisi dueAt, notes, deliveryAddress. ID event = `operationId` dari klien, jadi pengiriman ulang tidak tercatat dua kali.
 
+`posFollowUps/{orderId}`: stock (boolean, true = stok belum selesai dipotong), workers[] (ID karyawan per baris, kosong bila belum dipilih), createdAt, createdBy. Dibuat dalam transaksi yang sama dengan order dan dihapus setelah stok dan petugas tercatat. Tidak ada tanda berarti tidak ada yang perlu disusulkan.
+
 ## Tambahan pengelolaan toko
 Semua di bawah `stores/{storeId}`. Implementasi: `src/data/backoffice.ts`; aturan: fungsi `bo*` di `firestore.rules`.
 
