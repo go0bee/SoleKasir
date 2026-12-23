@@ -56,6 +56,7 @@ import { pointsRevoked } from "../domain/backoffice";
 import { dayRange, dateKey } from "../domain/business";
 import { db, storeId } from "../lib/firebase";
 import { useSession } from "../stores/session";
+import { trackWriter } from "./order-tracks";
 export function createCommerceOperations(ctx: Context) {
   const ref = (p: string) => doc(ctx.db, `stores/${ctx.storeId}/${p}`),
     col = (p: string) => collection(ctx.db, `stores/${ctx.storeId}/${p}`);
@@ -718,8 +719,11 @@ export function createCommerceOperations(ctx: Context) {
     await runTransaction(ctx.db, async (tx) => {
       const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
       if (o.cancelled || o.collected) throw new Error("Order sudah ditutup.");
+      const next = change(o),
+        track = await trackWriter(ctx, tx, orderId);
+      track({ ...o, ...next } as PosOrder);
       tx.update(ref(`posOrders/${orderId}`), {
-        ...change(o),
+        ...next,
         version: o.version + 1,
         lastEventId: id,
         updatedAt: serverTimestamp(),
@@ -799,6 +803,7 @@ export function createCommerceOperations(ctx: Context) {
             next.deliveryAddress === o.deliveryAddress
           )
             throw new Error("Belum ada yang diubah.");
+          (await trackWriter(ctx, tx, orderId))({ ...o, ...next });
           tx.update(ref(`posOrders/${orderId}`), {
             ...next,
             version: o.version + 1,

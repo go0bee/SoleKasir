@@ -62,9 +62,11 @@ Semua di bawah `stores/{storeId}`. Implementasi: `src/data/backoffice.ts`; atura
 | applications/{uid} | name,email,phone,businessName,address,status,storeId,reason,createdAt,reviewedAt,reviewedBy; applicant create pending/get sendiri; admin get/list/review |
 | accounts/{uid} | storeId; get sendiri/admin; create admin saat approval, atau oleh pemilik akun bersama klaim undangan; pindah toko hanya setelah keanggotaan lama kasir nonaktif |
 | invoiceShares/{token64hex} | snapshot,storeId,orderId,enabled,createdAt,updatedAt,expiresAt,createdBy; public get enabled/unexpired; list selalu ditolak |
+| orderTracks/{token64hex} | storeId,orderId,enabled,number,storeName,storePhone,outletName,stage processing/done/collected/cancelled,dueAt,createdAt,updatedAt,expiresAt ≤90 hari; tanpa data pelanggan, barang, catatan, atau uang; public get enabled/unexpired; list selalu ditolak |
 
 Tambahan pada toko:
 - `subscription/access`: status active/suspended, ownerUid,expiresAt,approvedBy,approvedAt,updatedAt,reason. Baca member/admin; tulis pengelola.
+- `posTrackLinks/{orderId}`: token,updatedAt,updatedBy; satu tautan status hidup per order. Staff get dan write; menggantinya wajib mematikan token lama dalam transaksi yang sama.
 - `invoiceLinks/{orderId}`: token; staff get dan write terikat share yang sama. Tidak list/delete.
 - applications index status ASC + createdAt DESC untuk halaman admin25. snapshot invoice tidak di-index.
 

@@ -103,7 +103,11 @@ onMounted(load);
         <div class="template-help">
           Gunakan variabel: <code>{nama}</code> <code>{order}</code>
           <code>{estimasi}</code> <code>{total}</code> <code>{sisa}</code>
-          <code>{toko}</code>
+          <code>{toko}</code> <code>{link}</code>
+          <p>
+            <code>{link}</code> diisi tautan status order. Taruh di baris
+            sendiri: bila tautannya tidak ada, baris itu tidak ikut terkirim.
+          </p>
         </div>
         <label
           >Pesan order diterima<textarea

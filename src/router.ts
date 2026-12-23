@@ -38,6 +38,11 @@ const router = createRouter({
       meta: { title: "Invoice", public: true },
     },
     {
+      path: "/lacak/:token",
+      component: () => import("./features/PublicTrackView.vue"),
+      meta: { title: "Status order", public: true },
+    },
+    {
       path: "/join/:store?/:token?",
       component: () => import("./features/JoinView.vue"),
       meta: { title: "Undangan kasir", public: true },
@@ -150,7 +155,7 @@ const router = createRouter({
 });
 router.beforeEach(async (to) => {
   // The introduction is available immediately, including before auth has loaded.
-  if (to.meta.landing || to.path.startsWith("/invoice/")) return;
+  if (to.meta.landing || /^\/(invoice|lacak)\//.test(to.path)) return;
   if (/^\/join(\/|$)/.test(to.path)) {
     if (to.path === "/join") return;
     // Token dipindah dari alamat sebelum halaman dan skrip masuk dimuat.

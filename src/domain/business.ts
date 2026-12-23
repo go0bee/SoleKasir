@@ -17,9 +17,9 @@ export const defaultSettings: Settings = {
   terms:
     "Periksa kondisi barang saat pengambilan. Simpan nota sebagai bukti pengambilan.",
   receivedTemplate:
-    "Halo {nama}, order {order} sudah kami terima. Estimasi selesai {estimasi}. Total {total}, sisa tagihan {sisa}. Terima kasih! — {toko}",
+    "Halo {nama}, order {order} sudah kami terima. Estimasi selesai {estimasi}. Total {total}, sisa tagihan {sisa}. Terima kasih! — {toko}\nCek status: {link}",
   readyTemplate:
-    "Halo {nama}, order {order} sudah selesai dan siap diambil. Sisa tagihan {sisa}. Sampai jumpa di {toko}!",
+    "Halo {nama}, order {order} sudah selesai dan siap diambil. Sisa tagihan {sisa}. Sampai jumpa di {toko}!\nCek status: {link}",
   prefix: "SK",
 };
 /** Batas ini sama dengan `settings/general` di firestore.rules. */

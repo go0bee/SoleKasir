@@ -434,6 +434,13 @@ function posShiftCash(s,id,a,b) {
      && getAfter(/databases/$(database)/documents/invoiceShares/$(request.resource.data.token)).data.storeId==s
      && getAfter(/databases/$(database)/documents/invoiceShares/$(request.resource.data.token)).data.orderId==o;
    }
+   match /posTrackLinks/{o} {
+    allow get: if staff(s); allow list: if false;
+    allow create,update: if staff(s) && boExact(request.resource.data,['token','updatedAt','updatedBy']) && request.resource.data.token.matches('[a-f0-9]{64}')
+     && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid
+     && getAfter(trackDoc(request.resource.data.token)).data.storeId==s && getAfter(trackDoc(request.resource.data.token)).data.orderId==o && getAfter(trackDoc(request.resource.data.token)).data.enabled
+     && (resource==null || resource.data.token==request.resource.data.token || getAfter(trackDoc(resource.data.token)).data.enabled==false);
+   }
    match /settings/general {
     allow read: if staff(s);
     allow create,update: if (owner(s) || platformAdmin()) && request.resource.data.keys().hasAll(['name','address','phone','hours','terms','receivedTemplate','readyTemplate','prefix'])
@@ -602,6 +609,24 @@ function posShiftCash(s,id,a,b) {
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['snapshot','enabled','updatedAt','expiresAt'])
     && (request.resource.data.enabled ? validShare(request.resource.data,token) :
      (request.resource.data.enabled==false && request.resource.data.updatedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled','updatedAt'])));
+  }
+  // Tautan status pelanggan: hanya tahap dan estimasi, selalu sama dengan ordernya.
+  function trackDoc(token) { return /databases/$(database)/documents/orderTracks/$(token); }
+  function trackMatches(d) {
+   let o=getAfter(posDoc(d.storeId,'posOrders',d.orderId)).data; let shop=get(posDoc(d.storeId,'settings','general')).data;
+   return boExact(d,['storeId','orderId','enabled','number','storeName','storePhone','outletName','stage','dueAt','createdAt','updatedAt','expiresAt'])
+    && d.enabled==true && d.number==o.number && d.outletName==o.outletName && d.dueAt==o.dueAt && d.storeName==shop.name && d.storePhone==shop.phone
+    && d.stage==(o.cancelled?'cancelled':(o.collected?'collected':o.status))
+    && d.updatedAt==request.time && d.expiresAt is timestamp && d.expiresAt>request.time && d.expiresAt<=request.time+duration.value(90,'d');
+  }
+  match /orderTracks/{token} {
+   allow get: if (resource.data.enabled && resource.data.expiresAt>request.time) || staff(resource.data.storeId); allow list: if false;
+   allow create: if token.matches('[a-f0-9]{64}') && staff(request.resource.data.storeId) && trackMatches(request.resource.data) && request.resource.data.createdAt==request.time
+    && getAfter(posDoc(request.resource.data.storeId,'posTrackLinks',request.resource.data.orderId)).data.token==token;
+   // Yang sudah dicabut tidak bisa dihidupkan lagi.
+   allow update: if staff(resource.data.storeId) && resource.data.enabled && request.resource.data.updatedAt==request.time
+    && (request.resource.data.enabled==false ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled','updatedAt'])
+     : (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['storeName','storePhone','stage','dueAt','updatedAt']) && trackMatches(request.resource.data)));
   }
   match /{document=**} { allow read,write: if false; }
  }

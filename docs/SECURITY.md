@@ -38,6 +38,14 @@ InvoiceShares adalah proyeksi yang sengaja dibagikan, bukan dokumen order publik
 - Setelah masuk, tujuan selalu salah satu alamat tetap (`homePath`). Tidak ada parameter alamat kembali, jadi tidak ada pengalihan ke situs luar.
 - Belum didukung: kembali ke toko lama setelah pindah toko. Mengaktifkan lagi anggota lama memberi akun itu akses data toko lama, tetapi aplikasinya tetap membuka toko yang baru.
 
+## Tautan status pelanggan
+
+- `/lacak/{token}` terbuka bagi siapa pun yang memegang tautannya. Isinya hanya nomor order, nama, telepon, dan outlet toko, tahap, estimasi, serta waktu pembaruan. Sisa tagihan sengaja tidak disimpan dan tidak ditampilkan. Dokumennya juga memuat ID toko dan ID order; keduanya tidak membuka data lain.
+- Rules mencocokkan setiap nilai dengan order dan pengaturan toko. Kasir tidak bisa menulis tahap palsu, kolom tambahan, atau token milik toko lain. Token yang sudah dicabut tidak bisa dihidupkan lagi.
+- Ubah status, ambil, batal, dan ubah estimasi memperbarui tautan dalam transaksi yang sama. Rules tidak memaksanya. PWA versi lama atau perubahan nama toko bisa membuat isinya tertinggal sampai petugas membuka order itu. Karena itu halaman menulis "Diperbarui pukul ...".
+- Tautan berlaku paling lama 90 hari dan tetap bisa dibuka sampai habis masa walau toko ditangguhkan.
+- Tautan yang dicabut, habis masa, atau salah memberi kalimat yang sama.
+
 ## Mengubah order
 
 Rules hanya menerima event `edit` bila kolom yang berubah adalah dueAt, notes, dan deliveryAddress, `before`/`after` sama persis dengan dokumen order, estimasi baru belum lewat, dan order belum diambil atau batal. Kasir boleh melakukannya; pelakunya tercatat. Kolom lain tetap terkunci.
@@ -52,7 +60,7 @@ Tombol ekspor hanya tampil untuk pemilik. Rules tetap mengizinkan kasir membaca 
 
 ## Urutan pasang
 
-Pasang rules dan indeks sebelum hosting. Aplikasi baru menulis `posFollowUps` bersama setiap order dari kasir dan `category` pada pengeluaran; rules lama menolak keduanya.
+Pasang rules dan indeks sebelum hosting. Aplikasi baru menulis `posFollowUps` bersama setiap order dari kasir dan `category` pada pengeluaran; rules lama menolak keduanya. Layar order juga membaca `posTrackLinks` setiap kali status berubah, jadi dengan rules lama ubah status, ambil, batal, dan ubah estimasi ikut gagal. Undangan kasir juga ditolak rules lama.
 
 ## Membership, gaji, dan poin
 

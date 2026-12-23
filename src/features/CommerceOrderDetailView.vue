@@ -24,6 +24,10 @@ import {
   recordPosPayment,
   setPosStatus,
 } from "../data/commerce";
+import { orderTracks } from "../data/order-tracks";
+import { trackActive } from "../domain/order-tracks";
+import type { OrderTrack } from "../domain/order-tracks";
+import { trackUrl } from "../lib/track-link";
 import { getSettings } from "../data/repository";
 import {
   defaultPrinterPreferences,
@@ -43,6 +47,7 @@ import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
 import CommerceInvoice from "./CommerceInvoice.vue";
 import OrderInvoiceLink from "../components/OrderInvoiceLink.vue";
+import OrderTrackLink from "../components/OrderTrackLink.vue";
 import { useSession } from "../stores/session";
 import {
   channelLabel,
@@ -304,9 +309,25 @@ async function fetchOrder() {
     shift.value = null;
   }
 }
+// Tautan status untuk pelanggan; isinya diperbaiki tiap kali order dibuka.
+const track = ref<OrderTrack | null>(null),
+  trackError = ref(""),
+  linkTask = useTask();
+async function loadTrack() {
+  const id = actionId.value;
+  try {
+    const value = await orderTracks().syncTrack(id);
+    if (id !== actionId.value) return;
+    track.value = value;
+    trackError.value = "";
+  } catch (error) {
+    if (id === actionId.value) trackError.value = errorText(error);
+  }
+}
 async function load() {
   await task.run(fetchOrder);
-  if (order.value) await loadWork(actionId.value);
+  if (order.value)
+    await Promise.all([loadWork(actionId.value), loadTrack()]);
 }
 function openPayment(kind: PosPaymentInput["kind"]) {
   Object.assign(payment, {
@@ -498,6 +519,7 @@ async function saveEdit() {
   }
 }
 async function reloadEdit() {
+  void loadTrack();
   await fetchOrder().catch((error) => {
     mutation.error.value = errorText(error);
   });
@@ -598,15 +620,39 @@ const update = computed(() => {
   const current = order.value;
   if (!current || current.cancelled || current.collected) return null;
   const ready = current.status === "done";
+  const link = trackActive(track.value) ? trackUrl(track.value!.token) : "";
   const text = posMessage(
     current,
     settings.value,
     ready ? "ready" : "received",
+    link,
   ).trim();
+  const template = ready
+    ? settings.value.readyTemplate
+    : settings.value.receivedTemplate;
   return text
-    ? { label: ready ? "Kabari siap diambil" : "Kabari sudah diterima", text }
+    ? {
+        label: ready ? "Kabari siap diambil" : "Kabari sudah diterima",
+        text,
+        needsLink: !link && template.includes("{link}"),
+      }
     : null;
 });
+/** Pesannya memakai {link}, jadi tautan dibuat dulu sebelum WhatsApp dibuka. */
+async function prepareUpdate(event: MouseEvent) {
+  if (!update.value?.needsLink) return;
+  event.preventDefault();
+  const id = actionId.value;
+  const made = await linkTask.run(
+    () => orderTracks().publishTrack(id),
+    "Tautan status siap. Jika WhatsApp belum terbuka, tekan tombolnya sekali lagi.",
+  );
+  if (!made || id !== actionId.value) return;
+  track.value = made;
+  await nextTick();
+  if (update.value)
+    window.open(whatsappUrl(update.value.text), "_blank", "noopener,noreferrer");
+}
 async function copyReceipt() {
   try {
     await navigator.clipboard.writeText(receiptText.value);
@@ -625,6 +671,10 @@ watch(
   () => {
     order.value = undefined;
     pending.value = null;
+    track.value = null;
+    trackError.value = "";
+    linkTask.success.value = "";
+    linkTask.error.value = "";
     showInvoice.value = !!route.query.baru;
     paymentOpen.value = false;
     editOpen.value = false;
@@ -803,7 +853,11 @@ const stage = computed(() =>
               target="_blank"
               rel="noopener noreferrer"
               class="button secondary"
-              ><MessageCircle :size="17" />{{ update.label }}</a
+              :aria-disabled="linkTask.busy.value"
+              @click="prepareUpdate"
+              ><MessageCircle :size="17" />{{
+                linkTask.busy.value ? "Menyiapkan tautan…" : update.label
+              }}</a
             ><a
               :href="whatsappUrl(receiptText)"
               target="_blank"
@@ -828,12 +882,24 @@ const stage = computed(() =>
           <p v-if="copyStatus" class="notice compact" role="status">
             {{ copyStatus }}
           </p>
+          <p v-if="linkTask.success.value" class="notice compact" role="status">
+            {{ linkTask.success.value }}
+          </p>
+          <p v-if="linkTask.error.value" class="notice" role="alert">
+            {{ linkTask.error.value }}
+          </p>
           <p v-if="exportTask.error.value" class="notice" role="alert">
             {{ exportTask.error.value }}
           </p>
           <p v-if="exportTask.success.value" role="status" class="co-note">
             {{ exportTask.success.value }}
           </p>
+          <OrderTrackLink
+            v-model="track"
+            :order="order"
+            :error="trackError"
+            @retry="loadTrack"
+          />
           <OrderInvoiceLink :order="order" :settings="settings" />
           <div class="co-print-area co-invoice-wrap">
             <OrderLabels v-if="printLabels" :order="order" />

@@ -96,7 +96,7 @@ it.each(["/login", "/signup"])("%s renders while the session is still being chec
 
 it("customer invoices never wait for the cashier session", async () => {
   Object.assign(harness.session, { loading: true, ready: { then: () => { throw new Error("Invoice must not wait for auth"); } } });
-  expect(await harness.guard!({ path: "/invoice/abc", meta: { public: true } })).toBeUndefined();
+  for (const path of ["/invoice/abc", "/lacak/abc"]) expect(await harness.guard!({ path, meta: { public: true } })).toBeUndefined();
 });
 
 it("workspace still waits for the session check before opening", async () => {

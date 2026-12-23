@@ -33,6 +33,8 @@ Menu **Printer & nota** mengatur format thermal 58 mm, 80 mm, atau A4; syarat pa
 
 Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan dua tombol WhatsApp: **Kabari** memakai template dari Pengaturan toko (order diterima atau siap diambil), **Kirim nota lengkap** memakai teks nota. Keduanya diperiksa dan dikirim sendiri. Awalan nomor order tidak ditampilkan di Pengaturan sampai nomor pendek dibuat. PNG/PDF memakai layout dokumen tersendiri; format thermal berlaku untuk cetak browser. Printer fisik/Bluetooth langsung tidak diklaim terhubung. Tautan invoice publik bisa dibuat dari detail order; isinya beku dan berlaku 3 hari.
 
+**Tautan status pelanggan** di detail order menampilkan tahap dan estimasi terbaru di `/lacak/{token}` selama 90 hari, tanpa nama pelanggan, barang, atau tagihan. Bisa diganti atau dicabut. Template WhatsApp mengenal `{link}`: tombol Kabari membuat tautannya bila belum ada. Toko yang sudah berjalan perlu menambahkan `Cek status: {link}` sendiri di Pengaturan.
+
 ## Pengelolaan toko
 
 - **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja. Akun kasir diundang di bagian **Akses masuk** pada layar yang sama.
