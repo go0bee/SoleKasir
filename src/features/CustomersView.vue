@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from "vue";
+import { ref, reactive, onBeforeUnmount, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   Plus,
@@ -8,6 +8,7 @@ import {
   Phone,
   Pencil,
   ChevronRight,
+  Download,
 } from "lucide-vue-next";
 import {
   listCustomers,
@@ -16,12 +17,13 @@ import {
 } from "../data/repository";
 import type { Customer } from "../domain/types";
 import type { PosOrder } from "../domain/commerce";
-import { listPosOrders } from "../data/commerce";
-import { dateTime, normalizePhone, rupiah } from "../domain/business";
+import { getCustomerSummary, listPosOrders } from "../data/commerce";
+import { csv, dateKey, dateTime, normalizePhone, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
-import { useTask, errorText } from "../components/state";
+import { downloadCsv, useTask, errorText } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import MemberCard from "../components/MemberCard.vue";
+import "../commerce-management.css";
 const route = useRoute(),
   router = useRouter(),
   session = useSession(),
@@ -43,6 +45,7 @@ async function load(more = false) {
   await run(async () => {
     if (route.params.id) {
       detail.value = await getCustomer(String(route.params.id));
+      void loadSummary();
       await loadPosOrders(false);
     } else {
       const page = await listCustomers(
@@ -55,6 +58,69 @@ async function load(more = false) {
     }
   });
 }
+// Ringkasan berdiri sendiri: gagal di sini tidak menutup profil dan riwayat.
+const summary = ref<Awaited<ReturnType<typeof getCustomerSummary>>>(),
+  summaryFailed = ref(false);
+async function loadSummary() {
+  const id = String(route.params.id);
+  summary.value = undefined;
+  summaryFailed.value = false;
+  try {
+    const result = await getCustomerSummary(id);
+    if (id === route.params.id) summary.value = result;
+  } catch (e) {
+    console.error("Ringkasan pelanggan belum terbaca:", e);
+    if (id === route.params.id) summaryFailed.value = true;
+  }
+}
+function memberSold() {
+  void loadSummary();
+  void loadPosOrders(false);
+}
+// Ekspor membaca 25 pelanggan sekali jalan dan bisa dihentikan.
+const exporting = ref(false),
+  exported = ref(0),
+  exportNote = ref(""),
+  exportError = ref("");
+let exportStopped = false;
+function stopExport() {
+  exportStopped = true;
+}
+async function exportCustomers() {
+  if (exporting.value) return;
+  exporting.value = true;
+  exportStopped = false;
+  exported.value = 0;
+  exportNote.value = exportError.value = "";
+  const table: string[][] = [["Nama", "Telepon", "Alamat", "Label", "Catatan"]];
+  try {
+    let next: unknown;
+    do {
+      const page = await listCustomers("", next);
+      if (exportStopped) {
+        exportNote.value = "Ekspor dihentikan. Tidak ada berkas yang dibuat.";
+        return;
+      }
+      for (const customer of page.rows)
+        table.push([
+          customer.name,
+          customer.phone,
+          customer.address || "",
+          (customer.labels || []).join(", "),
+          customer.notes,
+        ]);
+      exported.value = table.length - 1;
+      next = page.hasMore ? page.cursor : undefined;
+    } while (next);
+    downloadCsv(csv(table), `pelanggan-${dateKey()}.csv`);
+    exportNote.value = `${exported.value} pelanggan diekspor. Berkas ini berisi data pribadi, simpan baik-baik.`;
+  } catch (e) {
+    exportError.value = errorText(e);
+  } finally {
+    exporting.value = false;
+  }
+}
+onBeforeUnmount(stopExport);
 async function loadPosOrders(more = false) {
   const page = await listPosOrders(
     { customerId: String(route.params.id) },
@@ -131,16 +197,40 @@ onMounted(() => load());
         }}
       </p>
     </div>
-    <button
-      class="button"
-      :disabled="!session.online"
-      @click="openForm(detail)"
-    >
-      <component :is="detail ? Pencil : Plus" :size="18" />{{
-        detail ? "Edit pelanggan" : "Tambah pelanggan"
-      }}
-    </button>
+    <div class="inline-actions">
+      <button
+        v-if="session.owner && !route.params.id"
+        type="button"
+        class="button secondary"
+        :disabled="!exporting && !session.online"
+        @click="exporting ? stopExport() : exportCustomers()"
+      >
+        <Download v-if="!exporting" :size="17" />{{
+          exporting ? "Hentikan ekspor" : "Ekspor CSV"
+        }}
+      </button>
+      <button
+        class="button"
+        :disabled="!session.online"
+        @click="openForm(detail)"
+      >
+        <component :is="detail ? Pencil : Plus" :size="18" />{{
+          detail ? "Edit pelanggan" : "Tambah pelanggan"
+        }}
+      </button>
+    </div>
   </section>
+  <template v-if="!route.params.id">
+    <p v-if="exporting" class="notice compact" role="status">
+      {{ exported }} pelanggan terbaca…
+    </p>
+    <p v-else-if="exportNote" class="notice compact" role="status">
+      {{ exportNote }}
+    </p>
+    <p v-if="exportError" class="notice" role="alert">
+      Ekspor belum selesai. {{ exportError }}
+    </p>
+  </template>
   <section v-if="editing" class="panel form-panel">
     <div class="panel-heading">
       <h2>{{ editId ? "Edit pelanggan" : "Pelanggan baru" }}</h2>
@@ -238,10 +328,38 @@ onMounted(() => load());
           ><Plus :size="18" />Buat order</RouterLink
         >
       </section>
+      <section class="panel cm-panel" aria-label="Ringkasan order">
+        <p v-if="summaryFailed" class="notice" role="alert">
+          Ringkasan belum bisa dimuat.
+          <button type="button" class="text-link" @click="loadSummary">
+            Coba lagi
+          </button>
+        </p>
+        <template v-else>
+          <dl class="cm-facts" style="border: 0; padding-top: 0">
+            <div>
+              <dt>Jumlah order</dt>
+              <dd>{{ summary ? summary.orders : "…" }}</dd>
+            </div>
+            <div>
+              <dt>Nilai order</dt>
+              <dd>{{ summary ? rupiah(summary.value) : "…" }}</dd>
+            </div>
+            <div>
+              <dt>Sisa tagihan</dt>
+              <dd>{{ summary ? rupiah(summary.balance) : "…" }}</dd>
+            </div>
+          </dl>
+          <p class="field-help" style="margin-top: 14px">
+            Tanpa order yang dibatalkan. Nilai order bukan uang yang sudah
+            diterima.
+          </p>
+        </template>
+      </section>
       <MemberCard
         :key="detail.id"
         :customer="detail"
-        @sold="loadPosOrders(false)"
+        @sold="memberSold"
       />
       <section class="panel">
         <div class="panel-heading">

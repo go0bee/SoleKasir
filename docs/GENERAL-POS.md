@@ -15,7 +15,7 @@ Alur operasional baru memakai istilah barang/item, layanan, bundling, dan produk
 
 ## Pelanggan dan pembayaran
 
-Profil pelanggan berisi nama, nomor WhatsApp, alamat opsional, catatan, dan maksimal 10 label khusus. Nomor pelanggan tetap unik per usaha.
+Profil pelanggan berisi nama, nomor WhatsApp, alamat opsional, catatan, dan maksimal 10 label khusus. Nomor pelanggan tetap unik per usaha. Detail pelanggan menampilkan jumlah order, nilai order, dan sisa tagihan dari order yang tidak dibatalkan; nilai order bukan uang yang sudah diterima. Pemilik dapat mengekspor semua pelanggan ke CSV.
 
 Metode pencatatan: tunai, transfer bank, QRIS, e-wallet, kartu debit, kartu kredit, dan lainnya. DP dan pembayaran lanjutan mengurangi sisa tagihan. Penerimaan tunai menghitung kembalian dari uang diserahkan. Hanya nominal yang diterapkan ke pembayaran masuk saldo shift, bukan seluruh uang diserahkan.
 
@@ -40,7 +40,8 @@ Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan dua tombol Whats
 - **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Draf → terkunci → dibayar. Bulan hanya bisa dikunci setelah berakhir (pukul 00.00 WIB tanggal 1 berikutnya), jadi pekerjaan akhir bulan tidak tertinggal. Slip yang terkunci sebelum aturan ini ada dan kurang hitung ditampilkan sebagai peringatan; slipnya tidak diubah. Menandai dibayar mencatat satu pengeluaran dengan ID `gaji-YYYY-MM`.
 - **Stok** (pemilik): bahan, produk jual, takaran per layanan, dan riwayat. Setelah order tersimpan, nota langsung terbuka; stok dan petugas dicatat di belakang layar, satu transaksi per barang. Bila belum selesai, detail order menampilkan peringatan dengan **Coba lagi**, dan daftar order menampilkan saringan **Stok/petugas belum tercatat**. Tandanya tersimpan di server, jadi tetap ada setelah halaman ditutup. Mengulang tidak memotong dua kali. Potongan memakai takaran yang berlaku saat dijalankan. Order dari versi lama tidak punya tanda ini. Stok boleh minus. Paket (bundling) memotong bahan dari semua layanan di dalamnya.
 - **Member & poin** (pemilik): paket member dijual dari profil pelanggan sebagai order lunas. Poin masuk saat barang lunas diambil dan ditukar sebagai potongan di kasir. Satu order memakai satu jenis potongan. Poin tidak kedaluwarsa. Refund setelah barang diambil menarik poin yang didapat sebanding dengan uangnya, paling banyak sebesar saldo; poin yang pernah ditukar tidak kembali. Refund sebelum aturan ini tidak dikoreksi otomatis. Membership hanya bisa diganti order yang lebih baru; mengakhirinya mengubah tanggal akhir, tidak menghapus catatannya.
-- **Pengeluaran** dan **Langganan** (pemilik): pencatatan uang keluar dan masa aktif toko.
+- **Pengeluaran** (pemilik): setiap catatan baru memakai satu kategori. Catatan lama tampil sebagai Tanpa kategori. Pembayaran gaji otomatis masuk kategori Gaji. Total per kategori ada di Laporan, tab Keuangan, dan di CSV.
+- **Langganan** (pemilik): masa aktif toko.
 - Kasir dapat menyimpan satu draf keranjang per akun di perangkat, serta mencetak nota dan label otomatis.
 
 Belum ada: foto barang, akun teknisi/kurir, absensi, kedaluwarsa poin, kuota promo, pindai QR, dan halaman publik member.

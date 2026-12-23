@@ -22,6 +22,9 @@ for (const name of ['posOrders', 'posPayments', 'posExpenses']) {
   add(name, [asc('outletId'), asc('createdAt')]);
   add(name, [asc('outletId'), desc('createdAt')]);
 }
+// Ringkasan pelanggan: count, sum(total), dan sum(balance).
+add('posOrders', [asc('customerId'), asc('cancelled'), asc('total')]);
+add('posOrders', [asc('customerId'), asc('cancelled'), asc('collected'), asc('balance')]);
 add('posPayments', [asc('orderId'), desc('createdAt')]);
 add('posShifts', [asc('outletId'), desc('openedAt')]);
 add('posShifts', [asc('status'), asc('outletId')]);

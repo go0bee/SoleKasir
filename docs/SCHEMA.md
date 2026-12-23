@@ -34,6 +34,10 @@ Range tambahan pada list order memakai arah DESCENDING mengikuti orderBy(created
 
 `posFollowUps/{orderId}`: stock (boolean, true = stok belum selesai dipotong), workers[] (ID karyawan per baris, kosong bila belum dipilih), createdAt, createdBy. Dibuat dalam transaksi yang sama dengan order dan dihapus setelah stok dan petugas tercatat. Tidak ada tanda berarti tidak ada yang perlu disusulkan.
 
+`posExpenses/{operationId}`: description, amount, method, outletId, shiftId, createdAt, createdBy, dan category opsional (`bahan`, `gaji`, `sewa`, `utilitas`, `transport`, `perawatan`, `promosi`, `lainnya`; daftar yang sama ada di `expenseCategories`). Hanya owner.
+
+Ringkasan pelanggan dihitung dengan agregat, tidak disimpan. Indeksnya `posOrders(customerId, cancelled, total)` dan `posOrders(customerId, cancelled, collected, balance)`, dibuat lewat `scripts/pos-indexes.mjs`. Emulator tidak memeriksa indeks, jadi pastikan di proyek uji.
+
 ## Tambahan pengelolaan toko
 Semua di bawah `stores/{storeId}`. Implementasi: `src/data/backoffice.ts`; aturan: fungsi `bo*` di `firestore.rules`.
 

@@ -137,6 +137,7 @@ async function store(status: Payroll["status"]) {
         await recordPosExpense(
           {
             description: `Gaji ${month}`,
+            category: "gaji",
             amount: total.value,
             method: pay.method,
             outletId: pay.outletId,

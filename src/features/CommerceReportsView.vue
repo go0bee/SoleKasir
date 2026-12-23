@@ -13,6 +13,7 @@ import {
 } from "../data/commerce";
 import {
   channelLabels,
+  expenseCategoryName,
   methodLabels,
 } from "../domain/commerce";
 import type { Location, PosMethod, PosReport } from "../domain/commerce";
@@ -53,6 +54,9 @@ const maxPopular = computed(() =>
 );
 const maxMethod = computed(() =>
   Math.max(1, ...(report.value?.methods.map((c) => Math.abs(c.amount)) || [])),
+);
+const maxCategory = computed(() =>
+  Math.max(1, ...(report.value?.categories.map((c) => c.amount) || [])),
 );
 const chart = computed(() => {
   if (!report.value || !loaded.from) return [];
@@ -255,6 +259,7 @@ function exportCsv() {
       "Pengeluaran ID",
       "Tanggal WIB",
       "Deskripsi",
+      "Kategori",
       "Nominal",
       "Metode",
       "Outlet ID",
@@ -266,6 +271,7 @@ function exportCsv() {
       e.id,
       dateTime(e.createdAt),
       e.description,
+      expenseCategoryName(e.category),
       e.amount,
       methodName(e.method),
       e.outletId,
@@ -278,6 +284,10 @@ function exportCsv() {
   r.channels.forEach((c) => rows.push([channelName(c.channel), c.count]));
   rows.push([], ["Layanan / produk", "Unit"]);
   r.popular.forEach((p) => rows.push([p.name, p.count]));
+  rows.push([], ["Kategori pengeluaran", "Nominal"]);
+  r.categories.forEach((c) =>
+    rows.push([expenseCategoryName(c.category), c.amount]),
+  );
   rows.push([], ["Metode", "Penerimaan bersih"]);
   r.methods.forEach((m) => rows.push([methodName(m.method), m.amount]));
   downloadCsv(csv(rows), `laporan-${loaded.from}-${loaded.to}.csv`);
@@ -656,6 +666,23 @@ onMounted(() => {
                 >{{ report.expenses.length }} catatan</span
               >
             </div>
+            <div
+              v-if="report.categories.length"
+              class="cm-bar-list"
+              style="margin-bottom: 22px"
+            >
+              <div v-for="c in report.categories" :key="c.category">
+                <div class="cm-bar-label">
+                  <span>{{ expenseCategoryName(c.category) }}</span
+                  ><strong>{{ rupiah(c.amount) }}</strong>
+                </div>
+                <div class="cm-bar-track">
+                  <span
+                    :style="{ width: (c.amount / maxCategory) * 100 + '%' }"
+                  />
+                </div>
+              </div>
+            </div>
             <div v-if="report.expenses.length" class="cm-table-scroll">
               <table class="cm-table">
                 <thead>
@@ -669,7 +696,10 @@ onMounted(() => {
                 <tbody>
                   <tr v-for="e in report.expenses" :key="e.id">
                     <td>{{ dateTime(e.createdAt) }}</td>
-                    <td>{{ e.description }}</td>
+                    <td>
+                      {{ e.description
+                      }}<small>{{ expenseCategoryName(e.category) }}</small>
+                    </td>
                     <td>
                       {{
                         outlets.find((o) => o.id === e.outletId)?.name ||

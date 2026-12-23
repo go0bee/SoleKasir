@@ -54,4 +54,19 @@ describe('general POS security and operations', () => {
         await commerce().createPosOrder(await draft(), 'x'); const past = Timestamp.fromMillis(Date.now() - 86400000); await env.withSecurityRulesDisabled(async (c) => updateDoc(doc(c.firestore() as unknown as Firestore, 'stores/main/posOrders/x'), { dueAt: past }));
         await commerce('kasir').editPosOrder('x', { dueAt: past, notes: 'Ditelepon', deliveryAddress: 'abaikan' }, 1, 'n1'); expect(await commerce().getPosOrder('x')).toMatchObject({ notes: 'Ditelepon', deliveryAddress: '' });
     });
+    it('kategori pengeluaran: sah tersimpan, tanpa kategori tetap boleh, ngawur ditolak, kasir tetap tidak boleh', async () => {
+        const base = { description: 'Sabun', amount: 500, method: 'qris' as const, outletId: 'outlet' };
+        await commerce().recordPosExpense({ ...base, category: 'bahan' }, 'k1'); await commerce().recordPosExpense(base, 'k2');
+        await expect(commerce().recordPosExpense({ ...base, category: 'ngawur' as any }, 'k3')).rejects.toThrow('kategori'); await expect(commerce('kasir').recordPosExpense({ ...base, category: 'bahan' }, 'k4')).rejects.toThrow();
+        const raw = (category: unknown) => setDoc(doc(database(env, 'owner'), 'stores/main/posExpenses/raw'), { ...base, category, shiftId: '', createdAt: serverTimestamp(), createdBy: 'owner' });
+        await assertFails(raw('ngawur')); await assertFails(raw('')); await assertFails(raw(1));
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()), report = await commerce().getPosReport(today, today);
+        expect(report.categories).toEqual([{ category: 'bahan', amount: 500 }, { category: '', amount: 500 }]); expect(report.expenseTotal).toBe(1000);
+    });
+    it('ringkasan pelanggan: order batal tidak dihitung, sisa hanya dari order yang belum diambil', async () => {
+        expect(await commerce('kasir').getCustomerSummary('alya')).toEqual({ orders: 0, value: 0, balance: 0 });
+        await commerce().createPosOrder(await draft(400), 's1'); await commerce().createPosOrder(await draft(1000), 's2'); await commerce().createPosOrder(await draft(0), 's3'); await commerce().cancelPosOrder('s3', 'Batal');
+        expect(await commerce('kasir').getCustomerSummary('alya')).toEqual({ orders: 2, value: 2000, balance: 600 }); expect(await commerce().getCustomerSummary('lain')).toEqual({ orders: 0, value: 0, balance: 0 });
+        await expect(commerce('outsider').getCustomerSummary('alya')).rejects.toThrow();
+    });
 });

@@ -7,8 +7,18 @@ import {
   listLocations,
   recordPosExpense,
 } from "../data/commerce";
-import { methodLabels, paymentMethods } from "../domain/commerce";
-import type { Location, PosExpense, PosMethod } from "../domain/commerce";
+import {
+  expenseCategories,
+  expenseCategoryName,
+  methodLabels,
+  paymentMethods,
+} from "../domain/commerce";
+import type {
+  ExpenseCategory,
+  Location,
+  PosExpense,
+  PosMethod,
+} from "../domain/commerce";
 import { csv, dateKey, dateTime, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { downloadCsv, useTask } from "../components/state";
@@ -23,6 +33,8 @@ const from = ref(dateKey().slice(0, 7) + "-01"),
   to = ref(dateKey()),
   outletId = ref(""),
   search = ref(""),
+  // "-" berarti catatan tanpa kategori.
+  category = ref(""),
   rows = ref<PosExpense[]>([]),
   locations = ref<Location[]>([]);
 const expenseOpen = ref(false),
@@ -33,7 +45,8 @@ const expense = reactive<{
   amount: number;
   method: PosMethod;
   outletId: string;
-}>({ description: "", amount: 0, method: "tunai", outletId: "" });
+  category: ExpenseCategory | "";
+}>({ description: "", amount: 0, method: "tunai", outletId: "", category: "" });
 const outlets = computed(() =>
   locations.value.filter((l) => l.kind === "outlet"),
 );
@@ -42,10 +55,12 @@ const outletName = (id: string) =>
   outlets.value.find((o) => o.id === id)?.name || "Outlet";
 const shown = computed(() =>
   rows.value
-    .filter((row) =>
-      row.description
-        .toLocaleLowerCase("id")
-        .includes(search.value.trim().toLocaleLowerCase("id")),
+    .filter(
+      (row) =>
+        (!category.value || (row.category || "-") === category.value) &&
+        row.description
+          .toLocaleLowerCase("id")
+          .includes(search.value.trim().toLocaleLowerCase("id")),
     )
     .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis()),
 );
@@ -73,6 +88,7 @@ function openExpense() {
     amount: 0,
     method: "tunai",
     outletId: outletId.value || activeOutlets.value[0]?.id || "",
+    category: "",
   });
   expenseTask.error.value = "";
   expenseTask.success.value = "";
@@ -84,7 +100,11 @@ async function saveExpense() {
   }
   const ok = await expenseTask.run(async () => {
     await recordPosExpense(
-      { ...expense, description: expense.description.trim() },
+      {
+        ...expense,
+        description: expense.description.trim(),
+        category: expense.category || undefined,
+      },
       expenseId.value,
     );
     return true;
@@ -97,10 +117,11 @@ async function saveExpense() {
 function exportCsv() {
   downloadCsv(
     csv([
-      ["Tanggal WIB", "Keperluan", "Outlet", "Metode", "Nominal"],
+      ["Tanggal WIB", "Keperluan", "Kategori", "Outlet", "Metode", "Nominal"],
       ...shown.value.map((row) => [
         dateTime(row.createdAt),
         row.description,
+        expenseCategoryName(row.category),
         outletName(row.outletId),
         methodLabels[row.method],
         row.amount,
@@ -174,6 +195,21 @@ onMounted(async () => {
               required
               :disabled="confirmExpense" /></label
           ><label
+            >Kategori<select
+              v-model="expense.category"
+              required
+              :disabled="confirmExpense"
+            >
+              <option value="" disabled>Pilih kategori</option>
+              <option
+                v-for="(label, value) in expenseCategories"
+                :key="value"
+                :value="value"
+              >
+                {{ label }}
+              </option>
+            </select></label
+          ><label
             >Metode pembayaran<select
               v-model="expense.method"
               :disabled="confirmExpense"
@@ -186,7 +222,7 @@ onMounted(async () => {
                 {{ m.label }}
               </option>
             </select></label
-          ><label class="span-2"
+          ><label
             >Outlet<select
               v-model="expense.outletId"
               required
@@ -210,6 +246,7 @@ onMounted(async () => {
           >
           <p>
             {{ expense.description }} ·
+            {{ expenseCategoryName(expense.category) }} ·
             {{ outlets.find((o) => o.id === expense.outletId)?.name }}
           </p>
         </div>
@@ -257,6 +294,16 @@ onMounted(async () => {
           <option v-for="o in outlets" :key="o.id" :value="o.id">
             {{ o.name }}
           </option></select
+        ><select v-model="category" aria-label="Kategori">
+          <option value="">Semua kategori</option>
+          <option
+            v-for="(label, value) in expenseCategories"
+            :key="value"
+            :value="value"
+          >
+            {{ label }}
+          </option>
+          <option value="-">Tanpa kategori</option></select
         ><button class="button secondary" :disabled="task.busy.value">
           Tampilkan
         </button>
@@ -272,6 +319,7 @@ onMounted(async () => {
           <thead>
             <tr>
               <th>Keperluan</th>
+              <th>Kategori</th>
               <th>Outlet</th>
               <th>Metode</th>
               <th>Waktu</th>
@@ -283,13 +331,16 @@ onMounted(async () => {
               <td>
                 <strong>{{ row.description }}</strong>
               </td>
+              <td data-label="Kategori">
+                {{ expenseCategoryName(row.category) }}
+              </td>
               <td data-label="Outlet">{{ outletName(row.outletId) }}</td>
               <td data-label="Metode">{{ methodLabels[row.method] }}</td>
               <td data-label="Waktu">{{ dateTime(row.createdAt) }}</td>
               <td class="num" data-label="Nominal">{{ rupiah(row.amount) }}</td>
             </tr>
             <tr>
-              <td colspan="4"><strong>Total</strong></td>
+              <td colspan="5"><strong>Total</strong></td>
               <td class="num" data-label="">
                 <strong>{{ rupiah(total) }}</strong>
               </td>

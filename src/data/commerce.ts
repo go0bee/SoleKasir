@@ -13,6 +13,7 @@ import {
   startAfter,
   getAggregateFromServer,
   count,
+  sum,
 } from "firebase/firestore";
 import type {
   Firestore,
@@ -32,6 +33,7 @@ import type {
   PosOrderFilters,
   PosPayment,
   PosPaymentInput,
+  ExpenseCategory,
   PosExpense,
   PosMethod,
   Shift,
@@ -42,6 +44,7 @@ import {
   promotionApplies,
   validatePromotion,
   buildPosReport,
+  expenseCategories,
   paymentMethods,
 } from "../domain/commerce";
 import type {
@@ -942,6 +945,7 @@ export function createCommerceOperations(ctx: Context) {
       amount: number;
       method: PosMethod;
       outletId: string;
+      category?: ExpenseCategory;
     },
     operationId: string,
   ) {
@@ -956,6 +960,11 @@ export function createCommerceOperations(ctx: Context) {
       !paymentMethods.some((m) => m.value === input.method)
     )
       throw new Error("Isi keperluan dan nominal pengeluaran.");
+    if (
+      input.category !== undefined &&
+      !Object.hasOwn(expenseCategories, input.category)
+    )
+      throw new Error("Pilih kategori pengeluaran.");
     await witness(
       `posExpenses/${operationId}`,
       "createdBy",
@@ -971,7 +980,11 @@ export function createCommerceOperations(ctx: Context) {
             throw new Error("Pilih outlet aktif.");
           const shift = await cashShift(tx, input.outletId, input.method);
           tx.set(ref(`posExpenses/${operationId}`), {
-            ...input,
+            description: input.description,
+            amount: input.amount,
+            method: input.method,
+            outletId: input.outletId,
+            ...(input.category ? { category: input.category } : {}),
             shiftId: shift?.id || "",
             createdBy: ctx.uid,
             createdAt: serverTimestamp(),
@@ -980,6 +993,26 @@ export function createCommerceOperations(ctx: Context) {
         }),
       undefined,
     );
+  }
+  /** Dihitung server dari order aslinya. `value` adalah nilai order, bukan uang masuk. */
+  async function getCustomerSummary(customerId: string) {
+    guard();
+    identifier(customerId);
+    const active = [
+      where("customerId", "==", customerId),
+      where("cancelled", "==", false),
+    ];
+    const [all, open] = await Promise.all([
+      getAggregateFromServer(query(col("posOrders"), ...active), {
+        orders: count(),
+        value: sum("total"),
+      }),
+      getAggregateFromServer(
+        query(col("posOrders"), ...active, where("collected", "==", false)),
+        { balance: sum("balance") },
+      ),
+    ]);
+    return { ...all.data(), ...open.data() };
   }
   async function getPosOperationalSummary(outletId?: string) {
     guard();
@@ -1081,6 +1114,7 @@ export function createCommerceOperations(ctx: Context) {
     listPosEvents,
     getPosReport,
     recordPosExpense,
+    getCustomerSummary,
     getOpenShift,
     listPosShifts,
     openPosShift,
@@ -1133,6 +1167,8 @@ export const listPosEvents: Operations["listPosEvents"] = (...args) =>
   operations().listPosEvents(...args);
 export const getPosReport: Operations["getPosReport"] = (...args) =>
   operations().getPosReport(...args);
+export const getCustomerSummary: Operations["getCustomerSummary"] = (...args) =>
+  operations().getCustomerSummary(...args);
 export const recordPosExpense: Operations["recordPosExpense"] = (...args) =>
   operations().recordPosExpense(...args);
 export const getOpenShift: Operations["getOpenShift"] = (...args) =>

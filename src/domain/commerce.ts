@@ -133,6 +133,20 @@ export interface PosPayment {
   createdBy: string;
   orderVersion: number;
 }
+/** Daftar yang sama ada di firestore.rules. */
+export const expenseCategories = {
+  bahan: "Bahan & perlengkapan",
+  gaji: "Gaji",
+  sewa: "Sewa tempat",
+  utilitas: "Listrik, air & internet",
+  transport: "Transport",
+  perawatan: "Perawatan alat",
+  promosi: "Promosi",
+  lainnya: "Lainnya",
+} as const;
+export type ExpenseCategory = keyof typeof expenseCategories;
+export const expenseCategoryName = (value?: string) =>
+  expenseCategories[value as ExpenseCategory] || "Tanpa kategori";
 export interface PosExpense {
   id: string;
   description: string;
@@ -142,6 +156,8 @@ export interface PosExpense {
   shiftId: string;
   createdAt: Timestamp;
   createdBy: string;
+  /** Tidak ada pada catatan lama. */
+  category?: ExpenseCategory;
 }
 export interface Shift {
   id: string;
@@ -210,6 +226,8 @@ export interface PosReport {
   orders: PosOrder[];
   payments: PosPayment[];
   expenses: PosExpense[];
+  /** Pengeluaran per kategori, terbesar dulu. Kosong berarti tanpa kategori. */
+  categories: { category: string; amount: number }[];
   orderCount: number;
   itemCount: number;
   productCount: number;
@@ -388,6 +406,12 @@ export function buildPosReport(
     payments.filter((p) => p.kind === "void").map((p) => p.amount),
   );
   const expenseTotal = sum(expenses.map((e) => e.amount));
+  const categories = new Map<string, number>();
+  for (const e of expenses)
+    categories.set(
+      e.category || "",
+      (categories.get(e.category || "") || 0) + e.amount,
+    );
   const daily = new Map<
       string,
       {
@@ -427,6 +451,9 @@ export function buildPosReport(
     orders,
     payments,
     expenses,
+    categories: [...categories]
+      .map(([category, amount]) => ({ category, amount }))
+      .sort((a, b) => b.amount - a.amount),
     orderCount: active.length,
     itemCount: sum(
       active.flatMap((o) =>
