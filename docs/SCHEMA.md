@@ -35,6 +35,8 @@ Range tambahan pada list order memakai arah DESCENDING mengikuti orderBy(created
 
 `posOrders/{id}/events/{eventId}`: kind create/payment/refund/void/status/collect/cancel/edit, reason, paymentId, actor, createdAt, beforeVersion, afterVersion. Khusus kind `edit` ada `before` dan `after`, masing-masing berisi dueAt, notes, deliveryAddress. ID event = `operationId` dari klien, jadi pengiriman ulang tidak tercatat dua kali.
 
+Order pengganti tidak punya field khusus. ID-nya diturunkan dari SHA-256 `ulang:{id order lama}`, jadi membuatnya dua kali menghasilkan dokumen yang sama. Alasan `cancel` memuat kode pengganti dan `notes` order baru memuat nomor lama. Syarat uang nol sebelum batal diperiksa aplikasi dalam transaksi pembatalan, belum oleh rules.
+
 `posFollowUps/{orderId}`: stock (boolean, true = stok belum selesai dipotong), workers[] (ID karyawan per baris, kosong bila belum dipilih), createdAt, createdBy. Dibuat dalam transaksi yang sama dengan order dan dihapus setelah stok dan petugas tercatat. Tidak ada tanda berarti tidak ada yang perlu disusulkan.
 
 `posExpenses/{operationId}`: description, amount, method, outletId, shiftId, createdAt, createdBy, dan category opsional (`bahan`, `gaji`, `sewa`, `utilitas`, `transport`, `perawatan`, `promosi`, `lainnya`; daftar yang sama ada di `expenseCategories`). Hanya owner.

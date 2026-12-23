@@ -11,6 +11,8 @@ Alur operasional baru memakai istilah barang/item, layanan, bundling, dan produk
 5. Buka **Shift kasir**, pilih outlet, masukkan saldo awal laci. Satu outlet memiliki satu shift terbuka di seluruh perangkat. Pencatatan uang tunai membutuhkan shift terbuka.
 6. Buat transaksi: pilih pelanggan, outlet/jalur penerimaan, satu estimasi selesai untuk seluruh order, lalu item dan layanan/paket/produk. Isi nama, jumlah, dan catatan bila perlu. Pilih pembayaran awal bila ada, periksa ringkasan, lalu simpan.
 7. Pengerjaan cukup **Diproses → Selesai**. Pengambilan dicatat terpisah setelah selesai dan lunas. Mengembalikan status ke Diproses memerlukan owner dan alasan. Sebelum diambil atau dibatalkan, semua staf dapat mengubah estimasi selesai, catatan, dan alamat antar jemput; nilai lama dan baru tercatat di aktivitas order. Bila order berubah di perangkat lain, perubahan ditolak dan isi terbaru harus dimuat dulu. Barang, harga, dan pembayaran tidak bisa diubah.
+
+   Bila barang atau harganya salah, pemilik memakai **Batalkan dan buat ulang** di detail order. Uang yang sudah tercatat harus direfund atau dikoreksi dulu, lalu dicatat lagi di order pengganti. Order lama dibatalkan, stok dan poinnya kembali, dan isinya dibuka di layar kasir dengan harga dan promo hari ini; setiap perbedaan ditulis di sana. Bila berhenti di tengah, tombol **Buat ulang order ini** di order batal melanjutkannya. Satu order batal hanya bisa punya satu pengganti, dan keduanya saling menyebut nomor. Order berisi paket member tidak bisa dibuat ulang dari sini.
 8. Tutup shift dengan menghitung uang fisik. Aplikasi menyimpan jumlah seharusnya, hasil hitung, dan selisih. Pembuka shift atau owner dapat menutup shift.
 
 ## Pelanggan dan pembayaran

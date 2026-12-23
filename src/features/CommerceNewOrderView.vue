@@ -27,7 +27,9 @@ import {
   listLocations,
   listPromotions,
   createPosOrder,
+  findPosOrder,
   getOpenShift,
+  getPosOrder,
 } from "../data/commerce";
 import { getCustomer, listCustomers, saveCustomer } from "../data/repository";
 import {
@@ -81,6 +83,13 @@ import {
   type DraftLine,
 } from "../lib/pos-cart";
 import { appUpdate } from "../lib/app-update";
+import { orderTag } from "../lib/order-number";
+import {
+  canRecreate,
+  recreateCart,
+  recreateNotes,
+  replacementId,
+} from "../lib/order-recreate";
 import { useSession } from "../stores/session";
 import PosItemDialog from "../components/PosItemDialog.vue";
 import "../commerce-orders.css";
@@ -352,9 +361,82 @@ async function load() {
         )?.id ||
         outlets.value[0]?.id ||
         "";
-    if (route.query.customer)
+    if (route.query.salin) await recreate(String(route.query.salin));
+    else if (route.query.customer)
       chooseCustomer(await getCustomer(String(route.query.customer)));
   });
+}
+// Membuat ulang order yang dibatalkan. Sumbernya order di server, jadi tetap bisa
+// dilanjutkan walau halaman ini ditutup.
+const source = ref<{ id: string; tag: string }>(),
+  changes = ref<string[]>([]);
+async function recreate(id: string) {
+  if (source.value) return;
+  if (!session.owner)
+    throw new Error("Membuat ulang order hanya untuk pemilik toko.");
+  const [old, next] = [await getPosOrder(id), await replacementId(id)];
+  if (await findPosOrder(next)) return void router.replace(`/orders/${next}`);
+  if (!old.cancelled || old.paid > 0)
+    throw new Error(
+      "Order lama harus dibatalkan dan uangnya dikembalikan dulu. Buka detail ordernya.",
+    );
+  if (!canRecreate(old))
+    throw new Error(
+      "Order ini berisi paket member. Jual lagi dari profil pelanggannya.",
+    );
+  const office = backoffice(),
+    [work, mark, plans] = await Promise.all([
+      office.listOrderWork(id),
+      office.getFollowUp(id),
+      office.listMemberPlans(),
+    ]);
+  // Aman diulang: stok dan poin hanya kembali sekali per order.
+  await office.restoreOrder(id);
+  const copy = recreateCart(
+      old,
+      catalog.value,
+      promotions.value,
+      plans.map((plan) => plan.name),
+      () => crypto.randomUUID(),
+    ),
+    notesOfChange = [...copy.changes];
+  chooseCustomer(await getCustomer(old.customerId));
+  copy.lines.forEach((line, index) => {
+    const worker =
+      work.find((entry) => entry.lineIndex === index)?.employeeId ||
+      mark?.workers[index];
+    if (employees.value.some((person) => person.id === worker))
+      line.workerId = worker!;
+  });
+  lines.value = copy.lines;
+  notes.value = recreateNotes(old);
+  if (outlets.value.some((outlet) => outlet.id === old.outletId))
+    outletId.value = old.outletId;
+  else notesOfChange.push(`${old.outletName} tidak aktif lagi, pilih outlet.`);
+  channel.value = old.channel;
+  if (dropPoints.value.some((point) => point.id === old.dropPointId))
+    dropPointId.value = old.dropPointId;
+  if (old.deliveryAddress) deliveryAddress.value = old.deliveryAddress;
+  deliveryFee.value = old.deliveryFee;
+  if (old.dueAt.toMillis() > Date.now()) {
+    dueDate.value = dateKey(old.dueAt.toMillis());
+    dueTime.value = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(old.dueAt.toMillis());
+  } else notesOfChange.push("Janji selesai yang lama sudah lewat, pilih lagi.");
+  discountMode.value = copy.mode;
+  if (copy.mode === "promotion") promotionId.value = copy.discount.promotionId;
+  if (copy.mode === "manual") {
+    discountKind.value = copy.discount.kind;
+    discountValue.value = copy.discount.value;
+    discountLabel.value = copy.discount.label;
+  }
+  operationId = next;
+  source.value = { id, tag: orderTag(old.number) };
+  changes.value = notesOfChange;
+  if (!wide.matches) sheet.value = true;
 }
 watch(
   () => calculation.value.total,
@@ -569,11 +651,16 @@ async function submit() {
   submitError.value = "";
   try {
     const order = input();
+    if (source.value && !attempted && (await findPosOrder(operationId)))
+      throw new Error(
+        "Order lama sudah dibuat ulang di tempat lain. Buka penggantinya dari detail order lama.",
+      );
     attempted = true;
     const id = await createPosOrder(order, operationId);
     // Nota tidak menunggu stok dan pembagian kerja.
     void followUpOrder(id);
-    dropDraft();
+    // Draf keranjang lain tidak ikut terhapus oleh order pengganti.
+    if (!source.value || rawDraft() === ownDraft) dropDraft();
     confirmation.value = false;
     await router.push({
       path: `/orders/${id}`,
@@ -600,6 +687,8 @@ interface Draft {
   customerId: string;
   /** Ada bila order pernah dikirim, supaya pengulangan tidak menjadi order kedua. */
   operationId?: string;
+  /** Ada bila keranjangnya salinan order batal. */
+  source?: { id: string; tag: string };
 }
 const rawDraft = () => {
   try {
@@ -633,6 +722,7 @@ function saveDraft() {
     notes: notes.value,
     customerId: customer.value?.id || "",
     ...(attempted ? { operationId } : {}),
+    ...(source.value ? { source: source.value } : {}),
   };
   try {
     const raw = JSON.stringify(value);
@@ -650,10 +740,19 @@ async function openDraft() {
   if (!saved) return;
   draft.value = null;
   ownDraft = rawDraft();
+  // Draf lain tidak boleh memakai ID pengganti dari keranjang sebelumnya.
+  if (saved.source || source.value) {
+    operationId = saved.source
+      ? await replacementId(saved.source.id)
+      : crypto.randomUUID();
+    attempted = false;
+  }
   if (saved.operationId) {
     operationId = saved.operationId;
     attempted = true;
   }
+  source.value = saved.source;
+  if (!saved.source) changes.value = [];
   lines.value = saved.lines;
   notes.value = saved.notes;
   if (saved.customerId)
@@ -846,6 +945,14 @@ onMounted(async () => {
                 Buang
               </button>
             </p>
+            <div v-if="source" class="notice compact" role="status">
+              Pengganti order {{ source.tag }}, yang sudah dibatalkan. Periksa
+              isinya, lalu pilih status bayar. Uang dari order lama tidak ikut
+              pindah, jadi catat lagi yang Anda terima.
+              <ul v-if="changes.length" class="pos-changes">
+                <li v-for="change in changes" :key="change">{{ change }}</li>
+              </ul>
+            </div>
             <section class="pos-block">
               <button
                 type="button"

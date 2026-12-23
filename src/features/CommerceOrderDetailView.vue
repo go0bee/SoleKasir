@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { Timestamp } from "firebase/firestore";
 import {
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   cancelPosOrder,
   collectPosOrder,
   editPosOrder,
+  findPosOrder,
   getOpenShift,
   getPosOrder,
   listPosEvents,
@@ -60,7 +61,13 @@ import {
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import { cashSuggestions } from "../lib/counter-shortcuts";
 import { following, followUpOrder, printNow } from "../lib/order-aftercare";
+import {
+  canRecreate,
+  recreateReason,
+  replacementId,
+} from "../lib/order-recreate";
 import OrderLabels from "../components/OrderLabels.vue";
+import { orderTag } from "../lib/order-number";
 import ShippingSlip from "../components/ShippingSlip.vue";
 import { backoffice } from "../data/backoffice";
 import { memberActive, productOfLine } from "../domain/backoffice";
@@ -68,6 +75,7 @@ import type { Employee, FollowUp, Work } from "../domain/backoffice";
 import "../commerce-orders.css";
 
 const route = useRoute(),
+  router = useRouter(),
   session = useSession(),
   settings = useSettings(),
   task = useTask(),
@@ -105,7 +113,9 @@ const payment = reactive<PosPaymentInput>({
   refId: "",
 });
 const paymentError = ref(""),
-  actionDialog = ref<"done" | "processing" | "collect" | "cancel">(),
+  actionDialog = ref<
+    "done" | "processing" | "collect" | "cancel" | "recreate"
+  >(),
   reason = ref("");
 const actionId = computed(() => String(route.params.id));
 const canCollect = computed(
@@ -327,10 +337,27 @@ async function loadTrack() {
     if (id === actionId.value) trackError.value = errorText(error);
   }
 }
+// Order pengganti dari "Batalkan dan buat ulang". undefined: belum diketahui.
+const replacement = ref<PosOrder | null>();
+async function loadReplacement() {
+  const id = actionId.value;
+  replacement.value = undefined;
+  if (!order.value?.cancelled) return;
+  try {
+    const found = await findPosOrder(await replacementId(id));
+    if (id === actionId.value) replacement.value = found;
+  } catch (error) {
+    mutation.error.value = errorText(error);
+  }
+}
 async function load() {
   await task.run(fetchOrder);
   if (order.value)
-    await Promise.all([loadWork(actionId.value), loadTrack()]);
+    await Promise.all([
+      loadWork(actionId.value),
+      loadTrack(),
+      loadReplacement(),
+    ]);
 }
 function openPayment(kind: PosPaymentInput["kind"]) {
   Object.assign(payment, {
@@ -435,7 +462,7 @@ async function savePayment() {
     await load();
   }
 }
-function confirmAction(action: "done" | "processing" | "collect" | "cancel") {
+function confirmAction(action: NonNullable<typeof actionDialog.value>) {
   actionDialog.value = action;
   reason.value = "";
   mutation.error.value = "";
@@ -445,9 +472,15 @@ async function commitAction() {
   const action = actionDialog.value;
   const result = await mutation.run(async () => {
     if (actionDialog.value === "collect") await collectPosOrder(actionId.value);
-    else if (actionDialog.value === "cancel") {
+    else if (action === "cancel" || action === "recreate") {
       if (!reason.value.trim()) throw new Error("Isi alasan pembatalan.");
-      await cancelPosOrder(actionId.value, reason.value.trim());
+      await cancelPosOrder(
+        actionId.value,
+        action === "cancel"
+          ? reason.value.trim()
+          : recreateReason(reason.value, await replacementId(actionId.value)),
+        true,
+      );
     } else {
       if (actionDialog.value === "processing" && !reason.value.trim())
         throw new Error("Isi alasan mengembalikan order ke Diproses.");
@@ -461,6 +494,9 @@ async function commitAction() {
   }, "Status order sudah diubah.");
   if (result) {
     actionDialog.value = undefined;
+    // Layar kasir mengembalikan stok dan poin order ini sebelum mengisi salinannya.
+    if (action === "recreate")
+      return router.push(`/orders/new?salin=${actionId.value}`);
     if (action) await runAftercare(action);
     await load();
   }
@@ -1129,7 +1165,10 @@ const stage = computed(() =>
                   >
                 </li>
               </ul>
-              <div v-if="session.owner && !order.cancelled" class="co-actions">
+              <div
+                v-if="session.owner && (!order.cancelled || order.paid > 0)"
+                class="co-actions"
+              >
                 <button
                   class="button secondary"
                   type="button"
@@ -1250,12 +1289,51 @@ const stage = computed(() =>
                 >
                   Batalkan order
                 </button>
+                <button
+                  v-if="canRecreate(order)"
+                  type="button"
+                  class="text-link danger-text"
+                  :disabled="
+                    mutation.busy.value ||
+                    recording ||
+                    !session.online ||
+                    order.paid > 0
+                  "
+                  @click="confirmAction('recreate')"
+                >
+                  Batalkan dan buat ulang
+                </button>
                 <p v-if="order.paid > 0" class="co-note">
                   Kembalikan atau koreksi pembayaran sebelum membatalkan order.
+                  Untuk order pengganti, uangnya dicatat lagi di sana.
                 </p></template
               ></template
             >
-            <p v-else class="notice compact">Order dibatalkan.</p>
+            <template v-else>
+              <p class="notice compact">Order dibatalkan.</p>
+              <RouterLink
+                v-if="replacement"
+                :to="'/orders/' + replacement.id"
+                class="button secondary"
+                >Buka penggantinya, {{ orderTag(replacement.number) }}</RouterLink
+              >
+              <p v-else-if="order.paid > 0" class="co-note">
+                Order ini masih menyimpan {{ rupiah(order.paid) }}.
+                {{
+                  session.owner
+                    ? "Catat refund atau koreksinya di Riwayat pembayaran."
+                    : "Minta pemilik toko mencatat refundnya."
+                }}
+              </p>
+              <RouterLink
+                v-else-if="
+                  replacement === null && session.owner && canRecreate(order)
+                "
+                :to="'/orders/new?salin=' + order.id"
+                class="button secondary"
+                >Buat ulang order ini</RouterLink
+              >
+            </template>
           </aside>
         </div>
       </template></AsyncState>
@@ -1540,7 +1618,9 @@ const stage = computed(() =>
                 ? "Kembalikan ke Diproses?"
                 : actionDialog === "collect"
                   ? "Konfirmasi pengambilan"
-                  : "Batalkan order?"
+                  : actionDialog === "recreate"
+                    ? "Batalkan dan buat ulang?"
+                    : "Batalkan order?"
           }}
         </h2>
         <p>
@@ -1551,11 +1631,18 @@ const stage = computed(() =>
                 ? "Pastikan barang sudah diserahkan dan tagihan telah lunas."
                 : actionDialog === "cancel"
                   ? "Order yang dibatalkan tetap tersimpan untuk riwayat usaha."
+                  : actionDialog === "recreate"
+                    ? "Order ini dibatalkan dan tetap tersimpan. Isinya dibuka di layar kasir untuk dibetulkan, dengan harga dan promo yang berlaku hari ini. Kalau berhenti di tengah jalan, lanjutkan kapan saja dari halaman ini."
                   : "Perubahan progres dan alasannya akan dicatat dalam aktivitas order."
           }}
         </p>
-        <label v-if="actionDialog === 'cancel' || actionDialog === 'processing'"
-          >Alasan<textarea v-model="reason" maxlength="1000" />
+        <label
+          v-if="
+            actionDialog === 'cancel' ||
+            actionDialog === 'recreate' ||
+            actionDialog === 'processing'
+          "
+          >Alasan<textarea v-model="reason" maxlength="900" />
         </label>
         <p
           v-if="actionDialog === 'collect' && !canCollect"

@@ -10,6 +10,7 @@ import { createBackofficeOperations } from '../src/data/backoffice';
 import { emptyDiscount } from '../src/domain/commerce';
 import type { PosOrderInput } from '../src/domain/commerce';
 import { buildSlips, emptySalary, productLineId } from '../src/domain/backoffice';
+import { recreateNotes, recreateReason, replacementId } from '../src/lib/order-recreate';
 let env: RulesTestEnvironment;
 const ctx = (uid: string) => ({ db: database(env, uid), storeId: 'main', uid, role: uid === 'owner' ? 'owner' as const : 'kasir' as const });
 const shop = (uid = 'owner') => createCommerceOperations(ctx(uid)), office = (uid = 'owner') => createBackofficeOperations(ctx(uid));
@@ -236,5 +237,24 @@ describe('modul pengelolaan', () => {
       await updateDoc(at('kasir', 'e'), { stock: false }); await assertFails(updateDoc(at('kasir', 'e'), { stock: true }));
       await expect(order('g', { workers: ['dimas', 'dimas'] }, 'kasir')).rejects.toThrow();
     });
+  });
+  it('batalkan dan buat ulang: uang, stok, poin, dan nilai order tidak hilang atau terhitung dua kali', async () => {
+    const old = '9b7d0a11-1111-4222-8333-444455556666', id = await replacementId(old), today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    await office().saveStockItem({ kind: 'material', name: 'Cairan', unit: 'ml', minimum: 0, active: true }, 'cairan'); await office().moveStock('cairan', 100, 'restock', 'Beli', 'isi'); await office().saveRecipe('clean', [{ stockId: 'cairan', quantity: 20 }]);
+    await office().savePointSettings({ active: true, spend: 10000, value: 500 }); await order('awal'); await close('awal'); await office().earnPoints('awal');
+    await order(old, { points: 4, discountInput: { kind: 'fixed', value: 2000, label: 'Tukar 4 poin', promotionId: '' }, initialPayment: 50000, tendered: 50000, workers: [''] }, 'kasir'); await office('kasir').followUp(old);
+    const stock = async () => (await office().listStock()).find((entry) => entry.id === 'cairan')!.quantity; expect(await stock()).toBe(60);
+    // Masih ada uang di order: tidak bisa dibatalkan lewat jalur ini. Kasir tidak pernah bisa.
+    await expect(shop().cancelPosOrder(old, 'Salah barang', true)).rejects.toThrow('Kembalikan'); await expect(shop('kasir').cancelPosOrder(old, 'Salah barang', true)).rejects.toThrow('pemilik');
+    await shop().recordPosPayment(old, { kind: 'refund', amount: 50000, method: 'qris', tendered: 50000, reason: 'Salah barang', refId: '' }, 'kembali');
+    await shop().cancelPosOrder(old, recreateReason('Salah barang', id), true);
+    // Berhenti di tengah lalu dilanjutkan dari perangkat lain: pengembalian diulang tanpa efek ganda.
+    expect(await shop().findPosOrder(id)).toBeNull(); await office().restoreOrder(old); await office().restoreOrder(old);
+    expect(await stock()).toBe(100); expect(await office().getPoints('alya')).toMatchObject({ balance: 10, redeemed: 0 });
+    const saved = await shop().getPosOrder(old), next = { notes: recreateNotes(saved), lines: [{ ...base.lines[0]!, id: 'baru', quantity: 1 }], initialPayment: 50000, tendered: 50000, workers: [''] };
+    const both = await Promise.allSettled([order(id, next), order(id, next)]); expect(both.some((entry) => entry.status === 'fulfilled')).toBe(true); await order(id, next); await office().followUp(id); await office().followUp(id);
+    const made = (await shop().findPosOrder(id))!; expect(made).toMatchObject({ total: 50000, paid: 50000, balance: 0, version: 1, notes: 'Pengganti order ' + saved.number }); expect(await stock()).toBe(80);
+    const report = await shop().getPosReport(today, today); expect(report).toMatchObject({ orderCount: 2, orderValue: 150000, receipts: 200000, refunds: 50000, net: 150000 });
+    expect((await shop().listPosEvents(old)).find((entry) => entry.kind === 'cancel')!.reason).toContain(id.slice(0, 8).toUpperCase());
   });
 });

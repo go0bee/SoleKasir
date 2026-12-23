@@ -487,6 +487,13 @@ export function createCommerceOperations(ctx: Context) {
     if (!snap.exists()) throw new Error("Order tidak ditemukan.");
     return { id: snap.id, ...snap.data() } as PosOrder;
   }
+  async function findPosOrder(id: string) {
+    guard();
+    const snap = await getDocFromServer(ref(`posOrders/${identifier(id)}`));
+    return snap.exists()
+      ? ({ id: snap.id, ...snap.data() } as PosOrder)
+      : null;
+  }
   async function listPosOrders(
     filters: PosOrderFilters = {},
     cursor?: unknown,
@@ -769,8 +776,13 @@ export function createCommerceOperations(ctx: Context) {
         throw new Error("Order harus selesai dan lunas sebelum diambil.");
       return { collected: true };
     });
-  const cancelPosOrder = (id: string, reason: string) =>
-    mutate(id, "cancel", reason, () => {
+  /** `settled`: tolak bila masih ada uang di order, dibaca dalam transaksi yang sama. */
+  const cancelPosOrder = (id: string, reason: string, settled = false) =>
+    mutate(id, "cancel", reason, (o) => {
+      if (settled && o.paid > 0)
+        throw new Error(
+          "Kembalikan atau koreksi pembayaran sebelum membatalkan order.",
+        );
       if (!reason.trim()) throw new Error("Alasan pembatalan wajib diisi.");
       return { cancelled: true };
     });
@@ -1123,6 +1135,7 @@ export function createCommerceOperations(ctx: Context) {
     savePromotion,
     createPosOrder,
     getPosOrder,
+    findPosOrder,
     listPosOrders,
     searchPosOrders,
     listWaitingOrders,
@@ -1170,6 +1183,8 @@ export const createPosOrder: Operations["createPosOrder"] = (...args) =>
   operations().createPosOrder(...args);
 export const getPosOrder: Operations["getPosOrder"] = (...args) =>
   operations().getPosOrder(...args);
+export const findPosOrder: Operations["findPosOrder"] = (...args) =>
+  operations().findPosOrder(...args);
 export const listPosOrders: Operations["listPosOrders"] = (...args) =>
   operations().listPosOrders(...args);
 export const recordPosPayment: Operations["recordPosPayment"] = (...args) =>

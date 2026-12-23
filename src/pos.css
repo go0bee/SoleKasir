@@ -744,3 +744,8 @@
   font-size: 15px;
   font-weight: 500;
 }
+/* Yang berbeda dari order lama saat dibuat ulang. */
+.pos-changes {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
