@@ -2,9 +2,8 @@
 // Ilustrasi nota dengan data contoh, dipakai di halaman publik.
 import { Check } from "lucide-vue-next";
 const stages = [
-  { label: "Diterima", hint: "Nota dibuat, DP dicatat" },
-  { label: "Diproses", hint: "Dikerjakan di outlet" },
-  { label: "Selesai", hint: "Siap diambil" },
+  { label: "Diproses", hint: "Barang diterima, DP dicatat" },
+  { label: "Selesai", hint: "Tinggal kabari pelanggan" },
   { label: "Diambil", hint: "Lunas dan diserahkan" },
 ];
 </script>
@@ -13,7 +12,7 @@ const stages = [
     <div class="nota-head">
       <div>
         <span>Outlet utama</span>
-        <strong class="nota-mono">SK-001</strong>
+        <strong class="nota-mono">SK-261224-4F8A1C2E</strong>
       </div>
       <span class="badge neutral">Data contoh</span>
     </div>
@@ -31,8 +30,8 @@ const stages = [
       <span>Sisa tagihan</span><span class="nota-mono">Rp 60.000</span>
     </div>
     <ol class="nota-stages">
-      <li v-for="(stage, index) in stages" :key="stage.label" :class="{ done: index < 2, now: index === 2 }">
-        <i><Check v-if="index < 2" :size="13" /></i>
+      <li v-for="(stage, index) in stages" :key="stage.label" :class="{ done: index < 1, now: index === 1 }">
+        <i><Check v-if="index < 1" :size="13" /></i>
         <div><strong>{{ stage.label }}</strong><span>{{ stage.hint }}</span></div>
       </li>
     </ol>
@@ -59,7 +58,7 @@ const stages = [
 .nota-head div > span,
 .nota-row div > span,
 .nota-stages span { display: block; color: var(--muted-foreground); font-size: 13px; }
-.nota-head strong { font-size: 19px; letter-spacing: -0.02em; }
+.nota-head strong { font-size: 17px; letter-spacing: -0.02em; }
 .nota-total { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px; padding: 16px 0; border-bottom: 1px dashed var(--line); color: var(--muted-foreground); }
 .nota-total .nota-mono { text-align: right; }
 .nota-total strong { color: var(--foreground); font-size: 22px; letter-spacing: -0.03em; }

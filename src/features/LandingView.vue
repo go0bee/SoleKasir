@@ -1,29 +1,37 @@
 <script setup lang="ts">
-import { ArrowRight, Boxes, Check, ChevronDown, Footprints, Gift, IdCard, Layers, MessageCircle, Printer, ReceiptText, ShieldCheck, Store, Users, Wallet } from 'lucide-vue-next'
+import { ArrowRight, Boxes, Check, ChevronDown, Clock, Footprints, Gift, IdCard, Layers, MessageCircle, Printer, ReceiptText, RefreshCw, ShieldCheck, Store, Users, Wallet } from 'lucide-vue-next'
 import NotaPreview from '../components/NotaPreview.vue'
 
 const questions = [
-  { q: 'SoleKasir cocok untuk usaha apa?', a: 'SoleKasir membantu usaha jasa seperti perawatan sepatu, laundry, reparasi, dan usaha dengan penjualan produk tambahan. Kelola layanan, bundling, pelanggan, pembayaran manual, outlet, dan shift dalam satu ruang kerja.' },
+  { q: 'SoleKasir cocok untuk usaha apa?', a: 'Usaha yang menerima barang, mengerjakannya, lalu menyerahkannya kembali: cuci sepatu, laundry, reparasi, dan sejenisnya. Produk tambahan juga bisa dijual di nota yang sama.' },
   { q: 'Apakah langsung bisa digunakan setelah daftar?', a: 'Setelah membuat akun dan mengisi data usaha, permohonan Anda diperiksa pengelola SoleKasir. Akses toko dibuka setelah konfirmasi langganan dan persetujuan. Biaya serta masa langganan dikonfirmasi dengan pengelola.' },
-  { q: 'Bagaimana cara mengirim invoice ke pelanggan?', a: 'Unduh nota sebagai PNG atau PDF untuk dikirim melalui chat, atau cetak melalui dialog printer perangkat. Pengiriman WhatsApp dilakukan secara manual.' },
-  { q: 'Bisa dibuka dari HP dan laptop?', a: 'Bisa. Gunakan browser di HP, tablet, atau laptop. Koneksi internet diperlukan untuk menyimpan order, pembayaran, dan perubahan data.' },
-  { q: 'Apakah pemilik dan kasir punya akses berbeda?', a: 'Ya. Kasir menangani kegiatan operasional toko, sementara pemilik dapat mengelola layanan, pengaturan toko, dan laporan. Akses mengikuti peran akun masing-masing.' },
+  { q: 'Bagaimana cara mengirim invoice ke pelanggan?', a: 'Unduh nota sebagai PNG atau PDF, atau buat tautan yang berlaku 3 hari. Untuk status pengerjaan ada tautan lain, yang bisa dibuka pelanggan selama 90 hari. Pesan WhatsApp sudah disiapkan, tetapi Anda yang mengirimnya.' },
+  { q: 'Bisa dibuka dari HP dan laptop?', a: 'Bisa, lewat browser. Order dan pembayaran hanya tersimpan saat ada internet.' },
+  { q: 'Apakah pemilik dan kasir punya akses berbeda?', a: 'Ya. Kasir mengurus transaksi; laporan, katalog, dan pengaturan khusus pemilik. Pemilik mengundang kasir lewat tautan, lalu menyetujuinya sebelum akses terbuka.' },
+  { q: 'Apa yang terjadi saat aplikasinya diperbarui?', a: 'Muncul tombol Perbarui dan Anda memilih waktunya. Keranjang disimpan sebagai draf. Jadwal, pengantaran, diskon, dan pembayaran perlu diisi ulang.' },
+  { q: 'Bagaimana kalau order terlanjur salah?', a: 'Jadwal, alamat, dan catatan bisa langsung diubah. Kalau barang atau harganya yang salah, pemilik membatalkan order itu dan membuatnya ulang dari isi yang sama. Uang yang sudah masuk dikembalikan dulu di catatan, jadi tidak terhitung dua kali.' },
+  { q: 'Apakah SoleKasir memproses pembayaran?', a: 'Tidak. SoleKasir mencatat uang yang Anda terima. Periksa sendiri transfer atau QRIS yang masuk.' },
+  { q: 'Bisa pindah dari aplikasi lain?', a: 'Belum ada fitur impor. Layanan dan pelanggan diisi di SoleKasir.' },
+  { q: 'Bisakah saya mengambil data saya?', a: 'Bisa. Pemilik dapat mengunduh order, laporan, pengeluaran, dan pelanggan sebagai CSV selama langganan aktif.' },
 ]
 const features = [
-  { icon: Wallet, title: 'DP, pelunasan, dan sisa tagihan', text: 'Setiap pembayaran tercatat pada ordernya. Tim langsung tahu mana yang sudah lunas dan mana yang belum.' },
-  { icon: ReceiptText, title: 'Nota digital', text: 'Simpan nota sebagai PNG atau PDF, atau bagikan tautannya ke pelanggan.' },
-  { icon: Printer, title: 'Cetak 58 mm, 80 mm, atau A4', text: 'Cetak dari dialog printer perangkat, dengan jumlah salinan yang Anda atur.' },
-  { icon: Users, title: 'Pelanggan dan riwayatnya', text: 'Kontak, alamat, label khusus, dan semua order pelanggan dalam satu halaman.' },
-  { icon: Store, title: 'Banyak outlet dan drop point', text: 'Pisahkan order, uang laci, dan laporan untuk setiap lokasi.' },
-  { icon: Boxes, title: 'Stok bahan yang berkurang sendiri', text: 'Tentukan takaran tiap layanan. Sabun dan cat terpotong saat order disimpan.' },
+  { icon: Layers, title: 'Satu barang, beberapa layanan', text: 'Pilih layanan, paket, atau produk dari katalog. Harganya masih bisa disesuaikan.' },
+  { icon: MessageCircle, title: 'Kabari pelanggan lewat WhatsApp', text: 'Pesan sudah disiapkan, lengkap dengan tautan untuk melihat ordernya masih dikerjakan atau sudah selesai. Anda periksa, lalu kirim sendiri.' },
+  { icon: Clock, title: 'Shift dan uang laci', text: 'Isi saldo awal, hitung uang saat tutup, dan lihat selisihnya.' },
+  { icon: Wallet, title: 'DP, pelunasan, dan sisa tagihan', text: 'Setiap pembayaran tercatat pada ordernya. Koreksi dan refund dicatat terpisah dengan alasan.' },
+  { icon: ReceiptText, title: 'Nota digital', text: 'Simpan nota sebagai PNG atau PDF, atau bagikan tautan yang berlaku 3 hari. Nomor ordernya pendek dan mudah dicari.' },
+  { icon: Printer, title: 'Cetak 58 mm, 72 mm, 80 mm, atau A4', text: 'Cetak nota, label barang, dan resi antar lewat dialog printer perangkat. Ada uji cetak untuk mencoba printer Anda dulu.' },
+  { icon: Users, title: 'Pelanggan dan riwayatnya', text: 'Kontak, alamat, label, riwayat order, dan sisa tagihan setiap pelanggan.' },
+  { icon: Store, title: 'Banyak outlet dan drop point', text: 'Pisahkan order, uang laci, dan laporan untuk setiap outlet.' },
+  { icon: Boxes, title: 'Stok bahan yang berkurang sendiri', text: 'Tentukan takaran tiap layanan. Sabun dan cat terpotong setelah order disimpan.' },
   { icon: IdCard, title: 'Tugas, komisi, dan gaji', text: 'Bagikan barang ke teknisi. Komisinya terkumpul sampai slip gaji akhir bulan.' },
-  { icon: Gift, title: 'Member dan poin', text: 'Jual paket member atau beri poin supaya pelanggan datang lagi.' },
-  { icon: ShieldCheck, title: 'Akses pemilik dan kasir', text: 'Kasir mengurus transaksi. Laporan, katalog, dan pengaturan khusus pemilik.' },
+  { icon: Gift, title: 'Member dan poin', text: 'Jual paket member dengan potongan, atau beri poin yang bisa ditukar.' },
+  { icon: ShieldCheck, title: 'Akses pemilik dan kasir', text: 'Undang kasir dari aplikasi dan setujui sebelum aksesnya terbuka. Laporan, katalog, dan pengaturan tetap khusus pemilik.' },
 ]
 const steps = [
   { title: 'Daftarkan usaha', text: 'Buat akun, lalu isi data pemilik, nama usaha, dan kontak yang bisa dihubungi.' },
   { title: 'Konfirmasi langganan', text: 'Pengelola memeriksa permohonan dan mengonfirmasi biaya serta masa langganan.' },
-  { title: 'Mulai terima order', text: 'Setelah disetujui, isi katalog layanan dan buat nota pertama Anda.' },
+  { title: 'Mulai terima order', text: 'Setelah disetujui, tambah outlet dan layanan, buka shift, lalu buat nota pertama Anda.' },
 ]
 </script>
 
@@ -42,8 +50,8 @@ const steps = [
       <section class="landing-hero on-brand" aria-labelledby="landing-title">
         <div class="landing-width">
           <div class="landing-hero-copy">
-            <h1 id="landing-title">Kasir untuk usaha cuci sepatu dan jasa perawatan.</h1>
-            <p>Catat barang yang masuk, pantau pengerjaannya, dan terima pembayaran sampai lunas. Semuanya di satu nota.</p>
+            <h1 id="landing-title">Kasir yang alurnya tetap pendek.</h1>
+            <p>Untuk cuci sepatu, laundry, dan reparasi. Terima barang, kerjakan, terima sisa bayarnya, lalu serahkan.</p>
             <div class="landing-actions"><RouterLink to="/signup" class="button">Daftarkan usaha<ArrowRight :size="18" /></RouterLink><a href="#fitur" class="button secondary">Lihat fitur</a></div>
             <p class="landing-activation"><ShieldCheck :size="17" />Akses dibuka setelah langganan dikonfirmasi pengelola.</p>
           </div>
@@ -51,23 +59,30 @@ const steps = [
         </div>
       </section>
 
+      <section class="landing-section landing-problem" aria-labelledby="landing-problem-title">
+        <div class="landing-width">
+          <h2 id="landing-problem-title">Saat toko ramai, tidak ada waktu belajar ulang.</h2>
+          <p>Aplikasi kasir sering bertambah menu sampai membuat satu nota butuh banyak langkah. Lalu tampilannya berubah tepat ketika antrean panjang. SoleKasir menjaga satu jalur kerja yang sama, dan pembaruan tidak memotong order yang sedang Anda ketik.</p>
+        </div>
+      </section>
+
       <section id="fitur" class="landing-section" aria-labelledby="landing-features-title">
         <div class="landing-width">
-          <h2 id="landing-features-title">Yang dibutuhkan meja kasir Anda setiap hari.</h2>
+          <h2 id="landing-features-title">Satu jalur kerja, dari terima sampai serah.</h2>
           <div class="landing-leads">
             <article>
-              <span class="landing-icon"><Layers :size="24" /></span>
-              <h3>Satu barang, beberapa layanan</h3>
-              <p>Pilih layanan dari katalog, pakai paket, atau tambahkan produk. Harga dihitung per unit dan masih bisa disesuaikan.</p>
-              <ul class="landing-chips" aria-label="Contoh layanan">
-                <li class="on"><Check :size="15" />Cuci mendalam</li><li class="on"><Check :size="15" />Perbaikan ringan</li><li>Cuci cepat</li><li>Putihkan sol</li>
+              <span class="landing-icon"><ReceiptText :size="24" /></span>
+              <h3>Nota langsung terbuka</h3>
+              <p>Simpan order, dan notanya langsung tampil. Stok dan pembagian tugas dicatat sesudahnya. Kalau ada yang belum tercatat, ordernya ditandai supaya bisa dicoba lagi.</p>
+              <ul class="landing-chips" aria-label="Tahap order">
+                <li class="on"><Check :size="15" />Diproses</li><li>Selesai</li><li>Diambil</li>
               </ul>
             </article>
             <article>
-              <span class="landing-icon"><MessageCircle :size="24" /></span>
-              <h3>Kabari pelanggan lewat WhatsApp</h3>
-              <p>Pesan berisi nomor order dan sisa tagihan sudah disiapkan. Anda tinggal memeriksa, lalu mengirimnya sendiri.</p>
-              <p class="landing-bubble">Nota <b>SK-001</b><br />Total: Rp 100.000<br />Sisa: Rp 60.000<br />Status: Selesai</p>
+              <span class="landing-icon"><RefreshCw :size="24" /></span>
+              <h3>Pembaruan menunggu Anda</h3>
+              <p>Saat versi baru siap, muncul tombol Perbarui. Halaman tidak memuat ulang sendiri. Isi keranjang disimpan dulu sebagai draf, lalu dibuka lagi.</p>
+              <p class="landing-bubble"><b>Versi baru sudah siap.</b> Halaman akan dimuat ulang, jadi simpan dulu isian Anda.</p>
             </article>
           </div>
           <ul class="landing-features">
@@ -92,7 +107,7 @@ const steps = [
 
       <section class="landing-width" aria-labelledby="landing-final-title">
         <div class="landing-final on-brand">
-          <div><h2 id="landing-final-title">Tutup buku nota. Buka toko lebih tenang.</h2><p>Sudah punya akun? <RouterLink to="/login">Masuk ke toko</RouterLink></p></div>
+          <div><h2 id="landing-final-title">Mulai dari satu nota.</h2><p>Sudah punya akun? <RouterLink to="/login">Masuk ke toko</RouterLink></p></div>
           <RouterLink to="/signup" class="button">Daftarkan usaha<ArrowRight :size="18" /></RouterLink>
         </div>
       </section>
@@ -131,6 +146,8 @@ const steps = [
 .landing-nota { filter: drop-shadow(0 0 1px #00000059) drop-shadow(0 12px 20px #00000014); }
 
 .landing-section { padding-block: 92px; }
+.landing-problem { padding-bottom: 0; }
+.landing-problem p { max-width: 42em; margin-top: 18px; font-size: 17px; }
 .landing-leads { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px; }
 .landing-leads article { padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); box-shadow: var(--shadow); }
 .landing-leads h3 { margin: 22px 0 8px; font-size: 20px; letter-spacing: -0.02em; }
