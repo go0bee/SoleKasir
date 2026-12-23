@@ -2,6 +2,7 @@
 // Label kecil untuk ditempel di barang: satu per baris order.
 import type { PosOrder } from "../domain/commerce";
 import { dateTime } from "../domain/business";
+import { orderTag } from "../lib/order-number";
 defineProps<{ order: PosOrder }>();
 </script>
 <template>
@@ -15,7 +16,7 @@ defineProps<{ order: PosOrder }>();
     <p>{{ line.serviceNames.join(", ") }}</p>
     <p v-if="line.notes">{{ line.notes }}</p>
     <p>
-      {{ order.number.slice(0, 12) }} · {{ index + 1 }}/{{ order.lines.length }}
+      {{ orderTag(order.number) }} · {{ index + 1 }}/{{ order.lines.length }}
     </p>
     <p>Janji {{ dateTime(order.dueAt) }}</p>
   </article>

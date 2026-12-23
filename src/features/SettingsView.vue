@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { ref, inject, onMounted } from "vue";
+import { computed, ref, inject, onMounted } from "vue";
 import { Save, Store, MessageCircle, ClipboardList } from "lucide-vue-next";
 import { getSettings, saveSettings } from "../data/repository";
 import { defaultSettings, normalizePhone, settingsLimits } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask, reloadSettingsKey } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
+import { orderNumber, prefixPattern } from "../lib/order-number";
 const session = useSession(),
   form = ref({ ...defaultSettings }),
   task = useTask(),
   saveTask = useTask(),
   reload = inject(reloadSettingsKey);
+const prefix = computed(() => form.value.prefix.trim().toUpperCase()),
+  sample = computed(() =>
+    prefixPattern.test(prefix.value)
+      ? `Contoh nomor: ${orderNumber(prefix.value, "4f8a1c2e-")}.`
+      : "Isi 2 sampai 6 huruf atau angka, tanpa spasi.",
+  );
 async function load() {
   await task.run(async () => {
     form.value = await getSettings();
@@ -21,8 +28,9 @@ async function save() {
     await saveSettings({
       ...form.value,
       phone: normalizePhone(form.value.phone),
-      prefix: form.value.prefix.toUpperCase(),
+      prefix: prefix.value,
     });
+    form.value.prefix = prefix.value;
     return true;
   }, "Pengaturan toko tersimpan.");
   if (result && reload) await reload();
@@ -68,8 +76,21 @@ onMounted(load);
             >Jam operasional<input
               v-model="form.hours"
               :maxlength="settingsLimits.hours[0]"
-              placeholder="09.00–18.00 WIB"
-          /></label>
+              placeholder="09.00–18.00 WIB" /></label
+          ><label
+            >Awalan nomor order<input
+              v-model="form.prefix"
+              required
+              minlength="2"
+              maxlength="6"
+              autocapitalize="characters"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="prefix-help"
+            /><small id="prefix-help" class="field-help"
+              >{{ sample }} Hanya untuk order baru; nomor lama tetap.</small
+            ></label
+          >
         </div>
       </section>
       <section class="panel form-panel">

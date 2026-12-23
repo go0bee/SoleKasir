@@ -14,6 +14,7 @@ import {
   getAggregateFromServer,
   count,
   sum,
+  documentId,
 } from "firebase/firestore";
 import type {
   Firestore,
@@ -57,6 +58,7 @@ import { dayRange, dateKey } from "../domain/business";
 import { db, storeId } from "../lib/firebase";
 import { useSession } from "../stores/session";
 import { trackWriter } from "./order-tracks";
+import { orderNumber, orderSearch } from "../lib/order-number";
 export function createCommerceOperations(ctx: Context) {
   const ref = (p: string) => doc(ctx.db, `stores/${ctx.storeId}/${p}`),
     col = (p: string) => collection(ctx.db, `stores/${ctx.storeId}/${p}`);
@@ -361,6 +363,7 @@ export function createCommerceOperations(ctx: Context) {
             )
               throw new Error("Poin pelanggan tidak cukup atau sudah berubah.");
           }
+          const prefix = (await tx.get(ref("settings/general"))).data()?.prefix;
           const timestamp = serverTimestamp();
           if (balance) {
             const moveId = `${operationId}-tukar`;
@@ -382,7 +385,7 @@ export function createCommerceOperations(ctx: Context) {
             });
           }
           tx.set(ref(`posOrders/${operationId}`), {
-            number: "POS-" + operationId.toUpperCase(),
+            number: orderNumber(prefix, operationId),
             customerId: input.customer.id,
             customerName: customer.name,
             customerPhone: customer.phone,
@@ -527,17 +530,27 @@ export function createCommerceOperations(ctx: Context) {
       hasMore: snap.size > 25,
     };
   }
-  /** Nomor order dari awal, atau semua order milik pelanggan yang cocok. */
+  /** Nomor order dari awal, kode pendeknya, atau semua order milik pelanggan yang cocok. */
   async function searchPosOrders(text: string, customerIds: string[]) {
     guard();
-    const number = text.trim().toUpperCase();
+    const { number, code } = orderSearch(text);
     const queries = [
-      ...(number.startsWith("POS-")
+      ...(number
         ? [
             query(
               col("posOrders"),
               where("number", ">=", number),
               where("number", "<=", number + "\uf8ff"),
+              limit(25),
+            ),
+          ]
+        : []),
+      ...(code
+        ? [
+            query(
+              col("posOrders"),
+              where(documentId(), ">=", code),
+              where(documentId(), "<=", code + "\uf8ff"),
               limit(25),
             ),
           ]
@@ -554,9 +567,12 @@ export function createCommerceOperations(ctx: Context) {
         ),
     ];
     const pages = await Promise.all(queries.map((q) => getDocsFromServer(q)));
-    return pages
-      .flatMap((page) => page.docs)
-      .map((d) => ({ id: d.id, ...d.data() }) as PosOrder)
+    const found = new Map(
+      pages
+        .flatMap((page) => page.docs)
+        .map((d) => [d.id, { id: d.id, ...d.data() } as PosOrder]),
+    );
+    return [...found.values()]
       .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
   }
   /** Order terbuka yang masuk lebih dari sekian hari lalu, terlama dulu. */

@@ -23,6 +23,7 @@ import { csv, dateKey, dateTime, rupiah } from "../domain/business";
 import { backoffice } from "../data/backoffice";
 import { waitingDays } from "../domain/backoffice";
 import { following, printNow } from "../lib/order-aftercare";
+import { orderSearch } from "../lib/order-number";
 import {
   posStatusLabel,
 } from "../lib/commerce-order-presentation";
@@ -60,7 +61,9 @@ const search = ref(""),
   printing = ref<PosOrder[]>([]),
   printTask = useTask();
 async function findOrders(text: string) {
-  const customers = /^pos-/i.test(text) ? [] : (await listCustomers(text)).rows;
+  const customers = orderSearch(text).customers
+    ? (await listCustomers(text)).rows
+    : [];
   return searchPosOrders(
     text,
     customers.map((customer) => customer.id),
@@ -258,7 +261,7 @@ onMounted(() => load());
         v-model="search"
         type="search"
         aria-label="Cari order"
-        placeholder="Nomor nota, nama, atau WhatsApp pelanggan"
+        placeholder="Nomor atau kode nota, nama, WhatsApp"
       /><button class="button secondary" :disabled="task.busy.value">
         Cari
       </button>

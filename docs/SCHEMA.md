@@ -6,7 +6,7 @@ Operasi kasir berada pada `stores/{storeId}`; toko lama `main`, toko signup `bus
 | --- | --- |
 | members/{authUid} | role owner/kasir, active bool, name, dan inviteId untuk kasir undangan. Owner dibuat pengelola saat approval; kasir dibuat sendiri lewat undangan dengan active false; owner hanya mengubah active milik kasir. Anggota lama tanpa inviteId tetap sah |
 | posStaffInvites/{token64hex} | name,employeeId (boleh kosong),storeName,status open/claimed/approved/rejected/revoked,claimedBy,claimedContact,claimedVerified,claimedAt,createdAt,createdBy,expiresAt ≤24 jam. Tulis owner; satu klaim oleh pemegang tautan yang sudah masuk |
-| settings/general | name≤160,address≤500,phone,hours≤160,terms≤3000,receivedTemplate≤2000,readyTemplate≤2000,prefix. Batas yang sama ada di `settingsLimits`. prefix wajib ada tetapi belum dipakai order baru |
+| settings/general | name≤160,address≤500,phone,hours≤160,terms≤3000,receivedTemplate≤2000,readyTemplate≤2000,prefix. Batas yang sama ada di `settingsLimits`. prefix (2–6 huruf besar atau angka) dipakai di nomor order baru |
 | services/{id} | name,price,days1–90,description,active. Nonaktif tanpa delete |
 | customers/{uuid} | name,nameLower,phone628…,notes,createdAt. Update identitas tanpa mengubah createdAt |
 | phones/{normalizedPhone} | customerId. Phone lock dibuat/pindah atomik dengan customer |
@@ -31,6 +31,8 @@ Range tambahan pada list order memakai arah DESCENDING mengikuti orderBy(created
 
 
 ## Order baru
+`posOrders/{id}`: `number` berbentuk `{prefix}-{YYMMDD}-{8 huruf pertama id}` untuk id UUID, atau `POS-{id}` dari aplikasi lama. Rules memeriksa bentuk dan kecocokan kode dengan id, bukan awalan atau tanggalnya. Nomor tidak pernah berubah. Kode pendek dicari lewat rentang ID dokumen, jadi tidak perlu indeks.
+
 `posOrders/{id}/events/{eventId}`: kind create/payment/refund/void/status/collect/cancel/edit, reason, paymentId, actor, createdAt, beforeVersion, afterVersion. Khusus kind `edit` ada `before` dan `after`, masing-masing berisi dueAt, notes, deliveryAddress. ID event = `operationId` dari klien, jadi pengiriman ulang tidak tercatat dua kali.
 
 `posFollowUps/{orderId}`: stock (boolean, true = stok belum selesai dipotong), workers[] (ID karyawan per baris, kosong bila belum dipilih), createdAt, createdBy. Dibuat dalam transaksi yang sama dengan order dan dihapus setelah stok dan petugas tercatat. Tidak ada tanda berarti tidak ada yang perlu disusulkan.
