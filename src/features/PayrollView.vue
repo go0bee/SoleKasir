@@ -258,7 +258,7 @@ onMounted(load);
             :disabled="saveTask.busy.value || !session.online"
             @click="store('draft')"
           >
-            Simpan draf</button
+            {{ saveTask.busy.value ? "Menyimpan…" : "Simpan draf" }}</button
           ><button
             v-if="saved?.status === 'draft'"
             class="button"

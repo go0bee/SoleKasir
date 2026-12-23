@@ -168,7 +168,7 @@ onMounted(load);
                 class="button"
                 :disabled="saveTask.busy.value || !session.online"
               >
-                Simpan aturan
+                {{ saveTask.busy.value ? "Menyimpan…" : "Simpan aturan" }}
               </button>
             </div>
           </form>

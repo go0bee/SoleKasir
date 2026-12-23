@@ -318,6 +318,7 @@ function active(to: string) {
           active: active(nav.to),
           'mobile-create': nav.to === '/orders/new',
         }"
+        :aria-current="active(nav.to) ? 'page' : undefined"
         ><span><component :is="nav.icon" :size="21" /></span
         ><small>{{ nav.label }}</small></RouterLink
       >

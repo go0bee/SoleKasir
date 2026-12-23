@@ -162,7 +162,7 @@ const steps = [
 
 .landing-final { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 44px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--background); }
 .landing-final p { margin-top: 10px; }
-.landing-final a:not(.button) { color: var(--foreground); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.landing-final a:not(.button) { color: var(--foreground); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; display: inline-block; padding-block: 12px; margin-block: -12px; }
 .landing-final .button { flex-shrink: 0; }
 .landing-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 40px; }
 .landing-footer nav { display: flex; gap: 24px; font-size: 14px; color: var(--muted-foreground); }

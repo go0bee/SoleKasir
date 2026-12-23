@@ -163,6 +163,13 @@ textarea:focus {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 35%, transparent);
 }
+/* Kotak centang tidak punya garis tepi sendiri, jadi fokusnya memakai garis luar. */
+input:is([type="checkbox"], [type="radio"]):focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
 h1,
 h2,
 h3,
@@ -232,6 +239,15 @@ textarea {
 }
 select {
   padding-right: 28px;
+}
+input:not([type="checkbox"]):not([type="radio"]):disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-color: var(--line);
+  cursor: not-allowed;
+  opacity: 1;
 }
 input[type="checkbox"] {
   width: 19px;
@@ -1084,6 +1100,10 @@ input[type="number"] {
 }
 .search-bar input:focus {
   box-shadow: none;
+}
+.search-bar:has(input:focus) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .search-bar .button {
   flex-shrink: 0;

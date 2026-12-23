@@ -192,6 +192,9 @@
 .co-match:last-child {
   border-bottom: 0;
 }
+.co-match:focus-visible {
+  outline-offset: -2px;
+}
 .co-match:hover {
   background: var(--muted);
 }
@@ -688,6 +691,9 @@
   position: absolute;
   inset: 0;
 }
+.co-order-link:focus-visible {
+  outline-offset: -2px;
+}
 .co-pick {
   z-index: 1;
 }
@@ -695,10 +701,15 @@
   .co-order {
     padding-left: 48px;
   }
+  /* Bidang sentuh 44px; kotaknya tetap di tempat yang sama. */
   .co-pick {
     position: absolute;
-    top: 18px;
-    left: 18px;
+    top: 5px;
+    left: 5px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
   }
 }
 .co-sort {

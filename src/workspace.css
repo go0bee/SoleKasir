@@ -107,6 +107,11 @@
   border-color: var(--primary);
   color: var(--primary-foreground);
 }
+/* Deretan bisa digeser dan memotong isi, jadi garis fokus menempel di tombol. */
+.ws-chips button:focus-visible,
+.pos-chips button:focus-visible {
+  outline-offset: 0;
+}
 .ws-chips i {
   width: 1px;
   flex-shrink: 0;
@@ -242,6 +247,15 @@
   border: 0;
   background: transparent;
   color: var(--primary);
+}
+/* Pembungkusnya memotong isi, jadi fokus digambar di dalam. */
+.ws-stepper:has(input:focus) {
+  border-color: var(--ring);
+  outline: 2px solid var(--ring);
+}
+.ws-stepper button:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--radius-pill);
 }
 .ws-stepper button:hover:not(:disabled) {
   background: var(--muted);

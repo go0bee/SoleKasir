@@ -98,7 +98,10 @@ button.nav-label {
 .topbar-account {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
+  min-width: 44px;
+  min-height: 44px;
 }
 .topbar-account strong,
 .topbar-account small {
