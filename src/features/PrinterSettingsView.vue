@@ -7,6 +7,7 @@ import {
   savePrinterPreferences,
 } from "../data/printer";
 import type { PrinterPreferences } from "../data/printer";
+import { paperFormats } from "../lib/commerce-order-presentation";
 import { getSettings } from "../data/repository";
 import { defaultSettings, dateKey } from "../domain/business";
 import type { Settings } from "../domain/types";
@@ -61,7 +62,11 @@ function testPrint() {
     printNode.append(page);
   }
   printStyle = document.createElement("style");
-  printStyle.textContent = `@media print { @page { size: ${form.format === "a4" ? "A4" : "auto"}; margin: ${form.format === "a4" ? "12mm" : "3mm"}; } body.cm-test-printing > .cm-print-only { width: ${form.format === "a4" ? "100%" : `calc(${form.format} - 6mm)`}; max-width: 100%; } body.cm-test-printing .cm-receipt { max-width: 100% !important; } }`;
+  const a4 = form.format === "a4",
+    // Nota 72 mm memakai seluruh lebar cetak, sama seperti di detail order.
+    full = form.format === "72mm",
+    width = a4 ? "100%" : full ? form.format : `calc(${form.format} - 6mm)`;
+  printStyle.textContent = `@media print { @page { size: ${a4 ? "A4" : "auto"}; margin: ${a4 ? "12mm" : full ? "0" : "3mm"}; } body.cm-test-printing > .cm-print-only { width: ${width}; margin-inline: ${full ? "auto" : "0"}; max-width: 100%; } body.cm-test-printing .cm-receipt { max-width: 100% !important; } body.cm-test-printing .cm-print-copy { padding: ${full ? "3mm" : "0"}; } }`;
   document.head.append(printStyle);
   document.body.append(printNode);
   document.body.classList.add("cm-test-printing");
@@ -115,10 +120,16 @@ onBeforeUnmount(cleanPrint);
                   v-model="form.format"
                   :disabled="!session.owner || saveTask.busy.value"
                 >
-                  <option value="58mm">Thermal 58 mm</option>
-                  <option value="80mm">Thermal 80 mm</option>
-                  <option value="a4">Kertas A4</option>
-                </select></label
+                  <option
+                    v-for="entry in paperFormats"
+                    :key="entry.value"
+                    :value="entry.value"
+                  >
+                    {{ entry.label }}
+                  </option></select
+                ><small class="field-help"
+                  >Pilih 72 mm bila sisi nota 80 mm terpotong.</small
+                ></label
               ><label class="span-2"
                 >Jumlah salinan<select
                   v-model.number="form.copies"
@@ -184,7 +195,7 @@ onBeforeUnmount(cleanPrint);
             <div
               ref="preview"
               class="cm-receipt"
-              :style="{ maxWidth: form.format === '58mm' ? '220px' : '290px' }"
+              :style="{ maxWidth: { '58mm': '220px', '72mm': '262px' }[form.format as string] || '290px' }"
             >
               <h2>{{ settings.name }}</h2>
               <p v-if="settings.address" class="cm-receipt-center">

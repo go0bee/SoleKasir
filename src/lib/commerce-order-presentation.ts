@@ -20,6 +20,30 @@ export function channelLabel(channel: string) {
     )[channel] || channel
   );
 }
+/** Daftar yang sama ada di firestore.rules. */
+export const paperFormats = [
+  { value: "58mm", label: "Thermal 58 mm" },
+  { value: "72mm", label: "Thermal 72 mm" },
+  { value: "80mm", label: "Thermal 80 mm" },
+  { value: "a4", label: "Kertas A4" },
+] as const;
+export type PaperFormat = (typeof paperFormats)[number]["value"];
+/** Ukuran dari versi aplikasi lain yang belum dikenal di sini dicetak 80 mm. */
+export const paperFormat = (value: unknown): PaperFormat =>
+  paperFormats.find((entry) => entry.value === value)?.value || "80mm";
+export const unitCount = (order: Pick<PosOrder, "lines">) =>
+  order.lines.reduce((sum, line) => sum + line.quantity, 0);
+/** Alasan resi belum bisa dicetak, atau kosong bila bisa. */
+export function slipProblem(
+  order: Pick<PosOrder, "channel" | "cancelled" | "deliveryAddress">,
+) {
+  if (order.channel !== "pickup_delivery")
+    return "Resi hanya untuk order antar jemput.";
+  if (order.cancelled) return "Order ini sudah dibatalkan.";
+  return order.deliveryAddress.trim()
+    ? ""
+    : "Alamat antar masih kosong. Isi dulu lewat Ubah jadwal, alamat, catatan.";
+}
 export function posStatusLabel(order: PosOrder) {
   return order.cancelled
     ? "Dibatalkan"

@@ -388,6 +388,7 @@
   padding: 18px;
   font-size: 12px;
 }
+.co-invoice-format-72mm,
 .co-invoice-format-80mm {
   max-width: 390px;
   padding: 22px;
@@ -449,31 +450,39 @@
 .co-invoice-format-58mm .co-invoice-footer {
   font-size: 10px;
 }
+.co-invoice-format-72mm,
 .co-invoice-format-80mm {
   font-size: 12px;
 }
+.co-invoice-format-72mm h1,
 .co-invoice-format-80mm h1 {
   font-size: 23px;
 }
+.co-invoice-format-72mm h2,
 .co-invoice-format-80mm h2 {
   font-size: 17px;
 }
+.co-invoice-format-72mm .co-grand,
 .co-invoice-format-80mm .co-grand {
   font-size: 17px;
 }
+.co-invoice-format-72mm .co-detail-line,
 .co-invoice-format-80mm .co-detail-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
 }
+.co-invoice-format-72mm .co-detail-line > strong,
 .co-invoice-format-80mm .co-detail-line > strong {
   white-space: nowrap;
   overflow-wrap: normal;
   text-align: right;
 }
+.co-invoice-format-72mm .co-summary-line,
 .co-invoice-format-80mm .co-summary-line {
   gap: 10px;
 }
+.co-invoice-format-72mm .co-summary-line > strong:last-child,
 .co-invoice-format-80mm .co-summary-line > strong:last-child {
   flex: 0 0 auto;
   max-width: none;
@@ -531,6 +540,9 @@
     gap: 14px;
   }
 }
+@page nota-72 {
+  margin: 0;
+}
 @media print {
   body:has(.co-print-area) * {
     visibility: hidden;
@@ -566,6 +578,15 @@
   }
   .co-invoice-format-58mm {
     max-width: 58mm;
+    padding: 3mm;
+  }
+  /* Lebar cetak printer 80 mm umumnya 72 mm, jadi tepi halaman dihilangkan. */
+  .co-invoice-format-72mm,
+  .co-slip-72mm {
+    page: nota-72;
+  }
+  .co-invoice-format-72mm {
+    max-width: 72mm;
     padding: 3mm;
   }
   .co-invoice-format-80mm {
@@ -696,6 +717,59 @@
 }
 .co-label strong {
   font-size: 16px;
+}
+.co-slip {
+  max-width: 100mm;
+  margin: 0 auto;
+  padding: 3mm;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.co-slip-58mm {
+  max-width: 58mm;
+}
+.co-slip-72mm {
+  max-width: 72mm;
+}
+.co-slip-80mm {
+  max-width: 80mm;
+}
+.co-slip header {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.co-slip-number {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.co-slip h2 {
+  font-size: 20px;
+}
+.co-slip-address,
+.co-slip-notes {
+  white-space: pre-line;
+}
+.co-slip-address {
+  font-size: 16px;
+}
+.co-slip dl {
+  display: grid;
+  gap: 4px;
+  padding-block: 8px;
+  border-block: 1px solid var(--border);
+}
+.co-slip dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.co-slip dd {
+  font-weight: 600;
+  text-align: right;
 }
 /* Seluruh baris membuka order; kotak pilih tetap di atas tautannya. */
 .co-order-link {

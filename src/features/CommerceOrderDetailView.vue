@@ -11,6 +11,7 @@ import {
   Printer,
   RefreshCw,
   Tag,
+  Truck,
   Wallet,
 } from "lucide-vue-next";
 import {
@@ -54,11 +55,13 @@ import {
   commerceInvoiceSnapshot,
   manualMethodLabel,
   posStatusLabel,
+  slipProblem,
 } from "../lib/commerce-order-presentation";
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import { cashSuggestions } from "../lib/counter-shortcuts";
 import { following, followUpOrder, printNow } from "../lib/order-aftercare";
 import OrderLabels from "../components/OrderLabels.vue";
+import ShippingSlip from "../components/ShippingSlip.vue";
 import { backoffice } from "../data/backoffice";
 import { memberActive, productOfLine } from "../domain/backoffice";
 import type { Employee, FollowUp, Work } from "../domain/backoffice";
@@ -152,7 +155,7 @@ const work = ref<Work[]>([]),
   employees = ref<Employee[]>([]),
   workTask = useTask(),
   aftercare = ref(""),
-  printLabels = ref(false);
+  printKind = ref<"nota" | "label" | "resi">("nota");
 // Tanda dari server: stok atau petugas order ini belum selesai dicatat.
 const pending = ref<FollowUp | null>(null),
   recording = computed(() => following.has(actionId.value));
@@ -569,16 +572,19 @@ async function exportInvoice(format: "png" | "pdf") {
     else await downloadInvoicePDF(snapshot);
   }, "Nota sudah diunduh.");
 }
-async function printInvoice(labels = false) {
+async function printInvoice(kind: "nota" | "label" | "resi" = "nota") {
   await exportTask.run(async () => {
     await fetchOrder();
     settings.value = await getSettings();
     printer.value = await getPrinterPreferences();
     showInvoice.value = true;
-    printLabels.value = labels;
+    // Alamat bisa baru saja dikosongkan atau order dibatalkan dari perangkat lain.
+    const problem = kind === "resi" ? slipProblem(order.value!) : "";
+    if (problem) throw new Error(problem);
+    printKind.value = kind;
     await nextTick();
     await printNow();
-    printLabels.value = false;
+    printKind.value = "nota";
   });
 }
 const receiptText = computed(() => {
@@ -687,7 +693,7 @@ watch(
       // Hapus penanda supaya muat ulang halaman tidak mencetak lagi.
       history.replaceState(history.state, "", route.path);
       if (nota && order.value) await printInvoice();
-      if (label && order.value) await printInvoice(true);
+      if (label && order.value) await printInvoice("label");
     });
   },
   { immediate: true },
@@ -830,9 +836,18 @@ const stage = computed(() =>
               type="button"
               class="button secondary"
               :disabled="exportTask.busy.value"
-              @click="printInvoice(true)"
+              @click="printInvoice('label')"
             >
               <Tag :size="17" />Cetak label</button
+            ><button
+              v-if="order.channel === 'pickup_delivery'"
+              type="button"
+              class="button secondary"
+              :disabled="exportTask.busy.value || !!slipProblem(order)"
+              :aria-describedby="slipProblem(order) ? 'co-slip-problem' : undefined"
+              @click="printInvoice('resi')"
+            >
+              <Truck :size="17" />Cetak resi</button
             ><button
               type="button"
               class="button secondary"
@@ -875,6 +890,13 @@ const stage = computed(() =>
           <p v-if="printerError" class="notice" role="alert">
             {{ printerError }}
           </p>
+          <p
+            v-if="order.channel === 'pickup_delivery' && slipProblem(order)"
+            id="co-slip-problem"
+            class="co-note"
+          >
+            Resi belum bisa dicetak. {{ slipProblem(order) }}
+          </p>
           <p class="co-note">
             Cetak melalui dialog perangkat. WhatsApp membuka pesan untuk Anda
             periksa dan kirim sendiri.
@@ -902,21 +924,28 @@ const stage = computed(() =>
           />
           <OrderInvoiceLink :order="order" :settings="settings" />
           <div class="co-print-area co-invoice-wrap">
-            <OrderLabels v-if="printLabels" :order="order" />
-            <div
-              v-for="copy in printer.copies"
-              :key="copy"
-              v-show="!printLabels"
-              class="co-print-copy"
-              :class="{ 'co-print-only': copy > 1 }"
-            >
-              <CommerceInvoice
-                :order="order"
-                :settings="settings"
-                :format="printer.format"
-                :show-terms="printer.showTerms"
-              />
-            </div>
+            <OrderLabels v-if="printKind === 'label'" :order="order" />
+            <ShippingSlip
+              v-else-if="printKind === 'resi'"
+              :order="order"
+              :settings="settings"
+              :format="printer.format"
+            />
+            <template v-else>
+              <div
+                v-for="copy in printer.copies"
+                :key="copy"
+                class="co-print-copy"
+                :class="{ 'co-print-only': copy > 1 }"
+              >
+                <CommerceInvoice
+                  :order="order"
+                  :settings="settings"
+                  :format="printer.format"
+                  :show-terms="printer.showTerms"
+                />
+              </div>
+            </template>
           </div>
         </section>
         <ol

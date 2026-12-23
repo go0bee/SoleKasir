@@ -318,7 +318,7 @@ function posShiftCash(s,id,a,b) {
    match /posCatalog/{id} { allow read: if staff(s); allow create,update: if owner(s)&&posCatalogShape(request.resource.data); }
    match /posLocations/{id} { allow read: if staff(s); allow create: if owner(s)&&posLocationShape(request.resource.data); allow update: if owner(s)&&posLocationShape(request.resource.data)&&(!exists(posDoc(s,'posActiveShifts',id))||(request.resource.data.active&&request.resource.data.kind=='outlet')); }
    match /posPromotions/{id} { allow read: if staff(s); allow create,update: if owner(s)&&posPromotionShape(request.resource.data); }
-   match /posSettings/printer { allow read: if staff(s); allow create,update: if owner(s)&&request.resource.data.keys().hasAll(['format','showTerms','copies'])&&request.resource.data.keys().hasOnly(['format','showTerms','copies'])&&request.resource.data.format in ['58mm','80mm','a4']&&request.resource.data.showTerms is bool&&request.resource.data.copies is int&&request.resource.data.copies>=1&&request.resource.data.copies<=3; }
+   match /posSettings/printer { allow read: if staff(s); allow create,update: if owner(s)&&request.resource.data.keys().hasAll(['format','showTerms','copies'])&&request.resource.data.keys().hasOnly(['format','showTerms','copies'])&&request.resource.data.format in ['58mm','72mm','80mm','a4']&&request.resource.data.showTerms is bool&&request.resource.data.copies is int&&request.resource.data.copies>=1&&request.resource.data.copies<=3; }
    match /posOrders/{id} {
     allow read: if staff(s);
     allow create: if staff(s)&&posInitial(s,id,request.resource.data);

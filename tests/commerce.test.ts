@@ -69,4 +69,9 @@ describe('general POS security and operations', () => {
         expect(await commerce('kasir').getCustomerSummary('alya')).toEqual({ orders: 2, value: 2000, balance: 600 }); expect(await commerce().getCustomerSummary('lain')).toEqual({ orders: 0, value: 0, balance: 0 });
         await expect(commerce('outsider').getCustomerSummary('alya')).rejects.toThrow();
     });
+    it('ukuran kertas: 72 mm sah untuk pemilik, kasir dan ukuran lain ditolak', async () => {
+        const save = (uid: string, format: string) => setDoc(doc(database(env, uid), 'stores/main/posSettings/printer'), { format, showTerms: true, copies: 1 });
+        for (const format of ['58mm', '72mm', '80mm', 'a4']) await save('owner', format);
+        await assertFails(save('owner', '100mm')); await assertFails(save('kasir', '72mm')); await assertFails(save('outsider', '72mm'));
+    });
 });

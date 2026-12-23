@@ -6,10 +6,11 @@ import {
   channelLabel,
   posStatusLabel,
 } from "../lib/commerce-order-presentation";
+import type { PaperFormat } from "../lib/commerce-order-presentation";
 defineProps<{
   order: PosOrder;
   settings: Settings;
-  format?: "58mm" | "80mm" | "a4";
+  format?: PaperFormat;
   showTerms?: boolean;
 }>();
 </script>

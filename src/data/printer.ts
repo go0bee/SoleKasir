@@ -1,9 +1,11 @@
 import { doc, getDocFromServer, setDoc } from "firebase/firestore";
 import { db, storeId } from "../lib/firebase";
 import { useSession } from "../stores/session";
+import { paperFormat, paperFormats } from "../lib/commerce-order-presentation";
+import type { PaperFormat } from "../lib/commerce-order-presentation";
 
 export interface PrinterPreferences {
-  format: "58mm" | "80mm" | "a4";
+  format: PaperFormat;
   showTerms: boolean;
   copies: number;
 }
@@ -28,16 +30,16 @@ export async function getPrinterPreferences(): Promise<PrinterPreferences> {
   const snapshot = await getDocFromServer(
     doc(db, `stores/${storeId}/posSettings/printer`),
   );
-  return snapshot.exists()
-    ? (snapshot.data() as PrinterPreferences)
-    : { ...defaultPrinterPreferences };
+  if (!snapshot.exists()) return { ...defaultPrinterPreferences };
+  const saved = snapshot.data() as PrinterPreferences;
+  return { ...saved, format: paperFormat(saved.format) };
 }
 export async function savePrinterPreferences(
   value: PrinterPreferences,
 ): Promise<void> {
   guard(true);
   if (
-    !["58mm", "80mm", "a4"].includes(value.format) ||
+    !paperFormats.some((entry) => entry.value === value.format) ||
     typeof value.showTerms !== "boolean" ||
     !Number.isInteger(value.copies) ||
     value.copies < 1 ||

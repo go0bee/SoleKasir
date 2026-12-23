@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Timestamp } from "firebase/firestore";
 import type { PosOrder } from "../src/domain/commerce";
 import { defaultSettings } from "../src/domain/business";
-import { commerceInvoiceSnapshot, publicCommerceInvoiceSnapshot } from "../src/lib/commerce-order-presentation";
+import { commerceInvoiceSnapshot, paperFormat, paperFormats, publicCommerceInvoiceSnapshot, slipProblem, unitCount } from "../src/lib/commerce-order-presentation";
 import { invoiceFingerprint, normalizeInvoiceSnapshot, publishedInvoiceSnapshot } from "../src/domain/invoices";
 import { renderInvoiceCanvas } from "../src/lib/invoice-export";
 
@@ -14,6 +14,22 @@ const order: PosOrder = {
   dueAt: timestamp, status: "done", collected: true, cancelled: false, subtotal: 130000, discount: 10000, discountInput: { kind: "fixed", value: 10000, label: "Diskon", promotionId: "" }, total: 125000, costTotal: 35000, paid: 125000, balance: 0, notes: "Catatan uji", createdAt: timestamp, updatedAt: timestamp, createdBy: "owner", version: 3, lastEventId: "collect",
 };
 afterEach(() => vi.unstubAllGlobals());
+describe("Kertas dan resi", () => {
+  it("format tak dikenal memakai 80 mm, dan daftarnya sama dengan firestore.rules", async () => {
+    expect(paperFormat("72mm")).toBe("72mm");
+    expect(paperFormat("100mm")).toBe("80mm");
+    expect(paperFormat(undefined)).toBe("80mm");
+    const rules = (await import("node:fs")).readFileSync("firestore.rules", "utf8");
+    expect(rules).toContain(`format in [${paperFormats.map((entry) => `'${entry.value}'`).join(",")}]`);
+  });
+  it("resi hanya untuk order antar jemput yang beralamat dan belum batal", () => {
+    expect(slipProblem(order)).toBe("");
+    expect(slipProblem({ ...order, deliveryAddress: "  " })).toContain("Alamat");
+    expect(slipProblem({ ...order, cancelled: true })).toContain("dibatalkan");
+    expect(slipProblem({ ...order, channel: "outlet" })).toContain("antar jemput");
+    expect(unitCount(order)).toBe(4);
+  });
+});
 describe("General order invoice export", () => {
   it("retains package quantity and totals without adding delivery twice", () => {
     const snapshot = commerceInvoiceSnapshot(order, defaultSettings);
