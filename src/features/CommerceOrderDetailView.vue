@@ -1284,7 +1284,7 @@ const stage = computed(() =>
                 ><button
                   type="button"
                   class="text-link danger-text"
-                  :disabled="mutation.busy.value"
+                  :disabled="mutation.busy.value || order.paid > 0"
                   @click="confirmAction('cancel')"
                 >
                   Batalkan order
