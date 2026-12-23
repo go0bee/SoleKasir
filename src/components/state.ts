@@ -1,16 +1,13 @@
 import { ref, inject, type InjectionKey, type Ref } from "vue";
 import { defaultSettings } from "../domain/business";
 import type { Settings } from "../domain/types";
+import { errorText } from "../lib/error-text";
+export { errorText };
 export const settingsKey: InjectionKey<Ref<Settings>> = Symbol("settings");
 export const reloadSettingsKey: InjectionKey<() => Promise<void>> =
   Symbol("reloadSettings");
 export function useSettings() {
   return inject(settingsKey, ref({ ...defaultSettings }));
-}
-export function errorText(e: unknown) {
-  return e instanceof Error
-    ? e.message
-    : "Belum berhasil. Periksa internet, lalu coba lagi.";
 }
 export function useTask() {
   const busy = ref(false),

@@ -12,6 +12,7 @@ import {
 } from "firebase/auth";
 import type { Auth, UserCredential } from "firebase/auth";
 import { normalizePhone } from "../domain/business";
+import { errorText } from "./error-text";
 export interface PhoneChallenge {
   phone: string;
   confirm(code: string): Promise<void>;
@@ -69,9 +70,7 @@ export function authErrorText(error: unknown): string {
     messages[code] ||
     (code.startsWith("auth/")
       ? "Proses masuk belum berhasil. Periksa data atau coba metode lain."
-      : error instanceof Error
-        ? error.message
-        : "Belum berhasil. Periksa internet, lalu coba lagi.")
+      : errorText(error))
   );
 }
 export function createAuthMethods({
