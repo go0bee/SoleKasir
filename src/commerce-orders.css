@@ -166,9 +166,9 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
-  border: 1px solid var(--input);
+  border: 1px solid var(--line);
   background: var(--muted);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 .co-selected-customer p {
   color: var(--muted-foreground);
@@ -177,7 +177,7 @@
 .co-matches {
   display: grid;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .co-match {
@@ -255,13 +255,13 @@
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-xs);
   color: var(--foreground);
-  background: white;
+  background: var(--card);
   font-weight: 600;
 }
 .co-pill.active {
   background: var(--primary);
   border-color: var(--primary);
-  color: white;
+  color: var(--primary-foreground);
 }
 .co-detail-facts {
   display: grid;

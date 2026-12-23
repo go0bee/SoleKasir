@@ -195,7 +195,7 @@
 }
 .cm-quick-links a:hover {
   background: var(--muted);
-  border-color: var(--input);
+  border-color: var(--line);
 }
 .cm-record-list {
   display: grid;
@@ -260,7 +260,7 @@
   color: var(--muted-foreground);
 }
 .cm-editor {
-  border-color: var(--input) !important;
+  border-color: var(--line) !important;
   background: var(--card);
 }
 .cm-editor .form-actions {
@@ -283,12 +283,12 @@
   padding: 11px;
   border: 1px solid var(--border);
   background: var(--card);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-weight: 400;
 }
 .cm-service-option:has(input:checked) {
   background: var(--muted);
-  border-color: var(--input);
+  border-color: var(--line);
 }
 .cm-service-option > span:not(.field-help) {
   color: var(--foreground);
@@ -299,7 +299,7 @@
 }
 .cm-fieldset {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 16px;
   margin: 0;
   min-width: 0;
@@ -315,7 +315,7 @@
   padding: 4px 0;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.6;
@@ -352,7 +352,7 @@
   font-weight: 600;
 }
 .cm-money-list > div.cm-total {
-  border-top: 2px solid var(--input);
+  border-top: 2px solid var(--line);
   border-bottom: 0;
   margin-top: 4px;
 }
@@ -376,14 +376,14 @@
 .cm-bar-track {
   height: 8px;
   background: var(--muted);
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 .cm-bar-track > span {
   display: block;
   height: 100%;
   background: var(--chart-1);
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
 }
 .cm-chart-data {
   margin-top: 16px;
@@ -421,7 +421,7 @@
 }
 .cm-calendar-day.has-orders {
   background: var(--muted);
-  border-color: var(--input);
+  border-color: var(--line);
 }
 .cm-calendar-day strong {
   display: block;
@@ -482,7 +482,7 @@
   margin-top: 16px;
   padding: 18px;
   border: 1px solid var(--warn-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--warn-soft);
   display: grid;
   gap: 14px;
@@ -497,7 +497,7 @@
   background: var(--muted);
   border: 1px solid var(--border);
   padding: 28px 20px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .cm-receipt {
   width: 100%;
@@ -506,7 +506,7 @@
   padding: 24px 18px;
   background: #fff;
   color: #273a2d;
-  box-shadow: 0 8px 16px #20382e13;
+  box-shadow: var(--shadow);
   font-family: "Courier New", monospace;
   font-size: 12px;
   overflow-wrap: anywhere;

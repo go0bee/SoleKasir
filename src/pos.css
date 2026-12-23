@@ -183,7 +183,7 @@
 }
 .pos-empty {
   padding: 56px 20px;
-  border: 1px dashed var(--input);
+  border: 1px dashed var(--line);
   border-radius: var(--radius);
   color: var(--muted-foreground);
   text-align: center;
@@ -305,7 +305,7 @@
   display: grid;
   gap: 12px;
   padding: 12px;
-  border: 1px dashed var(--input);
+  border: 1px dashed var(--line);
   border-radius: var(--radius);
 }
 .pos-actions {
@@ -385,7 +385,7 @@
   justify-items: center;
   gap: 4px;
   padding: 26px 18px;
-  border: 1px dashed var(--input);
+  border: 1px dashed var(--line);
   border-radius: var(--radius);
   background: var(--sidebar);
   color: var(--muted-foreground);
@@ -474,7 +474,7 @@
 }
 .pos-foot .pos-total {
   padding-top: 8px;
-  border-top: 1px dashed var(--input);
+  border-top: 1px dashed var(--line);
 }
 .pos-total strong {
   font-size: 26px;
@@ -655,7 +655,7 @@
     background: var(--card);
     color: var(--foreground);
     text-align: left;
-    box-shadow: 0 6px 24px color-mix(in srgb, var(--foreground) 14%, transparent);
+    box-shadow: var(--shadow-pop);
   }
   .pos-bar small,
   .pos-bar strong {

@@ -18,6 +18,7 @@
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-line: var(--line);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-chart-1: var(--chart-1);
@@ -27,6 +28,7 @@
  * Nama token mengikuti shadcn/ui (https://ui.shadcn.com/docs/theming), nilainya milik SoleKasir.
  * Tiga permukaan: halaman terang, .on-brand (hijau pinus: halaman publik dan masuk),
  * dan .on-light untuk kertas nota yang diletakkan di atas hijau pinus.
+ * --input hanya untuk batas isian (kontras minimal 3:1); garis hias dan garis putus memakai --line.
  */
 :root,
 .on-light {
@@ -46,7 +48,8 @@
   --accent: #f3f4f5;
   --accent-foreground: #0d1117;
   --border: #e6e8ea;
-  --input: #d3d7da;
+  --input: #868e94;
+  --line: #d3d7da;
   --ring: #4d8a76;
   --sidebar: #fafafa;
   --chart-1: #155b48;
@@ -66,7 +69,8 @@
   --accent: #1b4338;
   --accent-foreground: #f5f8f3;
   --border: #ffffff1f;
-  --input: #ffffff3d;
+  --input: #ffffff66;
+  --line: #ffffff3d;
   --ring: #d6e88b;
   --sidebar: #0e2a22;
 }
@@ -96,6 +100,8 @@
   --bar: 57px;
   --shadow-xs: none;
   --shadow: 0 1px 2px 0 #10241d0a;
+  --shadow-pop: 0 6px 24px color-mix(in srgb, var(--foreground) 14%, transparent);
+  --overlay: #00000080;
   --font: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, Consolas, monospace;
   font-family: var(--font);
@@ -287,7 +293,7 @@ input[type="number"] {
   border-style: dashed;
   background: var(--sidebar);
   color: var(--primary);
-  border-color: var(--input);
+  border-color: var(--line);
 }
 .button-link {
   border: 0;
@@ -421,7 +427,7 @@ input[type="number"] {
   background: var(--warn-soft);
   color: var(--warn);
   border: 1px solid var(--warn-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 2px 8px;
   font-size: 13px;
   font-weight: 500;
@@ -529,7 +535,7 @@ input[type="number"] {
 .confirmation {
   background: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 16px;
   margin-top: 18px;
 }
@@ -666,7 +672,7 @@ input[type="number"] {
 }
 .slash {
   padding: 0 13px;
-  color: var(--input);
+  color: var(--line);
 }
 .topbar-right {
   display: flex;
@@ -683,7 +689,7 @@ input[type="number"] {
 .connection i {
   width: 6px;
   height: 6px;
-  background: #00a63e;
+  background: var(--ok);
   border-radius: 50%;
 }
 .connection.offline {
@@ -771,7 +777,7 @@ input[type="number"] {
 .metric-card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 22px 24px;
   min-height: 144px;
   display: flex;
@@ -830,7 +836,7 @@ input[type="number"] {
   gap: 18px;
   border: 1px solid var(--border);
   background: var(--sidebar);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 22px 24px;
   margin-bottom: 29px;
 }
@@ -847,7 +853,7 @@ input[type="number"] {
   justify-content: center;
   background: var(--muted);
   color: var(--muted-foreground);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .attention-copy h2 {
   font-size: 15px;
@@ -912,7 +918,7 @@ input[type="number"] {
   height: 40px;
   background: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--muted-foreground);
   flex-shrink: 0;
 }
@@ -1043,7 +1049,7 @@ input[type="number"] {
   width: 64px;
   height: 64px;
   background: var(--muted);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   color: var(--muted-foreground);
   margin-bottom: 3px;
 }
@@ -1169,7 +1175,7 @@ input[type="number"] {
   border: 1px solid var(--border);
   background: var(--muted);
   color: var(--muted-foreground);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 700;
   flex-shrink: 0;
@@ -1181,7 +1187,7 @@ input[type="number"] {
   padding: 15px;
   background: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 .selected-customer > span:nth-child(2) {
   flex: 1;
@@ -1200,7 +1206,7 @@ input[type="number"] {
   padding: 0;
   background: var(--sidebar);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   gap: 8px;
 }
 .inset-search > svg {
@@ -1338,7 +1344,7 @@ input[type="number"] {
   gap: 6px;
   padding: 12px 16px;
   background: var(--muted);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   color: var(--muted-foreground);
   font-size: 13px;
 }
@@ -1501,7 +1507,7 @@ input[type="number"] {
   width: 35px;
   height: 35px;
   background: var(--muted);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   color: var(--muted-foreground);
   flex-shrink: 0;
 }
@@ -1563,7 +1569,7 @@ input[type="number"] {
 .event-list i {
   width: 9px;
   height: 9px;
-  border: 2px solid var(--input);
+  border: 2px solid var(--line);
   border-radius: 50%;
   background: white;
   margin-top: 5px;
@@ -1589,7 +1595,7 @@ input[type="number"] {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: #00000080;
+  background: var(--overlay);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1600,11 +1606,11 @@ input[type="number"] {
 .modal-panel {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   padding: 30px;
   width: 100%;
   max-width: 470px;
-  box-shadow: 0 20px 80px #12251530;
+  box-shadow: var(--shadow-pop);
   max-height: 90vh;
   overflow: auto;
 }
@@ -1619,81 +1625,6 @@ input[type="number"] {
 }
 .modal-panel textarea {
   margin-top: 4px;
-}
-.receipt-panel {
-  padding-bottom: 25px;
-}
-.receipt-paper {
-  max-width: 450px;
-  margin: 0 auto;
-  padding: 28px 30px;
-  background: #fffdf8;
-  border: 1px solid #eee7d7;
-  font-size: 12px;
-  color: #4e5a46;
-}
-.receipt-logo {
-  display: block;
-  font-size: 25px;
-  letter-spacing: -0.7px;
-  font-weight: 650;
-  text-align: center;
-  color: #244b2b;
-}
-.receipt-paper > p {
-  text-align: center;
-  margin: 12px 0;
-  line-height: 1.8;
-}
-.receipt-paper > h3 {
-  text-align: center;
-  font-size: 17px;
-}
-.receipt-rule {
-  border-top: 1px dashed #cdd3be;
-  margin: 19px 0;
-}
-.receipt-item {
-  margin: 18px 0;
-  line-height: 1.7;
-}
-.receipt-item > strong {
-  display: block;
-  font-size: 12px;
-}
-.receipt-item > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-.receipt-item small {
-  font-size: 10px;
-  color: #839073;
-}
-.receipt-paper .summary-lines {
-  margin: 19px 0;
-}
-.receipt-status {
-  font-weight: 600;
-}
-.receipt-terms {
-  font-size: 10px;
-  white-space: pre-wrap;
-}
-.receipt-thanks {
-  font-size: 10px;
-  color: #8a947f;
-}
-.receipt-actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin: 24px 15px 0;
-  flex-wrap: wrap;
-}
-.receipt-panel > .field-help {
-  text-align: center;
-  padding: 0 20px;
 }
 .service-row {
   display: flex;
@@ -1711,7 +1642,7 @@ input[type="number"] {
   justify-content: center;
   width: 50px;
   height: 50px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--muted);
   color: var(--muted-foreground);
   flex-shrink: 0;
@@ -1768,7 +1699,7 @@ input[type="number"] {
 .template-help {
   background: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 14px;
   margin-bottom: 20px;
   color: var(--muted-foreground);
@@ -1879,7 +1810,7 @@ input[type="number"] {
   align-items: center;
   justify-content: center;
   background: var(--muted);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted-foreground);
   font-size: 13px;
 }
@@ -1956,7 +1887,7 @@ input[type="number"] {
   justify-content: center;
   background: var(--muted);
   color: var(--muted-foreground);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 .more-links > a > span:nth-child(2) {
   flex: 1;
@@ -1988,8 +1919,8 @@ input[type="number"] {
   height: 65px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--input);
-  border-radius: 17px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
   background: var(--muted);
   color: var(--muted-foreground);
   margin-bottom: 23px;
@@ -2278,7 +2209,6 @@ input[type="number"] {
     border-top: 1px solid var(--border);
     justify-content: space-around;
     padding: 7px 8px calc(8px + env(safe-area-inset-bottom));
-    box-shadow: 0 -3px 18px #31422804;
   }
   .mobile-nav a {
     display: flex;
@@ -2297,7 +2227,7 @@ input[type="number"] {
     height: 29px;
     justify-content: center;
     align-items: center;
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
   }
   .mobile-nav a.active {
     color: var(--muted-foreground);
@@ -2316,7 +2246,7 @@ input[type="number"] {
     height: 33px;
     margin-top: -8px;
     margin-bottom: 4px;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
   }
   .mobile-nav .mobile-create.active > span {
     background: var(--primary);
@@ -2439,7 +2369,7 @@ input[type="number"] {
   .metric-card {
     padding: 17px 16px;
     min-height: 133px;
-    border-radius: 11px;
+    border-radius: var(--radius);
   }
   .metric-label {
     font-size: 13px;
@@ -2479,7 +2409,7 @@ input[type="number"] {
   .attention-icon {
     width: 37px;
     height: 37px;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
   }
   .attention-copy h2 {
     font-size: 14px;
@@ -2510,7 +2440,7 @@ input[type="number"] {
     font-size: 15px;
   }
   .panel {
-    border-radius: 12px;
+    border-radius: var(--radius);
     margin-bottom: 18px;
   }
   .panel-heading {
@@ -2547,7 +2477,7 @@ input[type="number"] {
     height: 36px;
     grid-column: 1;
     grid-row: 1/3;
-    border-radius: 9px;
+    border-radius: var(--radius-sm);
   }
   .order-symbol svg {
     width: 18px;
@@ -2844,18 +2774,6 @@ input[type="number"] {
   }
   .detail-layout .order-summary {
     position: static;
-  }
-  .receipt-paper {
-    margin: 0 14px;
-    padding: 24px 19px;
-    max-width: none;
-  }
-  .receipt-actions {
-    gap: 8px;
-  }
-  .receipt-actions .button {
-    font-size: 11px;
-    padding-inline: 12px;
   }
   .modal-backdrop {
     padding: 18px;
@@ -3197,9 +3115,6 @@ a.button {
 .payment-row p,
 .event-list small,
 .event-list p,
-.receipt-item small,
-.receipt-terms,
-.receipt-thanks,
 .service-copy p,
 .service-copy small,
 .service-price small,
@@ -3240,8 +3155,6 @@ a.button {
 .payment-row p,
 .event-list small,
 .event-list p,
-.receipt-item small,
-.receipt-thanks,
 .service-copy p,
 .service-copy small,
 .service-price small,
@@ -3281,7 +3194,7 @@ textarea::placeholder {
   padding: 12px 14px;
   border: 1px solid var(--border);
   background: var(--sidebar);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .event-item-change p {
   white-space: pre-wrap;
@@ -3389,36 +3302,6 @@ textarea::placeholder {
     padding: 0 !important;
     max-width: none !important;
   }
-  .receipt-panel {
-    display: block !important;
-    box-shadow: none !important;
-    border: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  .receipt-paper {
-    width: 100%;
-    max-width: 80mm;
-    margin: 0 auto !important;
-    padding: 0 !important;
-    border: 0 !important;
-    background: white !important;
-    color: #000 !important;
-  }
-  .receipt-paper > * {
-    break-inside: avoid;
-  }
-  .receipt-paper .summary-lines strong {
-    color: #000;
-  }
-  .receipt-logo {
-    color: #000 !important;
-  }
-  .receipt-terms,
-  .receipt-thanks,
-  .receipt-paper small {
-    color: #333 !important;
-  }
 }
 /* Account approval and shareable invoice pages follow the shop's visual language. */
 .platform-nav {
@@ -3486,7 +3369,7 @@ textarea::placeholder {
   justify-content: center;
   background: var(--muted);
   color: var(--primary);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   margin-bottom: 26px;
 }
 .application-facts {
@@ -3554,7 +3437,7 @@ textarea::placeholder {
 .application-tabs button {
   border: 0;
   background: transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
   color: var(--muted-foreground);
   font-weight: 600;
@@ -3618,7 +3501,7 @@ textarea::placeholder {
   background: var(--muted);
   padding: 18px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 .subscription-period > strong {
   display: block;
@@ -3686,7 +3569,7 @@ textarea::placeholder {
 .invoice-paper {
   background: white;
   border: 1px solid var(--border);
-  box-shadow: 0 6px 28px #263c2610;
+  box-shadow: var(--shadow);
   border-radius: 4px;
   padding: 48px;
   overflow-wrap: anywhere;
@@ -4136,7 +4019,7 @@ textarea::placeholder {
 .phone-auth-panel {
   margin-top: 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 20px;
   background: var(--sidebar);
   min-width: 0;

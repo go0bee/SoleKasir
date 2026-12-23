@@ -136,7 +136,7 @@ const steps = [
 .landing-leads h3 { margin: 22px 0 8px; font-size: 20px; letter-spacing: -0.02em; }
 .landing-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--card); color: var(--foreground); }
 .landing-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 26px 0 0; padding: 0; font-size: 14px; font-weight: 500; }
-.landing-chips li { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--radius-sm); background: var(--card); border: 1px solid var(--input); color: var(--muted-foreground); }
+.landing-chips li { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--radius-sm); background: var(--card); border: 1px solid var(--line); color: var(--muted-foreground); }
 .landing-chips .on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .landing .landing-bubble { width: fit-content; margin-top: 24px; padding: 12px 14px; border-radius: var(--radius); background: var(--muted); color: var(--foreground); font-size: 14px; }
 .landing-features { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 36px; }
@@ -147,7 +147,7 @@ const steps = [
 .landing-start { background: var(--sidebar); border-block: 1px solid var(--border); }
 .landing-start ol { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
 .landing-start li { position: relative; }
-.landing-start li:not(:last-child)::after { content: ""; position: absolute; top: 19px; left: 54px; right: -22px; height: 2px; background: var(--input); }
+.landing-start li:not(:last-child)::after { content: ""; position: absolute; top: 19px; left: 54px; right: -22px; height: 2px; background: var(--line); }
 .landing-start li > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
 .landing-start h3 { margin: 20px 0 6px; }
 
@@ -155,7 +155,7 @@ const steps = [
 .landing-faq details { border-bottom: 1px solid var(--border); }
 .landing-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding-block: 16px; font-weight: 500; cursor: pointer; list-style: none; }
 .landing-faq summary::-webkit-details-marker { display: none; }
-.landing-faq summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+.landing-faq summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-sm); }
 .landing-faq summary svg { color: var(--muted-foreground); transition: rotate 0.2s; }
 .landing-faq [open] summary svg { rotate: 180deg; }
 .landing-faq details p { padding: 0 36px 22px 0; font-size: 15px; }

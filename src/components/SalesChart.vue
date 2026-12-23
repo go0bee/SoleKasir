@@ -86,10 +86,10 @@ const every = computed(() => Math.ceil(props.days.length / 8));
 .sales-chart-plot > i:nth-of-type(4) { top: 75%; }
 .sales-chart-plot > i:nth-of-type(5) { top: 100%; }
 .sales-chart-day { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
-.sales-chart-day.on { background: #0000000a; }
+.sales-chart-day.on { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
 .sales-chart-day > span { width: 76%; max-width: 56px; border-radius: 4px 4px 0 0; background: var(--chart-1); }
 .sales-chart-day > small { position: absolute; top: calc(100% + 8px); white-space: nowrap; }
-.sales-chart-tip { position: absolute; z-index: 5; top: 8px; min-width: 180px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a; pointer-events: none; }
+.sales-chart-tip { position: absolute; z-index: 5; top: 8px; min-width: 180px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--popover); color: var(--popover-foreground); box-shadow: var(--shadow-pop); pointer-events: none; }
 .sales-chart-tip.start { left: 0; }
 .sales-chart-tip.end { right: 0; }
 .sales-chart-tip p { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted-foreground); }

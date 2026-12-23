@@ -60,7 +60,7 @@ const stages = [
 .nota-row div > span,
 .nota-stages span { display: block; color: var(--muted-foreground); font-size: 13px; }
 .nota-head strong { font-size: 19px; letter-spacing: -0.02em; }
-.nota-total { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px; padding: 16px 0; border-bottom: 1px dashed var(--input); color: var(--muted-foreground); }
+.nota-total { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px; padding: 16px 0; border-bottom: 1px dashed var(--line); color: var(--muted-foreground); }
 .nota-total .nota-mono { text-align: right; }
 .nota-total strong { color: var(--foreground); font-size: 22px; letter-spacing: -0.03em; }
 .nota-stages { list-style: none; margin: 18px 0 0; padding: 0; }
@@ -68,7 +68,7 @@ const stages = [
 .nota-stages li:last-child { padding-bottom: 4px; }
 .nota-stages li:not(:last-child)::before { content: ""; position: absolute; left: 10px; top: 22px; bottom: 0; width: 2px; background: var(--border); }
 .nota-stages li.done::before { background: var(--primary); }
-.nota-stages i { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border: 2px solid var(--input); border-radius: 50%; background: var(--card); }
+.nota-stages i { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 50%; background: var(--card); }
 .nota-stages .done i { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .nota-stages .now i { border-color: var(--primary); box-shadow: 0 0 0 4px var(--muted); }
 </style>

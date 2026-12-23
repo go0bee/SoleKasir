@@ -111,7 +111,7 @@
   width: 1px;
   flex-shrink: 0;
   margin: 8px 4px;
-  background: var(--input);
+  background: var(--line);
 }
 .ws-filter {
   border: 1px solid var(--border);
@@ -191,7 +191,7 @@
   width: 26px;
   height: 26px;
   margin-bottom: 8px;
-  border: 2px solid var(--input);
+  border: 2px solid var(--line);
   border-radius: 50%;
   background: var(--card);
   z-index: 1;
@@ -203,7 +203,7 @@
   left: 26px;
   right: 0;
   height: 2px;
-  background: var(--input);
+  background: var(--line);
 }
 .ws-steps li.done > span {
   background: var(--primary);
@@ -440,8 +440,8 @@
 }
 .ws-quick button {
   padding: 6px 14px;
-  border: 1px solid var(--input);
-  border-radius: 999px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--foreground);
   font-weight: 500;
