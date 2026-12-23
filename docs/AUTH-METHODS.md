@@ -10,6 +10,9 @@ Aplikasi mendukung Email/Password, Google, dan nomor Indonesia dengan kode SMS. 
 - Nomor/Google yang sudah terhubung ke UID lain ditolak; penggabungan akun/data tidak dilakukan otomatis. Bila identitas sudah terlanjur memiliki dua UID, pengelola meninjau kebutuhan migrasi secara administratif.
 - Tidak ada penghapusan/unlink provider dari UI. CAPTCHA, OAuth dan kode SMS ditangani pengguna sendiri. Tidak menyimpan OTP/kredensial pada file atau localStorage aplikasi.
 
+## Kasir undangan
+Pemilik membuka Karyawan → Akses masuk → Undang kasir, lalu mengirim tautannya. Kasir membuka `/join/{toko}/{token}`, masuk atau membuat akun sendiri (email, Google, atau nomor telepon), dan menekan Gabung. Halaman ini tidak membuat permohonan usaha. Pemilik mencocokkan kontaknya, lalu menekan Aktifkan. Nonaktifkan mematikan akses pada permintaan server berikutnya.
+
 ## Firebase produksi
 Konfigurasi .env pengguna tetap dipertahankan. Aktifkan provider Email/Password, Google dan Phone pada project yang sama. Google memerlukan support email serta Authorized domains untuk domain aplikasi. Gunakan domain Hosting HTTPS untuk SMS produksi; localhost bukan hosted domain yang diizinkan untuk phone auth menurut dokumen resmi Firebase.
 SMS Region Policy harus mengizinkan Indonesia; project baru dapat default deny semua wilayah. SMS asli memerlukan paket Blaze dan mengikuti kuota/biaya Firebase. Paket/billing tidak diubah oleh aplikasi atau implementasi ini. Nomor uji Firebase dan emulator tidak mengirim SMS nyata.

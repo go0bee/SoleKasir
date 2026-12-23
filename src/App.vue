@@ -31,6 +31,7 @@ import { useSession } from "./stores/session";
 import { defaultSettings, dateTime } from "./domain/business";
 import { getSettings } from "./data/repository";
 import { settingsKey, reloadSettingsKey } from "./components/state";
+import { homePath } from "./lib/invite-link";
 import UpdateNotice from "./components/UpdateNotice.vue";
 const session = useSession(),
   route = useRoute(),
@@ -100,13 +101,7 @@ watch(
           ((session.member && session.accessState === "active") ||
             session.platformAdmin)))
     ) {
-      void router.replace(
-        session.member && session.accessState === "active"
-          ? "/app"
-          : session.platformAdmin
-            ? "/admin/subscriptions"
-            : "/pending",
-      );
+      void router.replace(homePath(session));
       return;
     }
     if (

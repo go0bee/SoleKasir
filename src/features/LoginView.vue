@@ -5,6 +5,7 @@ import { Footprints, ArrowRight } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { configured, emulator } from "../lib/firebase";
 import { authErrorText } from "../lib/auth-methods";
+import { homePath } from "../lib/invite-link";
 import NotaPreview from "../components/NotaPreview.vue";
 import AuthMethods from "../components/AuthMethods.vue";
 const session = useSession(),
@@ -15,13 +16,7 @@ const session = useSession(),
   socialBusy = ref(false),
   error = ref("");
 async function authenticated() {
-  await router.push(
-    session.member && session.accessState === "active"
-      ? "/app"
-      : session.platformAdmin
-        ? "/admin/subscriptions"
-        : "/pending",
-  );
+  await router.push(homePath(session));
 }
 async function submit() {
   if (busy.value || socialBusy.value) return;

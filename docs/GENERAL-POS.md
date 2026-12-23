@@ -35,7 +35,7 @@ Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan dua tombol Whats
 
 ## Pengelolaan toko
 
-- **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja, bukan akun masuk; akun tetap dibuat pengelola.
+- **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja. Akun kasir diundang di bagian **Akses masuk** pada layar yang sama.
 - **Pekerjaan** (semua staf): petugas dipilih per barang di kasir atau detail order. Menandai order selesai ikut menyelesaikan pekerjaannya. Pekerjaan yang selesai tidak dapat dibuka lagi supaya komisi tidak terhitung dua kali.
 - **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Draf → terkunci → dibayar. Bulan hanya bisa dikunci setelah berakhir (pukul 00.00 WIB tanggal 1 berikutnya), jadi pekerjaan akhir bulan tidak tertinggal. Slip yang terkunci sebelum aturan ini ada dan kurang hitung ditampilkan sebagai peringatan; slipnya tidak diubah. Menandai dibayar mencatat satu pengeluaran dengan ID `gaji-YYYY-MM`.
 - **Stok** (pemilik): bahan, produk jual, takaran per layanan, dan riwayat. Setelah order tersimpan, nota langsung terbuka; stok dan petugas dicatat di belakang layar, satu transaksi per barang. Bila belum selesai, detail order menampilkan peringatan dengan **Coba lagi**, dan daftar order menampilkan saringan **Stok/petugas belum tercatat**. Tandanya tersimpan di server, jadi tetap ada setelah halaman ditutup. Mengulang tidak memotong dua kali. Potongan memakai takaran yang berlaku saat dijalankan. Order dari versi lama tidak punya tanda ini. Stok boleh minus. Paket (bundling) memotong bahan dari semua layanan di dalamnya.

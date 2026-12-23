@@ -16,7 +16,7 @@ Setelah disetujui, akun memiliki satu pointer `accounts/{uid}.storeId` yang dike
 
 Halaman memeriksa masa berakhir setiap 15 detik; penangguhan administratif berlaku pada request server berikutnya, termasuk bila tampilan lama masih terbuka. Muat ulang/Periksa persetujuan memperbarui status yang ditampilkan. Saat offline akses dan perubahan baru tidak dapat diverifikasi.
 
-Tim kasir dibuat melalui Console seperti sebelumnya, ditambahkan membership pada toko tujuan dan `accounts/{kasirUid}` dengan `storeId` yang sama. Belum ada UI undangan atau pindah toko.
+Tim kasir ditambahkan pemilik lewat undangan di Karyawan → Akses masuk; lihat AUTH-METHODS.md. Kasir bisa pindah toko lewat undangan baru setelah dinonaktifkan di toko lama.
 
 ### Kompatibilitas toko lama
 `main` tanpa dokumen subscription tetap memakai membership lama. Ini pengecualian migrasi eksplisit **hanya untuk main**, bukan untuk toko hasil signup. Jika ingin main mengikuti masa langganan, admin Console membuat `stores/main/subscription/access` dengan field yang sesuai; setelah ada, main wajib aktif dan belum kedaluwarsa. Akun legacy tanpa pointer memakai VITE_STORE_ID (default main). Jangan memilih default store lain tanpa provisioning pointer/subscription.

@@ -4,7 +4,8 @@ Operasi kasir berada pada `stores/{storeId}`; toko lama `main`, toko signup `bus
 
 | Path | Field utama / penggunaan |
 | --- | --- |
-| members/{authUid} | role owner/kasir, active bool, name. Pengelola hanya create owner saat approval; edit/tim melalui Console/IAM |
+| members/{authUid} | role owner/kasir, active bool, name, dan inviteId untuk kasir undangan. Owner dibuat pengelola saat approval; kasir dibuat sendiri lewat undangan dengan active false; owner hanya mengubah active milik kasir. Anggota lama tanpa inviteId tetap sah |
+| posStaffInvites/{token64hex} | name,employeeId (boleh kosong),storeName,status open/claimed/approved/rejected/revoked,claimedBy,claimedContact,claimedVerified,claimedAt,createdAt,createdBy,expiresAt ≤24 jam. Tulis owner; satu klaim oleh pemegang tautan yang sudah masuk |
 | settings/general | name≤160,address≤500,phone,hours≤160,terms≤3000,receivedTemplate≤2000,readyTemplate≤2000,prefix. Batas yang sama ada di `settingsLimits`. prefix wajib ada tetapi belum dipakai order baru |
 | services/{id} | name,price,days1–90,description,active. Nonaktif tanpa delete |
 | customers/{uuid} | name,nameLower,phone628…,notes,createdAt. Update identitas tanpa mengubah createdAt |
@@ -59,7 +60,7 @@ Semua di bawah `stores/{storeId}`. Implementasi: `src/data/backoffice.ts`; atura
 | --- | --- |
 | platformAdmins/{uid} | active boolean; get sendiri; seluruh write Console/IAM |
 | applications/{uid} | name,email,phone,businessName,address,status,storeId,reason,createdAt,reviewedAt,reviewedBy; applicant create pending/get sendiri; admin get/list/review |
-| accounts/{uid} | storeId; get sendiri/admin; create admin saat approval, edit Console |
+| accounts/{uid} | storeId; get sendiri/admin; create admin saat approval, atau oleh pemilik akun bersama klaim undangan; pindah toko hanya setelah keanggotaan lama kasir nonaktif |
 | invoiceShares/{token64hex} | snapshot,storeId,orderId,enabled,createdAt,updatedAt,expiresAt,createdBy; public get enabled/unexpired; list selalu ditolak |
 
 Tambahan pada toko:

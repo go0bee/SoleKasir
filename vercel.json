@@ -8,9 +8,16 @@
   ],
   "headers": [
     {
-      "source": "/(login|signup|pending|app|orders|customers|more|services|settings|reports|admin|invoice)(.*)",
+      "source": "/(login|signup|pending|app|orders|customers|more|services|settings|reports|admin|invoice|join|lacak)(.*)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/(invoice|join|lacak)(.*)",
+      "headers": [
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "private, no-store" }
       ]
     },
     {

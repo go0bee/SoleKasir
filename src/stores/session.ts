@@ -36,7 +36,13 @@ export const useSession = defineStore("session", () => {
     application = ref<SignupRequest | null>(null),
     subscription = ref<Subscription | null>(null);
   const accessState = ref<
-    "active" | "pending" | "rejected" | "expired" | "unassigned" | "error"
+    | "active"
+    | "inactive"
+    | "pending"
+    | "rejected"
+    | "expired"
+    | "unassigned"
+    | "error"
   >("unassigned");
   const clock = ref(Date.now());
   const accessValid = computed(
@@ -125,6 +131,7 @@ export const useSession = defineStore("session", () => {
         } else accessState.value = "expired";
       } else if (application.value?.status === "pending")
         accessState.value = "pending";
+      else if (membership.exists()) accessState.value = "inactive";
       else if (application.value?.status === "rejected")
         accessState.value = "rejected";
     } catch {
@@ -183,6 +190,19 @@ export const useSession = defineStore("session", () => {
       await refresh();
     }
   }
+  /** Akun untuk undangan kasir: tanpa pengajuan toko. */
+  async function register(email: string, password: string) {
+    if (!configured)
+      throw new Error("Isi konfigurasi Firebase terlebih dahulu.");
+    if (password.length < 8)
+      throw new Error("Gunakan kata sandi minimal 8 karakter.");
+    await createUserWithEmailAndPassword(
+      auth,
+      email.trim().toLowerCase(),
+      password,
+    );
+    await refresh();
+  }
   async function logout() {
     await signOut(auth);
     await refresh();
@@ -205,6 +225,7 @@ export const useSession = defineStore("session", () => {
     refresh,
     login,
     signup,
+    register,
     logout,
     loginGoogle,
     linkGoogle,

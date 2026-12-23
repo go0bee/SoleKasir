@@ -109,3 +109,16 @@ it("workspace still waits for the session check before opening", async () => {
   release();
   expect(await result).toBe("/login");
 });
+
+it("invite links hide the token and never wait for, or bounce, a session", async () => {
+  const token = "a".repeat(64), join = (path: string, params = {}) => harness.guard!({ path, meta: { public: true }, params } as never);
+  Object.assign(harness.session, { user: { uid: "x" }, accessState: "unassigned", ready: { then: () => { throw new Error("Invite must not wait for auth"); } } });
+  expect(await join("/join")).toBeUndefined();
+  expect(await join("/join/main/" + token, { store: "main", token })).toEqual({ path: "/join", query: {}, replace: true });
+  expect(await join("/join/main/x", { store: "main", token: "x" })).toEqual({ path: "/join", query: { tautan: "salah" }, replace: true });
+});
+
+it("a deactivated cashier only sees the pending page", async () => {
+  Object.assign(harness.session, { user: { uid: "x" }, accessState: "inactive" });
+  for (const path of ["/app", "/orders", "/staff"]) expect(await visit(path)).toBe("/pending");
+});

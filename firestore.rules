@@ -277,7 +277,44 @@ function posShiftCash(s,id,a,b) {
      : (d.kind=='earn' ? (id==d.orderId+'-dapat' && rate.active && order.collected && !order.cancelled && order.balance==0 && d.points==(order.total / rate.spend))
       : (d.kind=='return' && id==d.orderId+'-kembali' && owner(s) && order.cancelled && d.points==get(posDoc(s,'posPointMoves',d.orderId+'-tukar')).data.points)));
   }
+  // Undangan kasir. Undangan, anggota, dan penunjuk akun hanya sah bila ditulis bersama.
+  function userDoc(c,uid) { return /databases/$(database)/documents/$(c)/$(uid); }
+  function contactEmail() { return request.auth.token.get('email',''); }
+  function contactPhone() { return request.auth.token.get('phone_number',''); }
+  function inviteOpen(d) { return d.status=='open' && d.expiresAt>request.time; }
+  function inviteNew(s,d) {
+   return boExact(d,['name','employeeId','storeName','status','claimedBy','claimedContact','claimedVerified','claimedAt','createdAt','createdBy','expiresAt'])
+    && boName(d.name) && text(d.employeeId,80) && (d.employeeId==''||exists(posDoc(s,'posEmployees',d.employeeId))) && d.storeName==get(posDoc(s,'settings','general')).data.name
+    && d.status=='open' && d.claimedBy=='' && d.claimedContact=='' && d.claimedVerified==false && d.claimedAt==null
+    && d.createdAt==request.time && d.createdBy==request.auth.uid && d.expiresAt is timestamp && d.expiresAt>request.time && d.expiresAt<=request.time+duration.value(24,'h');
+  }
+  function inviteClaim(s,token,a,b) {
+   return inviteOpen(b) && a.diff(b).affectedKeys().hasOnly(['status','claimedBy','claimedContact','claimedVerified','claimedAt'])
+    && a.status=='claimed' && a.claimedBy==request.auth.uid && a.claimedAt==request.time
+    && a.claimedContact!='' && a.claimedContact==(contactEmail()!=''?contactEmail():contactPhone())
+    && a.claimedVerified==(contactEmail()!=''?request.auth.token.get('email_verified',false):true)
+    && !exists(posDoc(s,'members',request.auth.uid)) && getAfter(posDoc(s,'members',request.auth.uid)).data.inviteId==token;
+  }
+  function inviteDecide(s,a,b) {
+   return owner(s) && a.diff(b).affectedKeys().hasOnly(['status'])
+    && ((b.status=='open' && a.status=='revoked') || (b.status=='claimed' && (a.status=='rejected' || (a.status=='approved' && getAfter(posDoc(s,'members',b.claimedBy)).data.active==true))));
+  }
+  function joining(s,uid,d) {
+   let had=get(posDoc(s,'posStaffInvites',d.inviteId)).data; let now=getAfter(posDoc(s,'posStaffInvites',d.inviteId)).data;
+   return boExact(d,['role','name','active','inviteId']) && d.role=='kasir' && d.active==false && d.name==had.name
+    && inviteOpen(had) && now.status=='claimed' && now.claimedBy==uid && getAfter(userDoc('accounts',uid)).data.storeId==s && subscriptionActive(s)
+    && !exists(userDoc('platformAdmins',uid)) && (!exists(userDoc('applications',uid)) || get(userDoc('applications',uid)).data.status=='rejected');
+  }
+  function joined(uid,s) { return !exists(posDoc(s,'members',uid)) && getAfter(posDoc(s,'members',uid)).data.role=='kasir'; }
+  // Pemilik toko lain dan kasir yang masih aktif tidak bisa pindah.
+  function released(uid,s) { let m=get(posDoc(s,'members',uid)).data; return m.role=='kasir' && m.active==false; }
   match /stores/{s} {
+   match /posStaffInvites/{token} {
+    allow get: if owner(s) || (request.auth!=null && inviteOpen(resource.data) && subscriptionActive(s));
+    allow list: if owner(s);
+    allow create: if owner(s) && token.matches('[a-f0-9]{64}') && inviteNew(s,request.resource.data);
+    allow update: if inviteDecide(s,request.resource.data,resource.data) || (request.auth!=null && inviteClaim(s,token,request.resource.data,resource.data));
+   }
    match /posCatalog/{id} { allow read: if staff(s); allow create,update: if owner(s)&&posCatalogShape(request.resource.data); }
    match /posLocations/{id} { allow read: if staff(s); allow create: if owner(s)&&posLocationShape(request.resource.data); allow update: if owner(s)&&posLocationShape(request.resource.data)&&(!exists(posDoc(s,'posActiveShifts',id))||(request.resource.data.active&&request.resource.data.kind=='outlet')); }
    match /posPromotions/{id} { allow read: if staff(s); allow create,update: if owner(s)&&posPromotionShape(request.resource.data); }
@@ -371,7 +408,10 @@ function posShiftCash(s,id,a,b) {
 
    allow read,write: if false;
    match /members/{uid} {
-    allow get: if request.auth!=null && request.auth.uid==uid; allow list: if false;
+    allow get: if (request.auth!=null && request.auth.uid==uid) || owner(s); allow list: if owner(s);
+    allow create: if request.auth!=null && request.auth.uid==uid && joining(s,uid,request.resource.data);
+    allow update: if owner(s) && uid!=request.auth.uid && resource.data.role=='kasir' && request.resource.data.active is bool
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
     allow create: if platformAdmin() && request.resource.data=={'role':'owner','name':get(/databases/$(database)/documents/applications/$(uid)).data.name,'active':true}
      && getAfter(/databases/$(database)/documents/applications/$(uid)).data.status=='approved'
      && getAfter(/databases/$(database)/documents/applications/$(uid)).data.storeId==s
@@ -494,6 +534,11 @@ function posShiftCash(s,id,a,b) {
     && request.resource.data.storeId=='business-'+uid
     && getAfter(/databases/$(database)/documents/applications/$(uid)).data.status=='approved'
     && getAfter(/databases/$(database)/documents/applications/$(uid)).data.storeId==request.resource.data.storeId;
+   // Anggota lama toko main tidak punya penunjuk akun, jadi tidak boleh membuatnya sendiri.
+   allow create: if request.auth!=null && request.auth.uid==uid && boExact(request.resource.data,['storeId'])
+    && !exists(posDoc('main','members',uid)) && joined(uid,request.resource.data.storeId);
+   allow update: if request.auth!=null && request.auth.uid==uid && boExact(request.resource.data,['storeId'])
+    && released(uid,resource.data.storeId) && joined(uid,request.resource.data.storeId);
   }
   function applicantIdentity(d) {
    let email=request.auth.token.get('email',''); let phone=request.auth.token.get('phone_number','');

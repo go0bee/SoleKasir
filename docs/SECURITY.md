@@ -1,6 +1,6 @@
 # Model keamanan dan batas MVP
 
-Default deny. UID authenticated harus memiliki membership aktif dan role tepat di store path; anggota store lain tidak memberi akses. Pemilik usaha tidak dapat membuat/mengubah membership. Pengelola platform tepercaya hanya dapat membuat owner baru dengan permohonan approved dan pointer akun dalam transaksi yang sama; pengelola dibootstrap di Console. Master services/settings hanya owner dengan exact key/type/value validation. Customer tersedia staff, nomor unik melalui phone lock atomik. Tidak ada delete order/ledger/event/master/customer dari UI/rules (phone lock lama satu-satunya delete operasional saat ganti nomor).
+Default deny. UID authenticated harus memiliki membership aktif dan role tepat di store path; anggota store lain tidak memberi akses. Pemilik usaha hanya dapat mengundang kasir dan mengubah `active` milik kasir tokonya (lihat Undangan kasir). Pengelola platform tepercaya hanya dapat membuat owner baru dengan permohonan approved dan pointer akun dalam transaksi yang sama; pengelola dibootstrap di Console. Master services/settings hanya owner dengan exact key/type/value validation. Customer tersedia staff, nomor unik melalui phone lock atomik. Tidak ada delete order/ledger/event/master/customer dari UI/rules (phone lock lama satu-satunya delete operasional saat ganti nomor).
 
 Order create memvalidasi 1–4 item secara eksplisit, snapshot price/name dari layanan aktif, ID item, seluruh sum/discount/paid/balance, pelanggan snapshot dari doc asli, nomor/reservation, timestamp server, event immutable dan pembayaran awal bila ada. Pembaruan hanya tiga keluarga field (progres/pengambilan, batal, uang), tergantung kind audit, exact diff field dan version+1. Semua update membutuhkan event baru; event tidak dapat disisipkan tanpa order version berpasangan. Ledger global dan mirror per-order saling dibuktikan getAfter; ledger tanpa perubahan order atau order saldo tanpa ledger ditolak. Original payment dan void marker memastikan void sekali. Refund/void owner, reason wajib, paid tidak negatif. Cancel tidak mengubah paid. Pengambilan harus semua ready dan balance0. Kasir tidak dapat skip/back status; owner back wajib reason.
 
@@ -27,6 +27,17 @@ Role pengelola berasal dari platformAdmins Console, terpisah dari role owner usa
 
 InvoiceShares adalah proyeksi yang sengaja dibagikan, bukan dokumen order publik. Publik get-only enabled/unexpired, list denied; token acak32byte. Rules membandingkan proyeksi exact dengan dokumen asli, sehingga field tambahan/nominal palsu ditolak. Metadata IDs/UID pembuat tersedia pada payloadshare; bukan kredensial/profilstaff. Revokasi mencegah request berikutnya, tidak menghapus salinan penerima. Perubahan order tidak memperbarui snapshot otomatis. Linkpublik yang telah terbit tetap berlaku sampai expiry/revoke meski toko suspended; pencabutan administratif tersedia via Console. Referrer no-referrer dan noindex mencegah kebocoran biasa, bukan pengganti token rahasia.
 
+## Undangan kasir
+
+- Undangan, `members/{uid}`, dan `accounts/{uid}` hanya sah bila ditulis dalam satu transaksi oleh akun itu sendiri. Hasilnya selalu `kasir` dengan `active:false`; tidak ada data toko yang terbuka sebelum pemilik mengaktifkan.
+- Undangan berlaku paling lama 24 jam menurut server, untuk satu orang, dan tidak bisa dibuka lagi setelah dipakai atau dicabut. Dua klaim bersamaan: satu berhasil.
+- Kontak dan status verifikasinya diambil dari token masuk, bukan isian. Email yang didaftarkan dengan kata sandi belum tentu milik orangnya, jadi pemilik harus memastikan langsung.
+- Ditolak: akun pengelola, pemilik toko mana pun, kasir yang masih aktif, pemohon usaha yang pending atau approved, anggota lama `main`, dan toko yang ditangguhkan atau habis masa.
+- Menonaktifkan berlaku pada permintaan server berikutnya. Data yang sudah tampil di layar kasir tidak bisa ditarik.
+- Token hanya ada di alamat saat tautan dibuka. Router memindahkannya ke `sessionStorage` tab itu sebelum skrip masuk Google atau reCAPTCHA dimuat. Halaman memakai `no-referrer`, `noindex`, dan `no-store`. Permintaan pertama tetap tercatat di log hosting. `/join` dan `/lacak` sengaja tidak ditulis di `robots.txt`, karena perayap yang dilarang membuka halaman tidak akan membaca `noindex`.
+- Setelah masuk, tujuan selalu salah satu alamat tetap (`homePath`). Tidak ada parameter alamat kembali, jadi tidak ada pengalihan ke situs luar.
+- Belum didukung: kembali ke toko lama setelah pindah toko. Mengaktifkan lagi anggota lama memberi akun itu akses data toko lama, tetapi aplikasinya tetap membuka toko yang baru.
+
 ## Mengubah order
 
 Rules hanya menerima event `edit` bila kolom yang berubah adalah dueAt, notes, dan deliveryAddress, `before`/`after` sama persis dengan dokumen order, estimasi baru belum lewat, dan order belum diambil atau batal. Kasir boleh melakukannya; pelakunya tercatat. Kolom lain tetap terkunci.
@@ -50,6 +61,6 @@ Pasang rules dan indeks sebelum hosting. Aplikasi baru menulis `posFollowUps` be
 - Rules memeriksa jumlah poin yang ditarik saat refund, tetapi tidak dapat memaksa penarikan itu ada. PWA versi lama masih bisa mencatat refund tanpa menarik poin.
 - PWA versi lama tidak bisa mengakhiri membership (menghapus ditolak) dan tidak bisa mengunci gaji bulan berjalan sampai diperbarui.
 
-Tidak ada resetpassword publik, undangan tim, billing/subscriptiongateway atau verifikasitransferotomatis. Login Google dan SMS OTP ditambahkan; lihat AUTH-METHODS.md. Batasi IAM/platformadmin, evaluasi AppCheck/rateabuse/kuota untuk produksi, dan ikuti prosedur Firebase setup README.
+Tidak ada resetpassword publik, billing/subscriptiongateway atau verifikasitransferotomatis. Login Google dan SMS OTP ditambahkan; lihat AUTH-METHODS.md. Batasi IAM/platformadmin, evaluasi AppCheck/rateabuse/kuota untuk produksi, dan ikuti prosedur Firebase setup README.
 
 

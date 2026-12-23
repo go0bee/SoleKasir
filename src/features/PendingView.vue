@@ -36,8 +36,10 @@ const registrationError =
   typeof window.history.state?.registrationError === "string"
     ? window.history.state.registrationError
     : "";
+const inactive = computed(() => session.accessState === "inactive");
 const missing = computed(
   () =>
+    !inactive.value &&
     !session.application &&
     !session.member &&
     !session.platformAdmin &&
@@ -48,7 +50,9 @@ const suspended = computed(() => session.subscription?.status === "suspended");
 const title = computed(() =>
   session.accessState === "error"
     ? "Akses belum dapat diperiksa"
-    : suspended.value
+    : inactive.value
+      ? "Akses belum aktif"
+      : suspended.value
       ? "Akses toko ditangguhkan"
       : session.accessState === "expired"
         ? "Langganan perlu diperpanjang"
@@ -67,7 +71,7 @@ async function refresh() {
       await router.replace("/app");
     else if (session.platformAdmin)
       await router.replace("/admin/subscriptions");
-  }, "Status langganan telah diperiksa.");
+  }, inactive.value ? "Pemilik toko belum mengaktifkan akses Anda." : "Status langganan telah diperiksa.");
 }
 async function save() {
   await task.run(async () => {
@@ -105,13 +109,20 @@ async function logout() {
           v-else-if="session.accessState === 'active'"
           :size="34" /><Clock3 v-else :size="34"
       /></span>
-      <span class="eyebrow">Langganan SoleKasir</span>
+      <span class="eyebrow">{{
+        inactive ? "Akses kasir" : "Langganan SoleKasir"
+      }}</span>
       <h1>{{ title }}</h1>
       <p v-if="session.accessState === 'error'" class="muted">
         {{
           session.error ||
           "Periksa koneksi lalu coba periksa persetujuan kembali."
         }}
+      </p>
+      <p v-else-if="inactive" class="muted">
+        Akun {{ session.user?.email || session.user?.phoneNumber }} sudah
+        terhubung ke toko. Minta pemilik toko mengaktifkannya di menu Karyawan,
+        lalu periksa lagi di sini.
       </p>
       <p
         v-else-if="suspended || session.accessState === 'expired'"
@@ -132,13 +143,16 @@ async function logout() {
         langganan Anda. Akses kasir dibuka setelah persetujuan.
       </p>
       <p
-        v-if="session.application?.reason || session.subscription?.reason"
+        v-if="
+          !inactive &&
+          (session.application?.reason || session.subscription?.reason)
+        "
         class="notice"
       >
         Catatan pengelola:
         {{ session.subscription?.reason || session.application?.reason }}
       </p>
-      <dl v-if="session.application" class="application-facts">
+      <dl v-if="session.application && !inactive" class="application-facts">
         <div>
           <dt>Usaha</dt>
           <dd>{{ session.application.businessName }}</dd>
@@ -239,7 +253,11 @@ async function logout() {
           @click="refresh"
         >
           <RefreshCw :size="18" />{{
-            task.busy.value ? "Memeriksa…" : "Periksa persetujuan"
+            task.busy.value
+              ? "Memeriksa…"
+              : inactive
+                ? "Periksa lagi"
+                : "Periksa persetujuan"
           }}</button
         ><button
           class="button secondary"

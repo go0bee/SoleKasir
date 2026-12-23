@@ -10,6 +10,7 @@ import { rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
+import StaffAccess from "../components/StaffAccess.vue";
 import "../commerce-management.css";
 import "../backoffice.css";
 const session = useSession(),
@@ -193,6 +194,7 @@ onMounted(load);
         </div>
       </form>
     </section>
+    <StaffAccess :employees="rows" />
     <section class="panel">
       <div class="bo-tools">
         <input
@@ -273,8 +275,9 @@ onMounted(load);
     </section>
     <p class="cm-note">
       <Info :size="16" /><span
-        >Daftar ini untuk pembagian kerja dan gaji, bukan untuk akun masuk.
-        Gaji hanya terlihat oleh pemilik toko.</span
+        >Daftar karyawan dipakai untuk pembagian kerja dan gaji. Untuk membuka
+        kasir, karyawan perlu diundang di Akses masuk. Gaji hanya terlihat oleh
+        pemilik toko.</span
       >
     </p>
   </div>
