@@ -155,7 +155,7 @@ function posEvent(s,o,id) { return getAfter(/databases/$(database)/documents/sto
 function posPay(s,id) { return getAfter(posDoc(s,'posPayments',id)).data; }
 function posBefore(s,o) { return get(posDoc(s,'posOrders',o)).data; }
 function posAfter(s,o) { return getAfter(posDoc(s,'posOrders',o)).data; }
-function posEventShape(e) {return e.keys().hasOnly(['kind','reason','paymentId','actor','createdAt','beforeVersion','afterVersion']) && e.kind in ['create','payment','refund','void','status','collect','cancel'] && text(e.reason,1000) && text(e.paymentId,80) && e.actor==request.auth.uid && e.createdAt==request.time && e.beforeVersion is int && e.afterVersion==e.beforeVersion+1;}
+function posEventShape(e) {return e.keys().hasOnly(e.kind=='edit'?['kind','reason','paymentId','actor','createdAt','beforeVersion','afterVersion','before','after']:['kind','reason','paymentId','actor','createdAt','beforeVersion','afterVersion']) && e.kind in ['create','payment','refund','void','status','collect','cancel','edit'] && text(e.reason,1000) && text(e.paymentId,80) && e.actor==request.auth.uid && e.createdAt==request.time && e.beforeVersion is int && e.afterVersion==e.beforeVersion+1;}
 function posPromo(s,d) {
  let p=get(posDoc(s,'posPromotions',d.discountInput.promotionId)).data;
  let start=p.startsOn==''?request.time:timestamp.date(int(p.startsOn[0:4]),int(p.startsOn[5:7]),int(p.startsOn[8:10]))-duration.value(7,'h');
@@ -172,10 +172,17 @@ function posCreateEvent(s,id,e) {
  let p=d.paid>0?posPay(s,e.paymentId):{'kind':'payment','amount':0,'orderId':id,'orderVersion':1};
  return posOrderShape(d) && c.name==d.customerName && c.phone==d.customerPhone && c.get('address','')==d.customerAddress && c.get('labels',[])==d.customerLabels && outlet.active && outlet.kind=='outlet' && outlet.name==d.outletName && (d.channel=='drop_point'?(drop.active&&drop.kind=='drop_point'&&drop.name==d.dropPointName):(d.dropPointId==''&&d.dropPointName=='')) && (d.discountInput.promotionId==''||posPromo(s,d)) && (d.paid==0?e.paymentId=='':(e.paymentId==d.lastEventId && p.kind=='payment' && p.amount==d.paid && p.orderId==id && p.orderVersion==1));
 }
+function posEditable(d) { return {'dueAt':d.dueAt,'notes':d.notes,'deliveryAddress':d.deliveryAddress}; }
+// Ubah order hanya untuk jadwal, catatan, dan alamat antar. Nilai lama dan baru wajib tercatat di riwayat.
+function posEdit(a,b,e) {
+ return !b.cancelled && !b.collected && e.paymentId=='' && a.diff(b).affectedKeys().hasOnly(['dueAt','notes','deliveryAddress','version','lastEventId','updatedAt']) && e.before==posEditable(b) && e.after==posEditable(a) && e.before!=e.after
+  && a.dueAt is timestamp && (a.dueAt==b.dueAt||a.dueAt>=request.time-duration.value(1,'m')) && text(a.notes,1000) && text(a.deliveryAddress,1000) && (b.channel=='pickup_delivery'?a.deliveryAddress.size()>0:a.deliveryAddress==b.deliveryAddress);
+}
 function posOrderUpdate(s,id,a,b) {
  let e=posEvent(s,id,a.lastEventId);
  return a.updatedAt==request.time && a.version==b.version+1 && e.actor==request.auth.uid && e.createdAt==request.time && e.beforeVersion==b.version && e.afterVersion==a.version
- && ((e.kind in ['payment','refund','void'] && a.diff(b).affectedKeys().hasOnly(['paid','balance','version','lastEventId','updatedAt']) && posPaymentChange(s,id,a,b,e))
+ && ((e.kind=='edit' && posEdit(a,b,e))
+ || (e.kind in ['payment','refund','void'] && a.diff(b).affectedKeys().hasOnly(['paid','balance','version','lastEventId','updatedAt']) && posPaymentChange(s,id,a,b,e))
  || (e.kind=='status' && !b.collected && !b.cancelled && e.paymentId=='' && a.diff(b).affectedKeys().hasOnly(['status','version','lastEventId','updatedAt']) && a.status in ['processing','done'] && (b.status!='done'||a.status=='done'||(owner(s)&&e.reason.size()>0)))
  || (e.kind=='collect' && !b.cancelled && !b.collected && b.status=='done' && b.balance==0 && a.collected && e.paymentId=='' && a.diff(b).affectedKeys().hasOnly(['collected','version','lastEventId','updatedAt']))
  || (e.kind=='cancel' && owner(s) && !b.cancelled && !b.collected && a.cancelled && e.reason.size()>0 && e.paymentId=='' && a.diff(b).affectedKeys().hasOnly(['cancelled','version','lastEventId','updatedAt'])));

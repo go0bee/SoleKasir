@@ -179,6 +179,11 @@ export interface PosOrderInput {
   /** Poin pelanggan yang ditukar; potongannya ada di discountInput. */
   points?: number;
 }
+/** Yang masih boleh diubah setelah order tersimpan. */
+export type PosOrderEdit = Pick<
+  PosOrder,
+  "dueAt" | "notes" | "deliveryAddress"
+>;
 export interface PosPaymentInput {
   kind: PosPayment["kind"];
   amount: number;

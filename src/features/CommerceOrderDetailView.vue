@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { Timestamp } from "firebase/firestore";
 import {
   ArrowLeft,
   Check,
   Download,
   MessageCircle,
+  Pencil,
   Printer,
   RefreshCw,
   Tag,
@@ -14,6 +16,7 @@ import {
 import {
   cancelPosOrder,
   collectPosOrder,
+  editPosOrder,
   getOpenShift,
   getPosOrder,
   listPosEvents,
@@ -28,12 +31,13 @@ import {
 } from "../data/printer";
 import type {
   PosOrder,
+  PosOrderEdit,
   PosPayment,
   PosPaymentInput,
   Shift,
 } from "../domain/commerce";
 import { paymentMethods, posMessage, posMoney } from "../domain/commerce";
-import { dateTime, rupiah } from "../domain/business";
+import { dateKey, dateTime, rupiah } from "../domain/business";
 import { errorText, useSettings, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
@@ -71,6 +75,8 @@ const order = ref<PosOrder>(),
       actor?: string;
       createdBy?: string;
       status?: string;
+      before?: PosOrderEdit;
+      after?: PosOrderEdit;
       createdAt?: PosOrder["createdAt"];
     }[]
   >([]);
@@ -126,6 +132,7 @@ const eventLabel = (kind = "") =>
       status: "Progres diperbarui",
       collect: "Order diambil",
       cancel: "Order dibatalkan",
+      edit: "Detail order diubah",
       payment: "Pembayaran dicatat",
       refund: "Pengembalian dana",
       void: "Pembayaran dikoreksi",
@@ -411,6 +418,96 @@ async function commitAction() {
     await load();
   }
 }
+// Ubah jadwal, catatan, dan alamat antar. Barang dan harga tidak bisa diubah.
+const editOpen = ref(false),
+  conflict = ref(false),
+  editForm = reactive({ date: "", time: "", notes: "", address: "" });
+let editVersion = 0,
+  editOperation = "";
+const clock = (value: PosOrder["dueAt"]) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(value.toMillis());
+function openEdit() {
+  const current = order.value!;
+  Object.assign(editForm, {
+    date: dateKey(current.dueAt.toMillis()),
+    time: clock(current.dueAt),
+    notes: current.notes,
+    address: current.deliveryAddress,
+  });
+  editVersion = current.version;
+  editOperation = crypto.randomUUID();
+  conflict.value = false;
+  mutation.error.value = "";
+  mutation.success.value = "";
+  editOpen.value = true;
+}
+async function saveEdit() {
+  const ok = await mutation.run(async () => {
+    const current = order.value!,
+      same =
+        editForm.date === dateKey(current.dueAt.toMillis()) &&
+        editForm.time === clock(current.dueAt),
+      due = Date.parse(`${editForm.date}T${editForm.time}:00+07:00`);
+    if (!Number.isFinite(due)) throw new Error("Isi tanggal dan jam selesai.");
+    await editPosOrder(
+      actionId.value,
+      {
+        dueAt: same ? current.dueAt : Timestamp.fromMillis(due),
+        notes: editForm.notes,
+        deliveryAddress: editForm.address,
+      },
+      editVersion,
+      editOperation,
+    );
+    return true;
+  }, "Perubahan order tersimpan.");
+  if (ok) {
+    editOpen.value = false;
+    await load();
+  } else {
+    // Periksa apakah galatnya karena order sudah diubah dari perangkat lain.
+    const latest = await getPosOrder(actionId.value).catch(() => undefined);
+    conflict.value = !!latest && latest.version !== editVersion;
+  }
+}
+async function reloadEdit() {
+  await fetchOrder().catch((error) => {
+    mutation.error.value = errorText(error);
+  });
+  if (order.value && order.value.version !== editVersion) {
+    if (order.value.cancelled || order.value.collected) editOpen.value = false;
+    else openEdit();
+  }
+}
+/** Baris riwayat hanya memuat isian yang benar-benar berubah. */
+function changes(entry: { before?: PosOrderEdit; after?: PosOrderEdit }) {
+  const { before, after } = entry;
+  if (!before || !after) return [];
+  return [
+    {
+      label: "Estimasi",
+      from: dateTime(before.dueAt),
+      to: dateTime(after.dueAt),
+      changed: before.dueAt.toMillis() !== after.dueAt.toMillis(),
+    },
+    {
+      label: "Catatan",
+      from: before.notes || "kosong",
+      to: after.notes || "kosong",
+      changed: before.notes !== after.notes,
+    },
+    {
+      label: "Alamat antar",
+      from: before.deliveryAddress || "kosong",
+      to: after.deliveryAddress || "kosong",
+      changed: before.deliveryAddress !== after.deliveryAddress,
+    },
+  ].filter((row) => row.changed);
+}
 async function exportInvoice(format: "png" | "pdf") {
   await exportTask.run(async () => {
     const [current, store] = await Promise.all([
@@ -502,6 +599,7 @@ watch(
     order.value = undefined;
     showInvoice.value = false;
     paymentOpen.value = false;
+    editOpen.value = false;
     actionDialog.value = undefined;
     void load().then(async () => {
       const { nota, label, susulan } = route.query;
@@ -608,7 +706,9 @@ const stage = computed(() =>
           <template v-else>Minta pemilik toko mengakhirinya.</template>
         </p>
         <p
-          v-if="mutation.error.value && !actionDialog && !paymentOpen"
+          v-if="
+            mutation.error.value && !actionDialog && !paymentOpen && !editOpen
+          "
           class="notice"
           role="alert"
         >
@@ -673,7 +773,28 @@ const stage = computed(() =>
                   <dt>Alamat antar jemput</dt>
                   <dd>{{ order.deliveryAddress }}</dd>
                 </div>
+                <div v-if="order.notes">
+                  <dt>Catatan</dt>
+                  <dd>{{ order.notes }}</dd>
+                </div>
               </dl>
+              <div
+                v-if="!order.cancelled && !order.collected"
+                class="co-actions"
+              >
+                <button
+                  type="button"
+                  class="button secondary"
+                  :disabled="mutation.busy.value || !session.online"
+                  @click="openEdit"
+                >
+                  <Pencil :size="16" />{{
+                    order.channel === "pickup_delivery"
+                      ? "Ubah jadwal, alamat, catatan"
+                      : "Ubah jadwal & catatan"
+                  }}
+                </button>
+              </div>
             </section>
             <section class="panel co-section">
               <h2>Barang, layanan & produk</h2>
@@ -734,7 +855,6 @@ const stage = computed(() =>
               <p v-if="workTask.error.value" class="notice" role="alert">
                 {{ workTask.error.value }}
               </p>
-              <p v-if="order.notes" class="notice compact">{{ order.notes }}</p>
             </section>
             <section class="panel co-section">
               <div class="panel-heading">
@@ -803,6 +923,9 @@ const stage = computed(() =>
                   <div>
                     <strong>{{ eventLabel(entry.kind) }}</strong>
                     <p v-if="entry.reason">{{ entry.reason }}</p>
+                    <p v-for="row in changes(entry)" :key="row.label">
+                      {{ row.label }}: {{ row.from }} → {{ row.to }}
+                    </p>
                     <small v-if="entry.actor || entry.createdBy"
                       >Petugas:
                       {{
@@ -1188,6 +1311,75 @@ const stage = computed(() =>
                     ? "Ya, simpan pencatatan"
                     : "Tinjau pembayaran"
               }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <div
+      v-if="editOpen"
+      class="modal-backdrop"
+      @keydown.esc="!mutation.busy.value && (editOpen = false)"
+    >
+      <section
+        v-dialog-focus
+        class="modal-panel co-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="co-edit-title"
+      >
+        <h2 id="co-edit-title">Ubah detail order</h2>
+        <p class="co-note">
+          Barang, harga, dan pembayaran tidak berubah. Nilai lama tetap tercatat
+          di aktivitas order.
+        </p>
+        <form class="co-main" @submit.prevent="saveEdit">
+          <div class="form-grid">
+            <label
+              >Tanggal selesai<input
+                v-model="editForm.date"
+                type="date"
+                required /></label
+            ><label
+              >Jam<input v-model="editForm.time" type="time" required
+            /></label>
+          </div>
+          <label v-if="order?.channel === 'pickup_delivery'"
+            >Alamat antar jemput<textarea
+              v-model="editForm.address"
+              maxlength="1000"
+              required
+            />
+          </label>
+          <label
+            >Catatan<textarea v-model="editForm.notes" maxlength="1000" />
+          </label>
+          <p v-if="mutation.error.value" class="notice" role="alert">
+            {{ mutation.error.value }}
+            <button
+              v-if="conflict"
+              type="button"
+              class="text-link"
+              :disabled="mutation.busy.value"
+              @click="reloadEdit"
+            >
+              Muat isi terbaru
+            </button>
+          </p>
+          <div class="form-actions">
+            <button
+              type="button"
+              class="button secondary"
+              :disabled="mutation.busy.value"
+              @click="editOpen = false"
+            >
+              Batal</button
+            ><button
+              type="submit"
+              class="button"
+              :disabled="mutation.busy.value || !session.online"
+            >
+              {{ mutation.busy.value ? "Menyimpan…" : "Simpan perubahan" }}
             </button>
           </div>
         </form>

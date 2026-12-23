@@ -29,6 +29,9 @@ Index file mencakup kombinasi filter equality status/customer, createdAt descend
 Range tambahan pada list order memakai arah DESCENDING mengikuti orderBy(createdAt,desc) SDK, sedangkan aggregate tanpa orderBy memakai ASCENDING. Index juga mencakup active/itemCount/readyCount, active/balance dan kind/createdAt/amount untuk agregasi. Emulator tidak memverifikasi kebutuhan index produksi; deploy index lalu tunggu siap dan lakukan smoke test Firebase project sebenarnya.
 
 
+## Order baru
+`posOrders/{id}/events/{eventId}`: kind create/payment/refund/void/status/collect/cancel/edit, reason, paymentId, actor, createdAt, beforeVersion, afterVersion. Khusus kind `edit` ada `before` dan `after`, masing-masing berisi dueAt, notes, deliveryAddress. ID event = `operationId` dari klien, jadi pengiriman ulang tidak tercatat dua kali.
+
 ## Tambahan pengelolaan toko
 Semua di bawah `stores/{storeId}`. Implementasi: `src/data/backoffice.ts`; aturan: fungsi `bo*` di `firestore.rules`.
 

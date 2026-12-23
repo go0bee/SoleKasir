@@ -27,6 +27,10 @@ Role pengelola berasal dari platformAdmins Console, terpisah dari role owner usa
 
 InvoiceShares adalah proyeksi yang sengaja dibagikan, bukan dokumen order publik. Publik get-only enabled/unexpired, list denied; token acak32byte. Rules membandingkan proyeksi exact dengan dokumen asli, sehingga field tambahan/nominal palsu ditolak. Metadata IDs/UID pembuat tersedia pada payloadshare; bukan kredensial/profilstaff. Revokasi mencegah request berikutnya, tidak menghapus salinan penerima. Perubahan order tidak memperbarui snapshot otomatis. Linkpublik yang telah terbit tetap berlaku sampai expiry/revoke meski toko suspended; pencabutan administratif tersedia via Console. Referrer no-referrer dan noindex mencegah kebocoran biasa, bukan pengganti token rahasia.
 
+## Mengubah order
+
+Rules hanya menerima event `edit` bila kolom yang berubah adalah dueAt, notes, dan deliveryAddress, `before`/`after` sama persis dengan dokumen order, estimasi baru belum lewat, dan order belum diambil atau batal. Kasir boleh melakukannya; pelakunya tercatat. Kolom lain tetap terkunci.
+
 ## Membership, gaji, dan poin
 
 - Rules menolak order membership yang lebih lama atau masanya habis, dan menolak penghapusan membership. Catatan yang terlanjur dihapus versi lama tidak meninggalkan jejak: order lamanya masih bisa diaktifkan selama masa paketnya berjalan.

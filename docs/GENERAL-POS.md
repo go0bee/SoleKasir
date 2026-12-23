@@ -10,7 +10,7 @@ Alur operasional baru memakai istilah barang/item, layanan, bundling, dan produk
 4. Buat promosi nominal atau persentase dengan kode, minimum belanja, tanggal mulai/akhir, dan status aktif. Promo berlaku pada subtotal item, sebelum ongkos antar-jemput. Diskon persentase dibulatkan ke bawah ke rupiah bulat. Satu promo atau satu diskon manual per order.
 5. Buka **Shift kasir**, pilih outlet, masukkan saldo awal laci. Satu outlet memiliki satu shift terbuka di seluruh perangkat. Pencatatan uang tunai membutuhkan shift terbuka.
 6. Buat transaksi: pilih pelanggan, outlet/jalur penerimaan, satu estimasi selesai untuk seluruh order, lalu item dan layanan/paket/produk. Isi nama, jumlah, dan catatan bila perlu. Pilih pembayaran awal bila ada, periksa ringkasan, lalu simpan.
-7. Pengerjaan cukup **Diproses → Selesai**. Pengambilan dicatat terpisah setelah selesai dan lunas. Mengembalikan status ke Diproses memerlukan owner dan alasan.
+7. Pengerjaan cukup **Diproses → Selesai**. Pengambilan dicatat terpisah setelah selesai dan lunas. Mengembalikan status ke Diproses memerlukan owner dan alasan. Sebelum diambil atau dibatalkan, semua staf dapat mengubah estimasi selesai, catatan, dan alamat antar jemput; nilai lama dan baru tercatat di aktivitas order. Bila order berubah di perangkat lain, perubahan ditolak dan isi terbaru harus dimuat dulu. Barang, harga, dan pembayaran tidak bisa diubah.
 8. Tutup shift dengan menghitung uang fisik. Aplikasi menyimpan jumlah seharusnya, hasil hitung, dan selisih. Pembuka shift atau owner dapat menutup shift.
 
 ## Pelanggan dan pembayaran

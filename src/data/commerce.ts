@@ -27,6 +27,7 @@ import type {
   Location,
   Promotion,
   PosOrder,
+  PosOrderEdit,
   PosOrderInput,
   PosOrderFilters,
   PosPayment,
@@ -742,6 +743,76 @@ export function createCommerceOperations(ctx: Context) {
       if (!reason.trim()) throw new Error("Alasan pembatalan wajib diisi.");
       return { cancelled: true };
     });
+  /** `version` adalah versi yang dilihat petugas; bila sudah berbeda, tidak ada yang ditimpa. */
+  async function editPosOrder(
+    orderId: string,
+    input: PosOrderEdit,
+    version: number,
+    operationId: string,
+  ) {
+    guard();
+    identifier(orderId);
+    identifier(operationId);
+    const eventPath = `posOrders/${orderId}/events/${operationId}`;
+    return witness(
+      eventPath,
+      "actor",
+      () =>
+        runTransaction(ctx.db, async (tx) => {
+          if ((await tx.get(ref(eventPath))).exists()) return;
+          const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
+          if (o.cancelled || o.collected)
+            throw new Error("Order sudah ditutup.");
+          if (o.version !== version)
+            throw new Error(
+              "Order ini baru saja berubah. Muat isi terbaru, lalu ubah lagi.",
+            );
+          const next: PosOrderEdit = {
+            dueAt: input.dueAt,
+            notes: input.notes.trim(),
+            deliveryAddress:
+              o.channel === "pickup_delivery"
+                ? input.deliveryAddress.trim()
+                : o.deliveryAddress,
+          };
+          if (o.channel === "pickup_delivery" && !next.deliveryAddress)
+            throw new Error("Alamat antar jemput wajib diisi.");
+          if (next.notes.length > 1000 || next.deliveryAddress.length > 1000)
+            throw new Error("Catatan dan alamat maksimal 1000 karakter.");
+          const moved = next.dueAt.toMillis() !== o.dueAt.toMillis();
+          if (moved && next.dueAt.toMillis() < Date.now() - 60000)
+            throw new Error("Pilih estimasi selesai yang belum lewat.");
+          if (
+            !moved &&
+            next.notes === o.notes &&
+            next.deliveryAddress === o.deliveryAddress
+          )
+            throw new Error("Belum ada yang diubah.");
+          tx.update(ref(`posOrders/${orderId}`), {
+            ...next,
+            version: o.version + 1,
+            lastEventId: operationId,
+            updatedAt: serverTimestamp(),
+          });
+          tx.set(ref(eventPath), {
+            kind: "edit",
+            reason: "",
+            paymentId: "",
+            actor: ctx.uid,
+            createdAt: serverTimestamp(),
+            beforeVersion: o.version,
+            afterVersion: o.version + 1,
+            before: {
+              dueAt: o.dueAt,
+              notes: o.notes,
+              deliveryAddress: o.deliveryAddress,
+            },
+            after: next,
+          });
+        }),
+      undefined,
+    );
+  }
   const listPosPayments = async (orderId: string) =>
     (await list<PosPayment>(`posOrders/${identifier(orderId)}/payments`)).sort(
       (a, b) => a.createdAt.toMillis() - b.createdAt.toMillis(),
@@ -997,6 +1068,7 @@ export function createCommerceOperations(ctx: Context) {
     setPosStatus,
     collectPosOrder,
     cancelPosOrder,
+    editPosOrder,
     listPosPayments,
     listPosEvents,
     getPosReport,
@@ -1045,6 +1117,8 @@ export const collectPosOrder: Operations["collectPosOrder"] = (...args) =>
   operations().collectPosOrder(...args);
 export const cancelPosOrder: Operations["cancelPosOrder"] = (...args) =>
   operations().cancelPosOrder(...args);
+export const editPosOrder: Operations["editPosOrder"] = (...args) =>
+  operations().editPosOrder(...args);
 export const listPosPayments: Operations["listPosPayments"] = (...args) =>
   operations().listPosPayments(...args);
 export const listPosEvents: Operations["listPosEvents"] = (...args) =>
