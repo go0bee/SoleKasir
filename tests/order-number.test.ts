@@ -34,6 +34,10 @@ describe("pencarian order", () => {
     expect(orderSearch("4F8A1C2E")).toEqual({ number: "", code: "4f8a1c2e", customers: true });
     expect(orderSearch("08123456")).toEqual({ number: "", code: "08123456", customers: true });
   });
+  it("nomor WhatsApp dengan tanda hubung tetap mencari pelanggan", () => {
+    for (const text of ["0812-1111-2222", "62812-1111", "+62 812-1111-2222"])
+      expect(orderSearch(text).customers).toBe(true);
+  });
   it("nama dan nomor WhatsApp tetap mencari pelanggan", () => {
     for (const text of ["Alya", "Al-Amin", "SK-", "081211112222", "Dede"])
       expect(orderSearch(text)).toMatchObject({ code: "", customers: true });

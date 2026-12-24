@@ -28,6 +28,7 @@ export function orderSearch(text: string) {
   return {
     number,
     code: code?.toLowerCase() || "",
-    customers: !number,
+    // "0812-1111" juga berbentuk awalan nomor order, jadi pelanggan tetap dicari.
+    customers: !number || /^[+\d][\d\s()+.-]*$/.test(term),
   };
 }
