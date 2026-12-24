@@ -132,6 +132,7 @@ const shift = ref<Shift | null>(null),
   shiftBusy = ref(false),
   shiftError = ref(""),
   submitError = ref(""),
+  savedOrder = ref(""),
   saving = ref(false),
   confirmation = ref(false);
 let operationId: string = crypto.randomUUID(),
@@ -325,6 +326,17 @@ function saveLine(line: DraftLine) {
 function clearLines() {
   lines.value = [];
 }
+// Keranjang kosong berarti order baru; order pengganti tetap memakai ID turunannya.
+watch(
+  () => lines.value.length,
+  (length) => {
+    if (length || source.value) return;
+    operationId = crypto.randomUUID();
+    attempted = false;
+    savedOrder.value = "";
+    submitError.value = "";
+  },
+);
 
 // Status bayar wajib dipilih; nominal lunas selalu mengikuti total terbaru.
 const payMode = ref<"" | "full" | "part" | "later">("");
@@ -416,6 +428,10 @@ async function recreate(id: string) {
   channel.value = old.channel;
   if (dropPoints.value.some((point) => point.id === old.dropPointId))
     dropPointId.value = old.dropPointId;
+  if (employees.value.length && !lines.value.some((line) => line.workerId))
+    notesOfChange.push(
+      "Petugas tidak ikut tersalin. Pilih lagi di barangnya bila perlu.",
+    );
   if (old.deliveryAddress) deliveryAddress.value = old.deliveryAddress;
   deliveryFee.value = old.deliveryFee;
   if (old.dueAt.toMillis() > Date.now()) {
@@ -466,6 +482,13 @@ watch(outletId, refreshShift);
 watch(channel, () => {
   if (channel.value !== "pickup_delivery") deliveryFee.value = 0;
 });
+// Daftar hasil langsung hilang setelah dipilih, jadi fokus papan ketik dipindahkan.
+const changeCustomer = ref<HTMLButtonElement>();
+async function pickCustomer(value: Customer) {
+  chooseCustomer(value);
+  await nextTick();
+  changeCustomer.value?.focus();
+}
 function chooseCustomer(value: Customer) {
   customer.value = value;
   matches.value = [];
@@ -649,6 +672,7 @@ async function submit() {
   if (saving.value) return;
   saving.value = true;
   submitError.value = "";
+  savedOrder.value = "";
   try {
     const order = input();
     if (source.value && !attempted && (await findPosOrder(operationId)))
@@ -672,6 +696,13 @@ async function submit() {
     });
   } catch (error) {
     submitError.value = errorText(error);
+    // Jawaban bisa hilang padahal ordernya sudah masuk: beri jalan ke ordernya.
+    try {
+      if (attempted && (await findPosOrder(operationId)))
+        savedOrder.value = operationId;
+    } catch {
+      // Belum tersambung: cukup pesan galatnya.
+    }
   } finally {
     saving.value = false;
   }
@@ -982,6 +1013,7 @@ onMounted(async () => {
                     }}</small>
                   </p>
                   <button
+                    ref="changeCustomer"
                     type="button"
                     class="button secondary"
                     @click="customer = undefined"
@@ -1007,7 +1039,7 @@ onMounted(async () => {
                       :key="match.id"
                       type="button"
                       class="co-match"
-                      @click="chooseCustomer(match)"
+                      @click="pickCustomer(match)"
                     >
                       <strong>{{ match.name }}</strong
                       ><small>{{ match.phone }}</small>
@@ -1556,7 +1588,15 @@ onMounted(async () => {
           Estimasi selesai {{ dateTime(dueAt) }}. Pastikan barang, layanan, dan
           pembayaran sudah sesuai.
         </p>
-        <p v-if="submitError" class="notice" role="alert">{{ submitError }}</p>
+        <p v-if="submitError" class="notice" role="alert">
+          {{ submitError }}
+          <RouterLink
+            v-if="savedOrder"
+            :to="'/orders/' + savedOrder"
+            class="text-link"
+            >Buka order yang tersimpan</RouterLink
+          >
+        </p>
         <div class="form-actions">
           <button
             type="button"

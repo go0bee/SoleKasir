@@ -60,9 +60,12 @@ function start() {
   form.planId = plans.value[0]?.id || "";
   form.outletId ||= outlets.value[0]?.id || "";
   operationId.value = crypto.randomUUID();
+  dueAt = Timestamp.fromMillis(Date.now() + 3600000);
   saveTask.error.value = "";
   open.value = true;
 }
+// Tetap selama jendela terbuka, supaya percobaan ulang dikenali sebagai order yang sama.
+let dueAt = Timestamp.now();
 async function sell() {
   const ok = await saveTask.run(async () => {
     const chosen = plan.value;
@@ -95,7 +98,7 @@ async function sell() {
         dropPointId: "",
         deliveryAddress: "",
         deliveryFee: 0,
-        dueAt: Timestamp.fromMillis(Date.now() + 60000),
+        dueAt,
         discountInput: emptyDiscount(),
         notes: "",
         initialPayment: chosen.price,

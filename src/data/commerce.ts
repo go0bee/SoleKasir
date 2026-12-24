@@ -59,6 +59,20 @@ import { db, storeId } from "../lib/firebase";
 import { useSession } from "../stores/session";
 import { trackWriter } from "./order-tracks";
 import { orderNumber, orderSearch } from "../lib/order-number";
+/** Penanda dari transaksi: operasi ini sudah pernah tersimpan. */
+const repeated = Symbol("repeated");
+/** Sama isinya, tanpa bergantung urutan kunci dari server. */
+const alike = (a: unknown, b: unknown) => {
+  const flat = (value: unknown) =>
+    JSON.stringify(value, (_, part) =>
+      part && typeof part === "object" && !Array.isArray(part)
+        ? Object.fromEntries(
+            Object.entries(part).sort(([x], [y]) => (x < y ? -1 : 1)),
+          )
+        : part,
+    );
+  return flat(a) === flat(b);
+};
 export function createCommerceOperations(ctx: Context) {
   const ref = (p: string) => doc(ctx.db, `stores/${ctx.storeId}/${p}`),
     col = (p: string) => collection(ctx.db, `stores/${ctx.storeId}/${p}`);
@@ -79,23 +93,49 @@ export function createCommerceOperations(ctx: Context) {
     if (!s.exists()) throw new Error("Data tidak ditemukan.");
     return { id: s.id, ...s.data() } as T;
   }
+  /**
+   * Bila perangkat lain menyimpan lebih dulu, rules menolak sebagai izin ditolak.
+   * Diulang sebentar supaya datanya dibaca lagi dan alasan sebenarnya yang tampil.
+   */
+  async function settled<T>(fn: () => Promise<T>): Promise<T> {
+    for (let turn = 0; ; turn++)
+      try {
+        return await fn();
+      } catch (e) {
+        if (turn > 1 || (e as { code?: string }).code !== "permission-denied")
+          throw e;
+        await new Promise((next) =>
+          setTimeout(next, 100 + Math.random() * 200),
+        );
+      }
+  }
+  /**
+   * Jawaban server bisa hilang padahal datanya tersimpan. Pengulangan dengan isi
+   * yang sama dianggap berhasil; isi yang sudah diubah ditolak dengan `message`.
+   */
   async function witness<T>(
     path: string,
     actor: string,
-    fn: () => Promise<T>,
+    fn: () => Promise<T | typeof repeated>,
     value: T,
+    same: (saved: DocumentData) => boolean | Promise<boolean>,
+    message: string,
   ): Promise<T> {
+    let saved: DocumentData | undefined;
     try {
-      return await fn();
+      const result = await settled(fn);
+      if (result !== repeated) return result;
+      saved = (await getDocFromServer(ref(path))).data();
     } catch (e) {
       try {
-        const s = await getDocFromServer(ref(path));
-        if (s.exists() && s.data()[actor] === ctx.uid) return value;
+        saved = (await getDocFromServer(ref(path))).data();
       } catch {
         /* preserve original error */
       }
-      throw e;
+      if (saved?.[actor] !== ctx.uid) throw e;
     }
+    if (!saved || !(await same(saved))) throw new Error(message);
+    return value;
   }
   const list = async <T>(name: string) => {
     guard();
@@ -280,7 +320,7 @@ export function createCommerceOperations(ctx: Context) {
           if (existing.exists()) {
             if (existing.data().createdBy !== ctx.uid)
               throw new Error("ID order sudah digunakan.");
-            return operationId;
+            return repeated;
           }
           const customer = await read<DocumentData>(
               tx,
@@ -479,6 +519,31 @@ export function createCommerceOperations(ctx: Context) {
           return operationId;
         }),
       operationId,
+      async (saved) => {
+        const paid = (
+          await getDocFromServer(
+            ref(`posOrders/${operationId}/payments/${operationId}`),
+          )
+        ).data();
+        return (
+          saved.customerId === input.customer.id &&
+          saved.outletId === input.outletId &&
+          saved.channel === input.channel &&
+          saved.deliveryFee === input.deliveryFee &&
+          alike(saved.lines, input.lines) &&
+          alike(saved.discountInput, input.discountInput) &&
+          (paid?.amount || 0) === input.initialPayment &&
+          (!paid ||
+            (paid.method === input.method &&
+              (paid.method !== "tunai" || paid.tendered === input.tendered))) &&
+          // Sesudah versi pertama, isian ini bisa diubah dari detail order.
+          (saved.version > 1 ||
+            (saved.notes === input.notes &&
+              saved.deliveryAddress === input.deliveryAddress &&
+              saved.dueAt.toMillis() === input.dueAt.toMillis()))
+        );
+      },
+      "Order ini sudah tersimpan sebelum isinya diubah, jadi perubahan terakhir belum masuk. Buka order yang tersimpan, lalu kosongkan keranjang ini.",
     );
   }
   async function getPosOrder(id: string) {
@@ -518,7 +583,11 @@ export function createCommerceOperations(ctx: Context) {
       equality.set("collected", false);
       clauses.push(where("dueAt", "<", Timestamp.now()));
     }
-    if (filters.unpaid) clauses.push(where("balance", ">", 0));
+    if (filters.unpaid) {
+      // Order yang sudah diambil lalu direfund bukan tagihan lagi.
+      if (filters.status !== "collected") equality.set("collected", false);
+      clauses.push(where("balance", ">", 0));
+    }
     for (const [key, value] of equality) clauses.push(where(key, "==", value));
     if (filters.from)
       clauses.push(where("createdAt", ">=", dayRange(filters.from).start));
@@ -621,7 +690,7 @@ export function createCommerceOperations(ctx: Context) {
               exists.data().orderId !== orderId
             )
               throw new Error("ID pembayaran sudah digunakan.");
-            return;
+            return repeated;
           }
           const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
           if (input.kind === "payment" && (o.cancelled || o.collected))
@@ -728,6 +797,12 @@ export function createCommerceOperations(ctx: Context) {
           return { revoked, short };
         }),
       undefined,
+      (saved) =>
+        saved.kind === input.kind &&
+        saved.amount === input.amount &&
+        saved.method === input.method &&
+        saved.refId === input.refId,
+      "Pembayaran ini sudah tercatat sebelum isinya diubah, jadi perubahan terakhir belum masuk. Tutup jendela ini dan periksa riwayat pembayaran.",
     );
   }
   async function mutate(
@@ -739,20 +814,29 @@ export function createCommerceOperations(ctx: Context) {
     guard(kind === "cancel");
     identifier(orderId);
     const id: string = crypto.randomUUID();
-    await runTransaction(ctx.db, async (tx) => {
-      const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
-      if (o.cancelled || o.collected) throw new Error("Order sudah ditutup.");
-      const next = change(o),
-        track = await trackWriter(ctx, tx, orderId);
-      track({ ...o, ...next } as PosOrder);
-      tx.update(ref(`posOrders/${orderId}`), {
-        ...next,
-        version: o.version + 1,
-        lastEventId: id,
-        updatedAt: serverTimestamp(),
-      });
-      event(tx, orderId, id, kind, o.version, reason);
-    });
+    await witness<void>(
+      `posOrders/${orderId}/events/${id}`,
+      "actor",
+      () =>
+        runTransaction(ctx.db, async (tx) => {
+          const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
+          if (o.cancelled || o.collected)
+            throw new Error("Order sudah ditutup.");
+          const next = change(o),
+            track = await trackWriter(ctx, tx, orderId);
+          track({ ...o, ...next } as PosOrder);
+          tx.update(ref(`posOrders/${orderId}`), {
+            ...next,
+            version: o.version + 1,
+            lastEventId: id,
+            updatedAt: serverTimestamp(),
+          });
+          event(tx, orderId, id, kind, o.version, reason);
+        }),
+      undefined,
+      () => true,
+      "",
+    );
   }
   const setPosStatus = (
     id: string,
@@ -762,6 +846,8 @@ export function createCommerceOperations(ctx: Context) {
     mutate(id, "status", reason, (o) => {
       if (!["processing", "done"].includes(status))
         throw new Error("Status tidak valid.");
+      if (o.status === status)
+        throw new Error("Status order ini sudah diubah dari perangkat lain.");
       if (
         o.status === "done" &&
         status === "processing" &&
@@ -802,7 +888,7 @@ export function createCommerceOperations(ctx: Context) {
       "actor",
       () =>
         runTransaction(ctx.db, async (tx) => {
-          if ((await tx.get(ref(eventPath))).exists()) return;
+          if ((await tx.get(ref(eventPath))).exists()) return repeated;
           const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
           if (o.cancelled || o.collected)
             throw new Error("Order sudah ditutup.");
@@ -855,6 +941,11 @@ export function createCommerceOperations(ctx: Context) {
           });
         }),
       undefined,
+      ({ after }) =>
+        after.notes === input.notes.trim() &&
+        after.dueAt.toMillis() === input.dueAt.toMillis() &&
+        [input.deliveryAddress.trim(), ""].includes(after.deliveryAddress),
+      "Perubahan ini sudah tersimpan sebelum isinya diubah lagi. Muat isi terbaru, lalu ubah lagi.",
     );
   }
   const listPosPayments = async (orderId: string) =>
@@ -907,7 +998,7 @@ export function createCommerceOperations(ctx: Context) {
           if (existing.exists()) {
             if (existing.data().openedBy !== ctx.uid)
               throw new Error("ID shift sudah digunakan.");
-            return operationId;
+            return repeated;
           }
           const lock = await tx.get(ref(`posActiveShifts/${input.outletId}`));
           const location = await read<Location>(
@@ -942,6 +1033,10 @@ export function createCommerceOperations(ctx: Context) {
           return operationId;
         }),
       operationId,
+      (saved) =>
+        saved.outletId === input.outletId &&
+        saved.openingCash === input.openingCash,
+      "Shift ini sudah tersimpan sebelum isinya diubah. Tutup jendela ini dan periksa saldo awalnya.",
     );
   }
   async function closePosShift(id: string, countedCash: number, notes: string) {
@@ -1004,7 +1099,7 @@ export function createCommerceOperations(ctx: Context) {
       () =>
         runTransaction(ctx.db, async (tx) => {
           const existing = await tx.get(ref(`posExpenses/${operationId}`));
-          if (existing.exists()) return;
+          if (existing.exists()) return repeated;
           const outlet = await read<Location>(
             tx,
             `posLocations/${input.outletId}`,
@@ -1025,6 +1120,13 @@ export function createCommerceOperations(ctx: Context) {
           shiftDelta(tx, shift, input.amount, true, operationId, "expense");
         }),
       undefined,
+      (saved) =>
+        saved.description === input.description &&
+        saved.amount === input.amount &&
+        saved.method === input.method &&
+        saved.outletId === input.outletId &&
+        saved.category === input.category,
+      "Pengeluaran ini sudah tercatat sebelum isinya diubah, jadi perubahan terakhir belum masuk. Tutup formulir ini dan periksa daftarnya.",
     );
   }
   /** Dihitung server dari order aslinya. `value` adalah nilai order, bukan uang masuk. */

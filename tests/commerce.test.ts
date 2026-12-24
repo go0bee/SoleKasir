@@ -78,7 +78,7 @@ describe('general POS security and operations', () => {
     it('nomor pendek: awalan toko dan kode unik, order lama tetap sah, bentuk lain ditolak, pencarian menemukan semuanya', async () => {
         const id = '4f8a1c2e-1111-4222-8333-444455556666', old = '9b7d0a11-1111-4222-8333-444455556666';
         await setDoc(doc(database(env), 'stores/main/settings/general'), { ...defaultSettings, prefix: 'TOKO' });
-        await commerce('kasir').createPosOrder(await draft(1000), id); await commerce('kasir').createPosOrder(await draft(1000), id);
+        const input = await draft(1000); await commerce('kasir').createPosOrder(input, id); await commerce('kasir').createPosOrder(input, id);
         const saved = await commerce().getPosOrder(id); expect(saved.number).toMatch(/^TOKO-\d{6}-4F8A1C2E$/);
         // Order dari aplikasi versi lama, dan bentuk yang dipalsukan.
         const raw = async (oid: string, number: string) => { const db = database(env, 'kasir'), b = writeBatch(db), { id: _, ...o } = saved; b.set(doc(db, 'stores/main/posOrders/' + oid), { ...o, number, paid: 0, balance: o.total, lastEventId: oid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), version: 1 }); b.set(doc(db, `stores/main/posOrders/${oid}/lineGroups/0`), { lines: o.lines, subtotal: o.subtotal, costTotal: o.costTotal }); b.set(doc(db, `stores/main/posOrders/${oid}/events/${oid}`), { kind: 'create', reason: '', paymentId: '', actor: 'kasir', createdAt: serverTimestamp(), beforeVersion: 0, afterVersion: 1 }); return b.commit(); };
