@@ -43,6 +43,10 @@ export const vDialogFocus: ObjectDirective<HTMLElement> = {
     activeDialogs.set(element, { previous, handler });
     queueMicrotask(() => (focusable(element)[0] || element).focus());
   },
+  // Tombol yang dimatikan saat menyimpan melepas fokus, lalu Escape tidak sampai ke sini.
+  updated(element) {
+    if (document.activeElement === document.body) element.focus();
+  },
   unmounted(element) {
     const entry = activeDialogs.get(element);
     if (entry) {
