@@ -63,10 +63,10 @@ function testPrint() {
   }
   printStyle = document.createElement("style");
   const a4 = form.format === "a4",
-    // Nota 72 mm memakai seluruh lebar cetak, sama seperti di detail order.
-    full = form.format === "72mm",
-    width = a4 ? "100%" : full ? form.format : `calc(${form.format} - 6mm)`;
-  printStyle.textContent = `@media print { @page { size: ${a4 ? "A4" : "auto"}; margin: ${a4 ? "12mm" : full ? "0" : "3mm"}; } body.cm-test-printing > .cm-print-only { width: ${width}; margin-inline: ${full ? "auto" : "0"}; max-width: 100%; } body.cm-test-printing .cm-receipt { max-width: 100% !important; } body.cm-test-printing .cm-print-copy { padding: ${full ? "3mm" : "0"}; } }`;
+    // Sama seperti nota di detail order: thermal tanpa tepi halaman, jarak dalam per kertas.
+    width = a4 ? "100%" : form.format,
+    inset = { "58mm": "5mm", "72mm": "3mm" }[form.format as string] || "4mm";
+  printStyle.textContent = `@media print { @page { size: ${a4 ? "A4" : "auto"}; margin: ${a4 ? "12mm" : "0"}; } body.cm-test-printing > .cm-print-only { width: ${width}; margin-inline: ${a4 ? "0" : "auto"}; max-width: 100%; } body.cm-test-printing .cm-receipt { max-width: 100% !important; } body.cm-test-printing .cm-print-copy { padding: ${a4 ? "0" : `3mm ${inset}`}; } }`;
   document.head.append(printStyle);
   document.body.append(printNode);
   document.body.classList.add("cm-test-printing");

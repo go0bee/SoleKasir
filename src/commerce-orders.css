@@ -540,7 +540,7 @@
     gap: 14px;
   }
 }
-@page nota-72 {
+@page nota-thermal {
   margin: 0;
 }
 @media print {
@@ -576,14 +576,19 @@
     margin: 0 auto;
     box-shadow: none;
   }
+  /* Kertas thermal tanpa tepi halaman. Jarak dalam mengikuti lebar cetak umum:
+     48 mm pada kertas 58 mm dan 72 mm pada kertas 80 mm. */
+  .co-invoice-format-58mm,
+  .co-invoice-format-72mm,
+  .co-invoice-format-80mm,
+  .co-slip-58mm,
+  .co-slip-72mm,
+  .co-slip-80mm {
+    page: nota-thermal;
+  }
   .co-invoice-format-58mm {
     max-width: 58mm;
-    padding: 3mm;
-  }
-  /* Lebar cetak printer 80 mm umumnya 72 mm, jadi tepi halaman dihilangkan. */
-  .co-invoice-format-72mm,
-  .co-slip-72mm {
-    page: nota-72;
+    padding: 3mm 5mm;
   }
   .co-invoice-format-72mm {
     max-width: 72mm;
@@ -731,12 +736,14 @@
 }
 .co-slip-58mm {
   max-width: 58mm;
+  padding-inline: 5mm;
 }
 .co-slip-72mm {
   max-width: 72mm;
 }
 .co-slip-80mm {
   max-width: 80mm;
+  padding-inline: 4mm;
 }
 .co-slip header {
   padding-bottom: 8px;
