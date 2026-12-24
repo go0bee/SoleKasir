@@ -486,6 +486,44 @@ export function createBackofficeOperations(ctx: Context) {
     await deleteDoc(ref(`posFollowUps/${orderId}`));
   }
 
+  /**
+   * Batal atau ambil yang terputus sebelum susulannya selesai.
+   * Hasilnya aksi yang perlu diulang, atau kosong bila semua sudah tercatat.
+   */
+  async function unsettled(order: PosOrder): Promise<"" | "cancel" | "collect"> {
+    guard();
+    if (order.cancelled) {
+      if (ctx.role !== "owner") return "";
+      const [stock, points, work, mark] = await Promise.all([
+        rows<StockMove>("posStockMoves", where("orderId", "==", order.id)),
+        listPointMoves(order.id),
+        listOrderWork(order.id),
+        getFollowUp(order.id),
+      ]);
+      const returned = (kind: string) =>
+        stock.filter((move) => move.kind === kind).length;
+      return returned("use") > returned("return") ||
+        (points.some((move) => move.kind === "redeem") &&
+          !points.some((move) => move.kind === "return")) ||
+        work.some((entry) => !entry.done) ||
+        mark
+        ? "cancel"
+        : "";
+    }
+    if (!order.collected || order.balance) return "";
+    if (!pointsEarned(order.total, await getPointSettings())) return "";
+    if (await one<PointMove>(`posPointMoves/${order.id}-dapat`)) return "";
+    // Order yang diambil sebelum program poin berjalan memang tidak mendapat poin.
+    const [first] = await rows<PointMove>(
+      "posPointMoves",
+      orderBy("createdAt"),
+      limit(1),
+    );
+    return first && first.createdAt.toMillis() < order.updatedAt.toMillis()
+      ? "collect"
+      : "";
+  }
+
   /* Membership */
   async function listMemberPlans() {
     guard();
@@ -688,6 +726,7 @@ export function createBackofficeOperations(ctx: Context) {
     followUp,
     listUnfinishedOrders,
     restoreOrder,
+    unsettled,
     listMemberPlans,
     saveMemberPlan,
     listMemberships,

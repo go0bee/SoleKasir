@@ -257,4 +257,59 @@ describe('modul pengelolaan', () => {
     const report = await shop().getPosReport(today, today); expect(report).toMatchObject({ orderCount: 2, orderValue: 150000, receipts: 200000, refunds: 50000, net: 150000 });
     expect((await shop().listPosEvents(old)).find((entry) => entry.kind === 'cancel')!.reason).toContain(id.slice(0, 8).toUpperCase());
   });
+  describe('simpan ulang dan perangkat bersamaan', () => {
+    const raced = async (jobs: Promise<unknown>[]) => (await Promise.allSettled(jobs)).map((entry) => entry.status === 'fulfilled' ? '' : String(entry.reason?.message));
+    it('ID yang sama dengan isi berbeda ditolak, isi yang sama tetap aman diulang', async () => {
+      await shop().openPosShift({ outletId: 'outlet', openingCash: 1000, notes: '' }, 'laci'); await shop().openPosShift({ outletId: 'outlet', openingCash: 1000, notes: '' }, 'laci');
+      await expect(shop().openPosShift({ outletId: 'outlet', openingCash: 2000, notes: '' }, 'laci')).rejects.toThrow('sudah tersimpan');
+      const part = { initialPayment: 40000, tendered: 40000 };
+      await order('ulang', part); await order('ulang', part);
+      for (const change of [{ ...part, lines: [{ ...base.lines[0]!, quantity: 5 }] }, { initialPayment: 50000, tendered: 50000 }, { ...part, method: 'transfer' as const }, { ...part, notes: 'lain' }])
+        await expect(order('ulang', change)).rejects.toThrow('sudah tersimpan');
+      const pay = { kind: 'payment' as const, amount: 10000, method: 'qris' as const, tendered: 10000, reason: '', refId: '' };
+      await shop().recordPosPayment('ulang', pay, 'bayar'); await shop().recordPosPayment('ulang', pay, 'bayar');
+      await expect(shop().recordPosPayment('ulang', { ...pay, amount: 30000, tendered: 30000 }, 'bayar')).rejects.toThrow('sudah tercatat');
+      // Order yang sudah bergerak maju tetap dikenali sebagai order yang sama.
+      await order('ulang', part);
+      const now = (await shop().getPosOrder('ulang')), edit = { dueAt: now.dueAt, notes: 'satu', deliveryAddress: '' };
+      await shop().editPosOrder('ulang', edit, now.version, 'ubah'); await shop().editPosOrder('ulang', edit, now.version, 'ubah');
+      await expect(shop().editPosOrder('ulang', { ...edit, notes: 'dua' }, now.version, 'ubah')).rejects.toThrow('sudah tersimpan');
+      const cost = { description: 'Sabun', amount: 5000, method: 'qris' as const, outletId: 'outlet' };
+      await shop().recordPosExpense(cost, 'biaya'); await shop().recordPosExpense(cost, 'biaya');
+      await expect(shop().recordPosExpense({ ...cost, amount: 9000 }, 'biaya')).rejects.toThrow('sudah tercatat');
+      expect(await shop().getPosOrder('ulang')).toMatchObject({ total: 100000, paid: 50000, notes: 'satu' });
+    });
+    it('dua kasir menerima tunai di laci yang sama: keduanya tersimpan', async () => {
+      await shop().openPosShift({ outletId: 'outlet', openingCash: 0, notes: '' }, 'laci');
+      expect(await raced([order('a', { method: 'tunai' }), order('b', { method: 'tunai' }, 'kasir')])).toEqual(['', '']);
+      expect((await shop().getOpenShift('outlet'))!.expectedCash).toBe(200000);
+    });
+    it('yang kalah cepat mendapat alasan sebenarnya, dan status tidak tercatat dua kali', async () => {
+      await order('balap', { initialPayment: 0, tendered: 0 });
+      const pay = { kind: 'payment' as const, amount: 100000, method: 'qris' as const, tendered: 100000, reason: '', refId: '' };
+      expect((await raced([shop().recordPosPayment('balap', pay, 'p1'), shop().recordPosPayment('balap', pay, 'p2')])).sort()).toEqual(['', 'Pembayaran atau pengembalian melebihi saldo order.']);
+      expect((await raced([shop().setPosStatus('balap', 'done'), shop().setPosStatus('balap', 'done')])).filter(Boolean)).toEqual(['Status order ini sudah diubah dari perangkat lain.']);
+      expect((await raced([shop().collectPosOrder('balap'), shop().collectPosOrder('balap')])).filter(Boolean)).toEqual(['Order sudah ditutup.']);
+      expect((await shop().listPosEvents('balap')).filter((entry) => entry.kind === 'status')).toHaveLength(1);
+    });
+    it('batal atau ambil yang terputus dikenali lagi saat order dibuka', async () => {
+      const back = office(); await back.saveStockItem({ kind: 'material', name: 'Cairan', unit: 'ml', minimum: 0, active: true }, 'cairan'); await back.saveRecipe('clean', [{ stockId: 'cairan', quantity: 10 }]);
+      const unsettled = async (id: string, uid = 'owner') => office(uid).unsettled(await shop().getPosOrder(id));
+      await order('batal', { initialPayment: 0, tendered: 0, workers: [''] }); await back.followUp('batal'); expect(await unsettled('batal')).toBe('');
+      await shop().cancelPosOrder('batal', 'salah'); expect(await unsettled('batal')).toBe('cancel'); expect(await unsettled('batal', 'kasir')).toBe('');
+      await back.restoreOrder('batal'); expect(await unsettled('batal')).toBe('');
+      await order('lama'); await close('lama');
+      await back.savePointSettings({ active: true, spend: 10000, value: 500 }); expect(await unsettled('lama')).toBe('');
+      await order('satu'); await close('satu'); await back.earnPoints('satu');
+      // Diambil sebelum program poin berjalan: tidak ditagih. Sesudahnya: ditagih sampai masuk.
+      expect(await unsettled('lama')).toBe('');
+      await order('dua'); await close('dua'); expect(await unsettled('dua', 'kasir')).toBe('collect');
+      await office('kasir').earnPoints('dua'); expect(await unsettled('dua')).toBe('');
+    });
+    it('daftar belum lunas tidak memuat order yang sudah diambil lalu direfund', async () => {
+      await order('utang', { initialPayment: 0, tendered: 0 }); await order('refund'); await close('refund');
+      await shop().recordPosPayment('refund', { kind: 'refund', amount: 40000, method: 'qris', tendered: 40000, reason: 'x', refId: '' }, 'r');
+      expect((await shop().listPosOrders({ unpaid: true })).rows.map((entry) => entry.id)).toEqual(['utang']);
+    });
+  });
 });

@@ -195,6 +195,10 @@ const needsMembership = ref(false),
   ending = ref(false);
 async function loadWork(id: string) {
   try {
+    // Halaman bisa tertutup tepat setelah batal atau ambil; sisanya ditagih di sini.
+    const left = await backoffice().unsettled(order.value!);
+    if (id !== actionId.value) return;
+    if (left || aftercare.value !== "done") aftercare.value = left;
     const [jobs, people, mark] = await Promise.all([
       backoffice().listOrderWork(id),
       backoffice().listEmployees(),
@@ -263,6 +267,10 @@ async function runAftercare(action: string) {
   } catch {
     aftercare.value = action;
   }
+}
+async function retryAftercare() {
+  await runAftercare(aftercare.value);
+  await loadWork(actionId.value);
 }
 const aftercareText = computed(
   () =>
@@ -460,7 +468,7 @@ async function savePayment() {
     paymentOpen.value = false;
     paymentConfirm.value = false;
     await load();
-  }
+  } else await fetchOrder().catch(() => undefined);
 }
 function confirmAction(action: NonNullable<typeof actionDialog.value>) {
   actionDialog.value = action;
@@ -553,8 +561,12 @@ async function saveEdit() {
     await load();
   } else {
     // Periksa apakah galatnya karena order sudah diubah dari perangkat lain.
-    const latest = await getPosOrder(actionId.value).catch(() => undefined);
-    conflict.value = !!latest && latest.version !== editVersion;
+    try {
+      const latest = await getPosOrder(actionId.value);
+      conflict.value = latest.version !== editVersion;
+    } catch {
+      conflict.value = false;
+    }
   }
 }
 async function reloadEdit() {
@@ -713,6 +725,7 @@ watch(
   () => {
     order.value = undefined;
     pending.value = null;
+    aftercare.value = "";
     track.value = null;
     trackError.value = "";
     linkTask.success.value = "";
@@ -805,7 +818,8 @@ const stage = computed(() =>
           <button
             type="button"
             class="text-link"
-            @click="runAftercare(aftercare)"
+            :disabled="!session.online"
+            @click="retryAftercare"
           >
             Coba lagi
           </button>
@@ -1307,7 +1321,10 @@ const stage = computed(() =>
                   Kembalikan atau koreksi pembayaran sebelum membatalkan order.
                   Untuk order pengganti, uangnya dicatat lagi di sana.
                 </p></template
-              ></template
+              >
+              <p v-else-if="!session.owner && !order.collected" class="co-note">
+                Pembatalan dan pengembalian uang dicatat oleh pemilik toko.
+              </p></template
             >
             <template v-else>
               <p class="notice compact">Order dibatalkan.</p>
