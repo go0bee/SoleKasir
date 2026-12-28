@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useSession } from "./stores/session";
-import { homePath, parseInvite, saveInvite } from "./lib/invite-link";
+import { homePath } from "./lib/home-path";
 const DashboardView = () => import("./features/CommerceDashboardView.vue");
 const OrdersView = () => import("./features/CommerceOrdersView.vue");
 const NewOrderView = () => import("./features/CommerceNewOrderView.vue");
@@ -31,21 +31,6 @@ const router = createRouter({
       path: "/signup",
       component: () => import("./features/SignupView.vue"),
       meta: { title: "Daftar usaha", public: true },
-    },
-    {
-      path: "/invoice/:token",
-      component: () => import("./features/PublicInvoiceView.vue"),
-      meta: { title: "Invoice", public: true },
-    },
-    {
-      path: "/lacak/:token",
-      component: () => import("./features/PublicTrackView.vue"),
-      meta: { title: "Status order", public: true },
-    },
-    {
-      path: "/join/:store?/:token?",
-      component: () => import("./features/JoinView.vue"),
-      meta: { title: "Undangan kasir", public: true },
     },
     {
       path: "/pending",
@@ -141,11 +126,6 @@ const router = createRouter({
       meta: { title: "Stok", owner: true },
     },
     {
-      path: "/membership",
-      component: () => import("./features/MembershipView.vue"),
-      meta: { title: "Member & poin", owner: true },
-    },
-    {
       path: "/plan",
       component: () => import("./features/PlanView.vue"),
       meta: { title: "Langganan", owner: true },
@@ -155,14 +135,7 @@ const router = createRouter({
 });
 router.beforeEach(async (to) => {
   // The introduction is available immediately, including before auth has loaded.
-  if (to.meta.landing || /^\/(invoice|lacak)\//.test(to.path)) return;
-  if (/^\/join(\/|$)/.test(to.path)) {
-    if (to.path === "/join") return;
-    // Token dipindah dari alamat sebelum halaman dan skrip masuk dimuat.
-    const invite = parseInvite(to.params.store, to.params.token);
-    if (invite) saveInvite(invite);
-    return { path: "/join", query: invite ? {} : { tautan: "salah" }, replace: true };
-  }
+  if (to.meta.landing) return;
   const session = useSession();
   // On phones Firebase Auth loads Google scripts first. Show the form meanwhile:
   // its buttons stay disabled and App.vue redirects once the session is known.

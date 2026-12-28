@@ -1,5 +1,5 @@
-import type { Timestamp } from "firebase/firestore";
-import type { Customer, Settings } from "./types";
+import type { Timestamp } from "../lib/time";
+import type { Settings } from "./types";
 import { dateTime, rupiah } from "./business";
 export type PosMethod =
   | "tunai"
@@ -25,11 +25,6 @@ export const PAYMENT_METHODS = paymentMethods;
 export const methodLabels = Object.fromEntries(
   paymentMethods.map((m) => [m.value, m.label]),
 ) as Record<PosMethod, string>;
-export const channelLabels = {
-  outlet: "Datang ke outlet",
-  pickup_delivery: "Pickup & Delivery",
-  drop_point: "Drop Point",
-};
 export interface CatalogEntry {
   id: string;
   kind: "service" | "bundle" | "product";
@@ -68,9 +63,9 @@ export interface OrderLine {
   serviceIds: string[];
   serviceNames: string[];
   unitPrice: number;
-  unitCost: number;
   notes: string;
 }
+export const maxOrderLines = 20;
 export interface DiscountInput {
   kind: "fixed" | "percent";
   value: number;
@@ -89,17 +84,11 @@ export interface PosOrder {
   customerId: string;
   customerName: string;
   customerPhone: string;
-  customerAddress: string;
-  customerLabels: string[];
+  /** Kosong pada daftar order; hanya terisi saat satu order dibuka. */
   lines: OrderLine[];
   outletId: string;
   outletName: string;
-  channel: keyof typeof channelLabels;
-  dropPointId: string;
-  dropPointName: string;
-  deliveryAddress: string;
-  deliveryFee: number;
-  dueAt: Timestamp;
+  dueAt: Timestamp | null;
   status: "processing" | "done";
   collected: boolean;
   cancelled: boolean;
@@ -113,9 +102,6 @@ export interface PosOrder {
   notes: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
-  createdBy: string;
-  version: number;
-  lastEventId: string;
 }
 export interface PosPayment {
   id: string;
@@ -126,14 +112,25 @@ export interface PosPayment {
   tendered: number;
   change: number;
   reason: string;
+  /** Pembayaran asal dari refund atau koreksi. */
   refId: string;
-  outletId: string;
   shiftId: string;
   createdAt: Timestamp;
-  createdBy: string;
-  orderVersion: number;
 }
-/** Daftar yang sama ada di firestore.rules. */
+export interface PosEvent {
+  id: string;
+  kind:
+    | "create"
+    | "status"
+    | "collect"
+    | "cancel"
+    | "work"
+    | PosPayment["kind"];
+  label: string;
+  reason: string;
+  actor: string;
+  createdAt: Timestamp;
+}
 export const expenseCategories = {
   bahan: "Bahan & perlengkapan",
   gaji: "Gaji",
@@ -145,24 +142,24 @@ export const expenseCategories = {
   lainnya: "Lainnya",
 } as const;
 export type ExpenseCategory = keyof typeof expenseCategories;
-export const expenseCategoryName = (value?: string) =>
-  expenseCategories[value as ExpenseCategory] || "Tanpa kategori";
+export const expenseCategoryName = (value: string) =>
+  expenseCategories[value as ExpenseCategory] || value;
 export interface PosExpense {
   id: string;
   description: string;
   amount: number;
   method: PosMethod;
   outletId: string;
+  outletName: string;
   shiftId: string;
   createdAt: Timestamp;
-  createdBy: string;
-  /** Tidak ada pada catatan lama. */
-  category?: ExpenseCategory;
+  category: ExpenseCategory;
 }
 export interface Shift {
   id: string;
   outletId: string;
   outletName: string;
+  /** Nama kasir yang membuka. */
   openedBy: string;
   openedAt: Timestamp;
   openingCash: number;
@@ -175,36 +172,24 @@ export interface Shift {
   expectedCash: number;
   difference: number;
   notes: string;
-  lastOperationId: string;
-  lastOperationKind: string;
 }
 export interface PosOrderInput {
-  customer: Customer;
-  lines: OrderLine[];
+  customerId: string;
   outletId: string;
-  channel: PosOrder["channel"];
-  dropPointId: string;
-  deliveryAddress: string;
-  deliveryFee: number;
   dueAt: Timestamp;
   discountInput: DiscountInput;
   notes: string;
+  items: {
+    catalogId: string;
+    quantity: number;
+    notes: string;
+    /** ID karyawan, kosong bila belum dipilih. */
+    workerId: string;
+  }[];
   initialPayment: number;
   method: PosMethod;
   tendered: number;
-  /** Poin pelanggan yang ditukar; potongannya ada di discountInput. */
-  points?: number;
-  /**
-   * ID karyawan per baris, kosong bila belum dipilih. Bila diisi, order diberi tanda
-   * bahwa stok dan petugasnya masih harus dicatat (lihat `followUp`).
-   */
-  workers?: string[];
 }
-/** Yang masih boleh diubah setelah order tersimpan. */
-export type PosOrderEdit = Pick<
-  PosOrder,
-  "dueAt" | "notes" | "deliveryAddress"
->;
 export interface PosPaymentInput {
   kind: PosPayment["kind"];
   amount: number;
@@ -222,13 +207,14 @@ export interface PosOrderFilters {
   overdue?: boolean;
   customerId?: string;
 }
+/** Angka laporan dihitung server dalam satu waktu yang sama. */
 export interface PosReport {
-  orders: PosOrder[];
-  payments: PosPayment[];
-  expenses: PosExpense[];
-  /** Pengeluaran per kategori, terbesar dulu. Kosong berarti tanpa kategori. */
-  categories: { category: string; amount: number }[];
   orderCount: number;
+  processingCount: number;
+  doneCount: number;
+  collectedCount: number;
+  cancelledCount: number;
+  overdueCount: number;
   itemCount: number;
   productCount: number;
   orderValue: number;
@@ -241,23 +227,18 @@ export interface PosReport {
   costTotal: number;
   estimatedProfit: number;
   balance: number;
-  daily: {
-    date: string;
-    value: number;
-    count: number;
-  }[];
-  channels: {
-    channel: string;
-    count: number;
-  }[];
-  popular: {
-    name: string;
-    count: number;
-  }[];
-  methods: {
-    method: string;
-    amount: number;
-  }[];
+  /** Hanya hari yang ada ordernya. */
+  daily: { date: string; value: number; count: number }[];
+  popular: { name: string; count: number }[];
+  methods: { method: PosMethod; amount: number }[];
+  /** Pengeluaran per kategori, terbesar dulu. */
+  categories: { category: ExpenseCategory; amount: number }[];
+}
+/** Catatan satu per satu di balik angka laporan. */
+export interface PosReportRows {
+  orders: PosOrder[];
+  payments: PosPayment[];
+  expenses: PosExpense[];
 }
 /** Pesan WhatsApp dari template toko. Isian yang tidak dikenal dibiarkan apa adanya. */
 export function posMessage(
@@ -267,25 +248,26 @@ export function posMessage(
   >,
   settings: Settings,
   kind: "received" | "ready",
-  link = "",
 ) {
   const values: Record<string, string> = {
     nama: order.customerName,
     order: order.number,
-    estimasi: dateTime(order.dueAt),
+    estimasi: order.dueAt ? dateTime(order.dueAt) : "menyusul",
     total: rupiah(order.total),
     sisa: rupiah(order.balance),
     toko: settings.name,
-    link,
   };
-  return (kind === "ready" ? settings.readyTemplate : settings.receivedTemplate)
-    .split("\n")
-    .filter((line) => link || !line.includes("{link}"))
-    .join("\n")
-    .replace(
-      /\{(nama|order|estimasi|total|sisa|toko|link)\}/g,
-      (_, key: string) => values[key]!,
-    );
+  return (
+    (kind === "ready" ? settings.readyTemplate : settings.receivedTemplate)
+      .split("\n")
+      // Template lama bisa memuat link status, yang belum tersedia lewat API.
+      .filter((line) => !line.includes("{link}"))
+      .join("\n")
+      .replace(
+        /\{(nama|order|estimasi|total|sisa|toko)\}/g,
+        (_, key: string) => values[key]!,
+      )
+  );
 }
 export function posMoney(value: number, label = "Nominal") {
   if (!Number.isSafeInteger(value) || value < 0 || value > 100000000)
@@ -314,22 +296,19 @@ export function validateLine(line: OrderLine) {
       "Item tidak valid. Maksimal 999 unit dan 10 layanan per item.",
     );
   posMoney(line.unitPrice);
-  posMoney(line.unitCost);
   return line;
 }
 export function calculatePosTotals(
   lines: OrderLine[],
   discount: DiscountInput = emptyDiscount(),
-  deliveryFee = 0,
 ) {
   if (
     !lines.length ||
-    lines.length > 20 ||
+    lines.length > maxOrderLines ||
     new Set(lines.map((l) => l.id)).size !== lines.length
   )
     throw new Error("Order harus berisi 1 sampai 20 item dengan ID unik.");
   lines.forEach(validateLine);
-  posMoney(deliveryFee);
   posMoney(discount.value);
   if (
     !["fixed", "percent"].includes(discount.kind) ||
@@ -342,10 +321,6 @@ export function calculatePosTotals(
     lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0),
     "Subtotal",
   );
-  const costTotal = posMoney(
-    lines.reduce((s, l) => s + l.quantity * l.unitCost, 0),
-    "Harga pokok",
-  );
   const discountAmount =
     discount.kind === "percent"
       ? Math.floor((subtotal * discount.value) / 100)
@@ -354,8 +329,7 @@ export function calculatePosTotals(
   return {
     subtotal,
     discount: discountAmount,
-    total: posMoney(subtotal - discountAmount + deliveryFee, "Total"),
-    costTotal,
+    total: posMoney(subtotal - discountAmount, "Total"),
   };
 }
 export const posTotals = calculatePosTotals;
@@ -389,97 +363,18 @@ export function validatePromotion(p: Omit<Promotion, "id">) {
     throw new Error("Nama, nominal, atau periode promo tidak valid.");
   return p;
 }
-export function buildPosReport(
-  orders: PosOrder[],
-  payments: PosPayment[],
-  expenses: PosExpense[],
-): PosReport {
-  const active = orders.filter((o) => !o.cancelled);
-  const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
-  const receipts = sum(
-    payments.filter((p) => p.kind === "payment").map((p) => p.amount),
-  );
-  const refunds = sum(
-    payments.filter((p) => p.kind === "refund").map((p) => p.amount),
-  );
-  const corrections = sum(
-    payments.filter((p) => p.kind === "void").map((p) => p.amount),
-  );
-  const expenseTotal = sum(expenses.map((e) => e.amount));
-  const categories = new Map<string, number>();
-  for (const e of expenses)
-    categories.set(
-      e.category || "",
-      (categories.get(e.category || "") || 0) + e.amount,
-    );
-  const daily = new Map<
-      string,
-      {
-        date: string;
-        value: number;
-        count: number;
-      }
-    >(),
-    channels = new Map<string, number>(),
-    popular = new Map<string, number>(),
-    methods = new Map<string, number>();
-  for (const o of active) {
-    const day = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(o.createdAt.toDate());
-    const d = daily.get(day) || { date: day, value: 0, count: 0 };
-    d.value += o.total;
-    d.count++;
-    daily.set(day, d);
-    channels.set(o.channel, (channels.get(o.channel) || 0) + 1);
-    for (const l of o.lines)
-      for (const name of l.serviceNames.length ? l.serviceNames : [l.name])
-        popular.set(name, (popular.get(name) || 0) + l.quantity);
-  }
-  for (const p of payments)
-    methods.set(
-      p.method,
-      (methods.get(p.method) || 0) +
-        (p.kind === "payment" ? p.amount : -p.amount),
-    );
-  const orderValue = sum(active.map((o) => o.total)),
-    costTotal = sum(active.map((o) => o.costTotal));
-  return {
-    orders,
-    payments,
-    expenses,
-    categories: [...categories]
-      .map(([category, amount]) => ({ category, amount }))
-      .sort((a, b) => b.amount - a.amount),
-    orderCount: active.length,
-    itemCount: sum(
-      active.flatMap((o) =>
-        o.lines.filter((l) => l.kind !== "product").map((l) => l.quantity),
-      ),
-    ),
-    productCount: sum(
-      active.flatMap((o) =>
-        o.lines.filter((l) => l.kind === "product").map((l) => l.quantity),
-      ),
-    ),
-    orderValue,
-    receipts,
-    refunds,
-    corrections,
-    expenseTotal,
-    net: receipts - refunds - corrections,
-    cashSurplus: receipts - refunds - corrections - expenseTotal,
-    costTotal,
-    estimatedProfit: orderValue - costTotal,
-    balance: sum(active.filter((o) => !o.collected).map((o) => o.balance)),
-    daily: [...daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
-    channels: [...channels].map(([channel, count]) => ({ channel, count })),
-    popular: [...popular]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count),
-    methods: [...methods].map(([method, amount]) => ({ method, amount })),
-  };
+/** Sisa pembayaran yang masih bisa direfund; nol bila sudah dikoreksi. */
+export function refundable(payment: PosPayment, payments: PosPayment[]) {
+  if (payment.kind !== "payment") return 0;
+  const reversals = payments.filter((entry) => entry.refId === payment.id);
+  return reversals.some((entry) => entry.kind === "void")
+    ? 0
+    : payment.amount -
+        reversals.reduce((sum, entry) => sum + entry.amount, 0);
 }
+/** Order yang belum diambil dan sudah melewati janji selesai. */
+export const isOverdue = (order: PosOrder, now = Date.now()) =>
+  order.status === "processing" &&
+  !order.cancelled &&
+  !!order.dueAt &&
+  order.dueAt.toMillis() < now;

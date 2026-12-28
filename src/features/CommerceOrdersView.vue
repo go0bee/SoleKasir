@@ -11,6 +11,7 @@ import {
   Search,
 } from "lucide-vue-next";
 import {
+  getPosOrder,
   listLocations,
   listPosOrders,
   listWaitingOrders,
@@ -19,10 +20,10 @@ import {
 import { getSettings, listCustomers } from "../data/repository";
 import { defaultPrinterPreferences, getPrinterPreferences } from "../data/printer";
 import type { Location, PosOrder, PosOrderFilters } from "../domain/commerce";
+import { isOverdue as late } from "../domain/commerce";
 import { csv, dateKey, dateTime, rupiah } from "../domain/business";
-import { backoffice } from "../data/backoffice";
 import { waitingDays } from "../domain/backoffice";
-import { following, printNow } from "../lib/order-aftercare";
+import { printNow } from "../lib/order-aftercare";
 import {
   posStatusLabel,
 } from "../lib/commerce-order-presentation";
@@ -51,8 +52,6 @@ const filters = reactive<PosOrderFilters>({
 // Pencarian menelusuri semua order; saringan status dan tanggal tidak ikut dipakai.
 const search = ref(""),
   waiting = ref(route.query.menunggu === "1"),
-  unfinishedOnly = ref(route.query.susulan === "1"),
-  unfinished = ref<PosOrder[]>([]),
   sort = ref<"new" | "due" | "total">("new"),
   picked = ref<string[]>([]),
   settings = useSettings(),
@@ -71,7 +70,7 @@ const sorted = computed(() =>
     ? rows.value
     : [...rows.value].sort((a, b) =>
         sort.value === "due"
-          ? a.dueAt.toMillis() - b.dueAt.toMillis()
+          ? (a.dueAt?.toMillis() ?? Infinity) - (b.dueAt?.toMillis() ?? Infinity) || 0
           : b.total - a.total,
       ),
 );
@@ -81,21 +80,9 @@ const chosen = computed(() =>
     : sorted.value,
 );
 watch(search, (value) => {
-  if (value.trim()) waiting.value = unfinishedOnly.value = false;
+  if (value.trim()) waiting.value = false;
   else void load();
 });
-/** Order yang stok atau petugasnya belum tercatat. Gagal memuat ini tidak menutup daftar order. */
-async function loadUnfinished() {
-  try {
-    unfinished.value = (await backoffice().listUnfinishedOrders())
-      .map((entry) => entry.order)
-      .filter((order) => !following.has(order.id));
-  } catch (error) {
-    console.error("Daftar susulan belum terbaca:", error);
-  }
-}
-const isUnfinished = (order: PosOrder) =>
-  unfinished.value.some((entry) => entry.id === order.id);
 function exportOrders() {
   downloadCsv(
     csv([
@@ -105,7 +92,6 @@ function exportOrders() {
         "Pelanggan",
         "WhatsApp",
         "Outlet",
-        "Barang",
         "Status",
         "Janji selesai",
         "Total",
@@ -118,7 +104,6 @@ function exportOrders() {
         order.customerName,
         order.customerPhone,
         order.outletName,
-        order.lines.map((line) => `${line.name} x${line.quantity}`).join("; "),
         posStatusLabel(order),
         dateTime(order.dueAt),
         order.total,
@@ -131,11 +116,12 @@ function exportOrders() {
 }
 const printPicked = () =>
   printTask.run(async () => {
-    [settings.value, printer.value] = await Promise.all([
-      getSettings(),
-      getPrinterPreferences(),
-    ]);
-    printing.value = chosen.value;
+    settings.value = getSettings();
+    printer.value = getPrinterPreferences();
+    // Daftar tidak memuat isi barang, jadi tiap nota dibaca utuh dulu.
+    const orders: PosOrder[] = [];
+    for (const order of chosen.value) orders.push(await getPosOrder(order.id));
+    printing.value = orders;
     await nextTick();
     await printNow();
     printing.value = [];
@@ -147,13 +133,6 @@ async function load(more = false) {
       locations.value = (await listLocations()).filter(
         (location) => location.kind === "outlet",
       );
-    const marks = more ? undefined : loadUnfinished();
-    if (unfinishedOnly.value) {
-      await marks;
-      hasMore.value = false;
-      rows.value = unfinished.value;
-      return;
-    }
     if (search.value.trim() || waiting.value) {
       hasMore.value = false;
       rows.value = waiting.value
@@ -186,7 +165,6 @@ const statusOptions: { value: PosOrderFilters["status"]; label: string }[] = [
 function leaveSearch() {
   search.value = "";
   waiting.value = false;
-  unfinishedOnly.value = false;
 }
 function submitSearch() {
   if (search.value.trim())
@@ -211,17 +189,6 @@ function toggleWaiting() {
   });
   void load();
 }
-function toggleUnfinished() {
-  const next = !unfinishedOnly.value;
-  leaveSearch();
-  unfinishedOnly.value = next;
-  Object.assign(filters, {
-    status: undefined,
-    unpaid: undefined,
-    overdue: undefined,
-  });
-  void load();
-}
 function chooseStatus(value: PosOrderFilters["status"]) {
   leaveSearch();
   filters.status = value;
@@ -232,10 +199,6 @@ function toggle(key: "unpaid" | "overdue") {
   filters[key] = filters[key] ? undefined : true;
   void load();
 }
-const late = (order: PosOrder) =>
-  order.status === "processing" &&
-  !order.cancelled &&
-  order.dueAt.toMillis() < Date.now();
 onMounted(() => load());
 </script>
 <template>
@@ -258,7 +221,7 @@ onMounted(() => load());
         v-model="search"
         type="search"
         aria-label="Cari order"
-        placeholder="Nomor nota, nama, atau WhatsApp pelanggan"
+        placeholder="Nama, WhatsApp, atau nomor nota lengkap"
       /><button class="button secondary" :disabled="task.busy.value">
         Cari
       </button>
@@ -271,7 +234,6 @@ onMounted(() => load());
         :aria-pressed="
           filters.status === option.value &&
           !waiting &&
-          !unfinishedOnly &&
           !search.trim()
         "
         :disabled="task.busy.value"
@@ -303,15 +265,6 @@ onMounted(() => load());
         @click="toggleWaiting"
       >
         Mengendap {{ waitingDays }} hari
-      </button>
-      <button
-        v-if="unfinished.length || unfinishedOnly"
-        type="button"
-        :aria-pressed="unfinishedOnly"
-        :disabled="task.busy.value"
-        @click="toggleUnfinished"
-      >
-        Stok/petugas belum tercatat ({{ unfinished.length }})
       </button>
     </div>
     <details class="ws-filter" :open="!!filters.outletId">
@@ -421,7 +374,7 @@ onMounted(() => load());
         @retry="load()"
         ><div class="co-results">
           <div class="co-order co-order-head" aria-hidden="true">
-            <span class="co-pick"></span><span>No. order</span><span>Pelanggan</span><span>Barang</span
+            <span class="co-pick"></span><span>No. order</span><span>Pelanggan</span><span>Outlet</span
             ><span>Pengerjaan</span><span>Pembayaran</span><span>Total</span>
           </div>
           <div v-for="order in sorted" :key="order.id" class="co-order">
@@ -441,15 +394,10 @@ onMounted(() => load());
             </div>
             <div class="co-order-main">
               <strong>{{ order.customerName }}</strong
-              ><small>{{ order.outletName }}</small>
+              ><small>{{ order.customerPhone }}</small>
             </div>
             <div class="co-order-items">
-              <span
-                >{{
-                  order.lines.reduce((sum, line) => sum + line.quantity, 0)
-                }}
-                unit</span
-              ><small>{{ order.lines.map((line) => line.name).join(", ") }}</small>
+              <span>{{ order.outletName }}</span>
             </div>
             <div class="co-order-status">
               <span
@@ -459,11 +407,9 @@ onMounted(() => load());
                   neutral: order.cancelled,
                 }"
                 >{{ posStatusLabel(order) }}</span
-              ><small :class="{ late: late(order) }"
+              ><small v-if="order.dueAt" :class="{ late: late(order) }"
                 >{{ late(order) ? "Lewat" : "Janji" }}
                 {{ dateTime(order.dueAt) }}</small
-              ><small v-if="isUnfinished(order)" class="late"
-                >Stok/petugas belum tercatat</small
               >
             </div>
             <div class="co-order-paid">

@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { Timestamp } from "firebase/firestore";
 import {
   ArrowLeft,
   Check,
   Download,
   MessageCircle,
-  Pencil,
   Printer,
   RefreshCw,
   Tag,
@@ -16,7 +14,6 @@ import {
 import {
   cancelPosOrder,
   collectPosOrder,
-  editPosOrder,
   getOpenShift,
   getPosOrder,
   listPosEvents,
@@ -24,44 +21,46 @@ import {
   recordPosPayment,
   setPosStatus,
 } from "../data/commerce";
-import { orderTracks } from "../data/order-tracks";
-import { trackActive } from "../domain/order-tracks";
-import type { OrderTrack } from "../domain/order-tracks";
-import { trackUrl } from "../lib/track-link";
 import { getSettings } from "../data/repository";
 import {
   defaultPrinterPreferences,
   getPrinterPreferences,
 } from "../data/printer";
 import type {
+  PosEvent,
   PosOrder,
-  PosOrderEdit,
   PosPayment,
   PosPaymentInput,
   Shift,
 } from "../domain/commerce";
-import { paymentMethods, posMessage, posMoney } from "../domain/commerce";
-import { dateKey, dateTime, rupiah } from "../domain/business";
+import {
+  paymentMethods,
+  posMessage,
+  posMoney,
+  refundable,
+} from "../domain/commerce";
+import { dateTime, rupiah } from "../domain/business";
 import { errorText, useSettings, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
 import CommerceInvoice from "./CommerceInvoice.vue";
-import OrderInvoiceLink from "../components/OrderInvoiceLink.vue";
-import OrderTrackLink from "../components/OrderTrackLink.vue";
 import { useSession } from "../stores/session";
 import {
-  channelLabel,
   commerceInvoiceSnapshot,
   manualMethodLabel,
   posStatusLabel,
 } from "../lib/commerce-order-presentation";
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import { cashSuggestions } from "../lib/counter-shortcuts";
-import { following, followUpOrder, printNow } from "../lib/order-aftercare";
+import { printNow } from "../lib/order-aftercare";
 import OrderLabels from "../components/OrderLabels.vue";
-import { backoffice } from "../data/backoffice";
-import { memberActive, productOfLine } from "../domain/backoffice";
-import type { Employee, FollowUp, Work } from "../domain/backoffice";
+import {
+  assignWork,
+  finishWork,
+  listEmployees,
+  listOrderWork,
+} from "../data/backoffice";
+import type { Employee, Work } from "../domain/backoffice";
 import "../commerce-orders.css";
 
 const route = useRoute(),
@@ -72,22 +71,10 @@ const route = useRoute(),
   exportTask = useTask();
 const order = ref<PosOrder>(),
   payments = ref<PosPayment[]>([]),
-  events = ref<
-    {
-      id?: string;
-      kind?: string;
-      reason?: string;
-      actor?: string;
-      createdBy?: string;
-      status?: string;
-      before?: PosOrderEdit;
-      after?: PosOrderEdit;
-      createdAt?: PosOrder["createdAt"];
-    }[]
-  >([]);
+  events = ref<PosEvent[]>([]),
+  warnings = ref<string[]>([]);
 const shift = ref<Shift | null>(null),
   printer = ref({ ...defaultPrinterPreferences }),
-  printerError = ref(""),
   showInvoice = ref(false),
   copyStatus = ref("");
 const paymentOpen = ref(false),
@@ -113,195 +100,87 @@ const canCollect = computed(
     order.value.status === "done" &&
     order.value.balance === 0,
 );
+/** Pembayaran yang masih bisa dikembalikan atau dikoreksi, sesuai jenis yang dibuka. */
+const refundablePayments = computed(() =>
+  payments.value.filter((entry) => refundable(entry, payments.value) > 0),
+);
 const voidablePayments = computed(() =>
   order.value?.collected
     ? []
-    : payments.value.filter(
-        (entry) =>
-          entry.kind === "payment" &&
-          entry.amount <= (order.value?.paid || 0) &&
-          !payments.value.some(
-            (other) => other.kind === "void" && other.refId === entry.id,
-          ),
+    : refundablePayments.value.filter(
+        (entry) => refundable(entry, payments.value) === entry.amount,
       ),
+);
+const references = computed(() =>
+  payment.kind === "void" ? voidablePayments.value : refundablePayments.value,
+);
+const reference = computed(() =>
+  references.value.find((entry) => entry.id === payment.refId),
+);
+const amountLimit = computed(() =>
+  payment.kind === "payment"
+    ? order.value?.balance || 0
+    : reference.value
+      ? refundable(reference.value, payments.value)
+      : 0,
 );
 const cashChange = computed(() =>
   payment.kind === "payment" && payment.method === "tunai"
     ? Math.max(0, Number(payment.tendered) - Number(payment.amount))
     : 0,
 );
-const eventLabel = (kind = "") =>
-  (
-    ({
-      create: "Order dibuat",
-      status: "Progres diperbarui",
-      collect: "Order diambil",
-      cancel: "Order dibatalkan",
-      edit: "Detail order diubah",
-      payment: "Pembayaran dicatat",
-      refund: "Pengembalian dana",
-      void: "Pembayaran dikoreksi",
-    }) as Record<string, string>
-  )[kind] || "Order diperbarui";
-const eventActorLabel = (actor?: string) =>
-  actor && actor === session.user?.uid
-    ? session.member?.name || "Petugas toko"
-    : "Petugas toko";
-// Pembagian kerja, stok, dan poin menempel di order lewat modul pengelolaan.
 const work = ref<Work[]>([]),
   employees = ref<Employee[]>([]),
   workTask = useTask(),
-  aftercare = ref(""),
   printLabels = ref(false);
-// Tanda dari server: stok atau petugas order ini belum selesai dicatat.
-const pending = ref<FollowUp | null>(null),
-  recording = computed(() => following.has(actionId.value));
-const pendingText = computed(() => {
-  const mark = pending.value;
-  if (!mark || order.value?.cancelled) return "";
-  const missing = mark.workers.flatMap((employeeId, index) =>
-    employeeId && !workOf(index) ? [order.value?.lines[index]?.name] : [],
-  );
-  return [
-    mark.stock ? "Stok untuk order ini belum selesai dipotong." : "",
-    missing.length
-      ? `Petugas belum tersimpan untuk ${missing.join(", ")}. Bisa dipilih lagi di daftar barang.`
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ") || "Pencatatan stok dan petugas belum ditutup.";
-});
-async function retryFollowUp() {
-  await followUpOrder(actionId.value);
-}
 const workOf = (index: number) =>
   work.value.find((entry) => entry.lineIndex === index);
 const isJob = (line: PosOrder["lines"][number]) => line.kind !== "product";
-const needsMembership = ref(false),
-  endableMembership = ref(false),
-  ending = ref(false);
 async function loadWork(id: string) {
   try {
-    const [jobs, people, mark] = await Promise.all([
-      backoffice().listOrderWork(id),
-      backoffice().listEmployees(),
-      backoffice().getFollowUp(id),
+    const [jobs, people] = await Promise.all([
+      listOrderWork(id),
+      listEmployees(),
     ]);
     if (id !== actionId.value) return;
-    pending.value = mark;
     work.value = jobs;
     employees.value = people.filter((person) => person.active);
-    const first = order.value?.lines[0];
-    needsMembership.value = false;
-    endableMembership.value = false;
-    if (first?.kind === "product" && !productOfLine(first)) {
-      const plan = (await backoffice().listMemberPlans()).find(
-        (entry) => entry.id === first.id,
-      );
-      if (!plan) return;
-      const current = order.value!,
-        bought = current.createdAt.toMillis(),
-        member = await backoffice().getMembership(current.customerId);
-      if (id !== actionId.value) return;
-      needsMembership.value =
-        !current.cancelled &&
-        (!member || bought > member.startsAt.toMillis()) &&
-        bought + plan.days * 86400000 > Date.now();
-      endableMembership.value =
-        member?.orderId === id &&
-        memberActive(member) &&
-        (current.cancelled || current.balance > 0);
-    }
   } catch (error) {
-    workTask.error.value = errorText(error);
+    if (id === actionId.value) workTask.error.value = errorText(error);
   }
 }
 async function assign(index: number, event: Event) {
   const employeeId = (event.target as HTMLSelectElement).value;
   if (!employeeId) return;
-  await workTask.run(() =>
-    backoffice().assignWork(actionId.value, index, employeeId),
-  );
+  await workTask.run(() => assignWork(actionId.value, index, employeeId));
   const failed = workTask.error.value;
-  // Petugas pengganti sudah dipilih, jadi tandanya bisa ditutup.
-  if (!failed && pending.value) await followUpOrder(actionId.value);
   await loadWork(actionId.value);
   if (failed) workTask.error.value = failed;
 }
 async function finish(entry: Work) {
   if (
     (await workTask.run(async () => {
-      await backoffice().finishWork(entry.id);
+      await finishWork(entry.orderId, entry.lineIndex);
       return true;
     })) === true
   )
     await loadWork(actionId.value);
-}
-/** Susulan aman diulang: stok dan poin hanya bergerak sekali per order. */
-async function runAftercare(action: string) {
-  aftercare.value = "";
-  try {
-    const office = backoffice();
-    if (action === "done")
-      for (const entry of work.value.filter((job) => !job.done))
-        await office.finishWork(entry.id);
-    else if (action === "collect") await office.earnPoints(actionId.value);
-    else if (action === "cancel") await office.restoreOrder(actionId.value);
-  } catch {
-    aftercare.value = action;
-  }
-}
-const aftercareText = computed(
-  () =>
-    (
-      ({
-        done: "Pekerjaan tim belum ikut ditandai selesai.",
-        collect: "Poin pelanggan belum masuk.",
-        cancel: "Stok, poin, dan pembagian kerja order ini belum dikembalikan.",
-      }) as Record<string, string>
-    )[aftercare.value],
-);
-async function activateMember() {
-  if (
-    (await workTask.run(async () => {
-      await backoffice().activateMembership(actionId.value);
-      return true;
-    })) === true
-  )
-    needsMembership.value = false;
-}
-async function endMember() {
-  if (!ending.value) {
-    ending.value = true;
-    return;
-  }
-  const ok = await workTask.run(async () => {
-    await backoffice().endMembership(order.value!.customerId);
-    return true;
-  });
-  ending.value = false;
-  if (ok) endableMembership.value = false;
 }
 async function fetchOrder() {
   const id = actionId.value;
   const value = await getPosOrder(id);
   const [history, audit] = await Promise.all([
     listPosPayments(id),
-    listPosEvents(id),
+    // Catatan aktivitas hanya dibuka server untuk pemilik.
+    session.owner ? listPosEvents(id) : Promise.resolve([]),
   ]);
   if (id !== actionId.value) return;
   order.value = value;
   payments.value = history;
   events.value = audit.sort(
-    (a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0),
+    (a, b) => b.createdAt.toMillis() - a.createdAt.toMillis(),
   );
-  printerError.value = "";
-  try {
-    printer.value = await getPrinterPreferences();
-  } catch (error) {
-    printerError.value =
-      errorText(error) + " Pratinjau memakai pengaturan bawaan.";
-  }
+  printer.value = getPrinterPreferences();
   // Shift failure does not hide an otherwise readable order. The mutation validates cash again.
   try {
     shift.value = await getOpenShift(value.outletId);
@@ -309,25 +188,9 @@ async function fetchOrder() {
     shift.value = null;
   }
 }
-// Tautan status untuk pelanggan; isinya diperbaiki tiap kali order dibuka.
-const track = ref<OrderTrack | null>(null),
-  trackError = ref(""),
-  linkTask = useTask();
-async function loadTrack() {
-  const id = actionId.value;
-  try {
-    const value = await orderTracks().syncTrack(id);
-    if (id !== actionId.value) return;
-    track.value = value;
-    trackError.value = "";
-  } catch (error) {
-    if (id === actionId.value) trackError.value = errorText(error);
-  }
-}
 async function load() {
   await task.run(fetchOrder);
-  if (order.value)
-    await Promise.all([loadWork(actionId.value), loadTrack()]);
+  if (order.value) await loadWork(actionId.value);
 }
 function openPayment(kind: PosPaymentInput["kind"]) {
   Object.assign(payment, {
@@ -346,14 +209,10 @@ function openPayment(kind: PosPaymentInput["kind"]) {
   paymentConfirm.value = false;
 }
 function chooseReference() {
-  const reference = voidablePayments.value.find(
-    (entry) => entry.id === payment.refId,
-  );
-  if (reference) {
-    payment.amount = reference.amount;
-    payment.method = reference.method;
-    payment.tendered = reference.amount;
-  }
+  if (!reference.value) return;
+  payment.amount = amountLimit.value;
+  payment.method = reference.value.method;
+  payment.tendered = amountLimit.value;
 }
 async function refreshShift() {
   await mutation.run(async () => {
@@ -366,22 +225,14 @@ function validatePayment(): PosPaymentInput {
   if (amount <= 0) throw new Error("Nominal harus lebih dari nol.");
   if (payment.kind === "payment" && amount > order.value.balance)
     throw new Error("Pembayaran melebihi sisa tagihan.");
-  if (payment.kind !== "payment" && amount > order.value.paid)
-    throw new Error("Nominal melebihi pembayaran bersih yang tercatat.");
   if (payment.kind !== "payment" && !session.owner)
     throw new Error("Pengembalian dana dan koreksi hanya bisa dicatat pemilik toko.");
   if (payment.kind !== "payment" && !payment.reason.trim())
     throw new Error("Isi alasan refund atau koreksi.");
-  if (payment.kind === "void") {
-    const reference = voidablePayments.value.find(
-      (entry) => entry.id === payment.refId,
-    );
-    if (
-      !reference ||
-      reference.amount !== amount ||
-      reference.method !== payment.method
-    )
-      throw new Error("Pilih pembayaran asli yang belum dikoreksi.");
+  if (payment.kind !== "payment") {
+    if (!reference.value) throw new Error("Pilih pembayaran asalnya.");
+    if (amount > amountLimit.value)
+      throw new Error("Nominal melebihi sisa pembayaran yang dipilih.");
   }
   if (payment.method === "tunai" && !shift.value)
     throw new Error(
@@ -415,18 +266,10 @@ async function savePayment() {
   paymentError.value = "";
   const result = await mutation.run(async () => {
     const input = validatePayment();
-    const points = await recordPosPayment(
-      actionId.value,
-      input,
-      paymentOperation.value,
-    );
-    return { revoked: 0, short: 0, ...points };
+    await recordPosPayment(actionId.value, input, paymentOperation.value);
+    return true;
   }, "Riwayat pembayaran diperbarui.");
   if (result) {
-    if (result.revoked)
-      mutation.success.value += ` ${result.revoked} poin pelanggan ditarik.`;
-    if (result.short)
-      mutation.success.value += ` ${result.short} poin sudah terpakai, jadi tidak bisa ditarik.`;
     paymentOpen.value = false;
     paymentConfirm.value = false;
     await load();
@@ -439,7 +282,6 @@ function confirmAction(action: "done" | "processing" | "collect" | "cancel") {
   mutation.success.value = "";
 }
 async function commitAction() {
-  const action = actionDialog.value;
   const result = await mutation.run(async () => {
     if (actionDialog.value === "collect") await collectPosOrder(actionId.value);
     else if (actionDialog.value === "cancel") {
@@ -458,111 +300,16 @@ async function commitAction() {
   }, "Status order sudah diubah.");
   if (result) {
     actionDialog.value = undefined;
-    if (action) await runAftercare(action);
     await load();
   }
-}
-// Ubah jadwal, catatan, dan alamat antar. Barang dan harga tidak bisa diubah.
-const editOpen = ref(false),
-  conflict = ref(false),
-  editForm = reactive({ date: "", time: "", notes: "", address: "" });
-let editVersion = 0,
-  editOperation = "";
-const clock = (value: PosOrder["dueAt"]) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(value.toMillis());
-function openEdit() {
-  const current = order.value!;
-  Object.assign(editForm, {
-    date: dateKey(current.dueAt.toMillis()),
-    time: clock(current.dueAt),
-    notes: current.notes,
-    address: current.deliveryAddress,
-  });
-  editVersion = current.version;
-  editOperation = crypto.randomUUID();
-  conflict.value = false;
-  mutation.error.value = "";
-  mutation.success.value = "";
-  editOpen.value = true;
-}
-async function saveEdit() {
-  const ok = await mutation.run(async () => {
-    const current = order.value!,
-      same =
-        editForm.date === dateKey(current.dueAt.toMillis()) &&
-        editForm.time === clock(current.dueAt),
-      due = Date.parse(`${editForm.date}T${editForm.time}:00+07:00`);
-    if (!Number.isFinite(due)) throw new Error("Isi tanggal dan jam selesai.");
-    await editPosOrder(
-      actionId.value,
-      {
-        dueAt: same ? current.dueAt : Timestamp.fromMillis(due),
-        notes: editForm.notes,
-        deliveryAddress: editForm.address,
-      },
-      editVersion,
-      editOperation,
-    );
-    return true;
-  }, "Perubahan order tersimpan.");
-  if (ok) {
-    editOpen.value = false;
-    await load();
-  } else {
-    // Periksa apakah galatnya karena order sudah diubah dari perangkat lain.
-    const latest = await getPosOrder(actionId.value).catch(() => undefined);
-    conflict.value = !!latest && latest.version !== editVersion;
-  }
-}
-async function reloadEdit() {
-  void loadTrack();
-  await fetchOrder().catch((error) => {
-    mutation.error.value = errorText(error);
-  });
-  if (order.value && order.value.version !== editVersion) {
-    if (order.value.cancelled || order.value.collected) editOpen.value = false;
-    else openEdit();
-  }
-}
-/** Baris riwayat hanya memuat isian yang benar-benar berubah. */
-function changes(entry: { before?: PosOrderEdit; after?: PosOrderEdit }) {
-  const { before, after } = entry;
-  if (!before || !after) return [];
-  return [
-    {
-      label: "Estimasi",
-      from: dateTime(before.dueAt),
-      to: dateTime(after.dueAt),
-      changed: before.dueAt.toMillis() !== after.dueAt.toMillis(),
-    },
-    {
-      label: "Catatan",
-      from: before.notes || "kosong",
-      to: after.notes || "kosong",
-      changed: before.notes !== after.notes,
-    },
-    {
-      label: "Alamat antar",
-      from: before.deliveryAddress || "kosong",
-      to: after.deliveryAddress || "kosong",
-      changed: before.deliveryAddress !== after.deliveryAddress,
-    },
-  ].filter((row) => row.changed);
 }
 async function exportInvoice(format: "png" | "pdf") {
   await exportTask.run(async () => {
-    const [current, store] = await Promise.all([
-      getPosOrder(actionId.value),
-      getSettings(),
-    ]);
-    printer.value = await getPrinterPreferences();
+    const current = await getPosOrder(actionId.value);
+    printer.value = getPrinterPreferences();
     const snapshot = commerceInvoiceSnapshot(
       current,
-      store,
+      getSettings(),
       printer.value.showTerms,
     );
     if (format === "png") await downloadInvoicePNG(snapshot);
@@ -572,8 +319,7 @@ async function exportInvoice(format: "png" | "pdf") {
 async function printInvoice(labels = false) {
   await exportTask.run(async () => {
     await fetchOrder();
-    settings.value = await getSettings();
-    printer.value = await getPrinterPreferences();
+    settings.value = getSettings();
     showInvoice.value = true;
     printLabels.value = labels;
     await nextTick();
@@ -589,8 +335,7 @@ const receiptText = computed(() => {
     `Nota ${current.number}`,
     `Pelanggan: ${current.customerName}`,
     `Outlet: ${current.outletName}`,
-    channelLabel(current.channel),
-    `Estimasi: ${dateTime(current.dueAt)}`,
+    `Estimasi: ${current.dueAt ? dateTime(current.dueAt) : "menyusul"}`,
     "",
     ...current.lines.map(
       (line) =>
@@ -598,9 +343,6 @@ const receiptText = computed(() => {
     ),
     "",
     `Subtotal: ${rupiah(current.subtotal)}`,
-    ...(current.deliveryFee
-      ? [`Antar jemput: ${rupiah(current.deliveryFee)}`]
-      : []),
     `Diskon: ${rupiah(current.discount)}`,
     `Total: ${rupiah(current.total)}`,
     `Pembayaran bersih: ${rupiah(current.paid)}`,
@@ -620,39 +362,18 @@ const update = computed(() => {
   const current = order.value;
   if (!current || current.cancelled || current.collected) return null;
   const ready = current.status === "done";
-  const link = trackActive(track.value) ? trackUrl(track.value!.token) : "";
   const text = posMessage(
     current,
     settings.value,
     ready ? "ready" : "received",
-    link,
   ).trim();
-  const template = ready
-    ? settings.value.readyTemplate
-    : settings.value.receivedTemplate;
   return text
     ? {
         label: ready ? "Kabari siap diambil" : "Kabari sudah diterima",
         text,
-        needsLink: !link && template.includes("{link}"),
       }
     : null;
 });
-/** Pesannya memakai {link}, jadi tautan dibuat dulu sebelum WhatsApp dibuka. */
-async function prepareUpdate(event: MouseEvent) {
-  if (!update.value?.needsLink) return;
-  event.preventDefault();
-  const id = actionId.value;
-  const made = await linkTask.run(
-    () => orderTracks().publishTrack(id),
-    "Tautan status siap. Jika WhatsApp belum terbuka, tekan tombolnya sekali lagi.",
-  );
-  if (!made || id !== actionId.value) return;
-  track.value = made;
-  await nextTick();
-  if (update.value)
-    window.open(whatsappUrl(update.value.text), "_blank", "noopener,noreferrer");
-}
 async function copyReceipt() {
   try {
     await navigator.clipboard.writeText(receiptText.value);
@@ -662,30 +383,25 @@ async function copyReceipt() {
       "Penyalinan otomatis tidak tersedia. Unduh nota PNG atau PDF.";
   }
 }
-// Selesai dikerjakan di belakang layar: baca ulang petugas dan tandanya.
-watch(recording, (busy) => {
-  if (!busy && order.value) void loadWork(actionId.value);
-});
 watch(
   actionId,
   () => {
     order.value = undefined;
-    pending.value = null;
-    track.value = null;
-    trackError.value = "";
-    linkTask.success.value = "";
-    linkTask.error.value = "";
+    work.value = [];
+    warnings.value = [];
     showInvoice.value = !!route.query.baru;
     paymentOpen.value = false;
-    editOpen.value = false;
     actionDialog.value = undefined;
     void load().then(async () => {
       const { baru, nota, label } = route.query;
       if (!baru && !nota && !label) return;
       if (baru && order.value)
         mutation.success.value = "Order tersimpan. Ini notanya.";
+      const { orderWarnings, ...state } = history.state || {};
+      if (baru && Array.isArray(orderWarnings))
+        warnings.value = orderWarnings.map(String);
       // Hapus penanda supaya muat ulang halaman tidak mencetak lagi.
-      history.replaceState(history.state, "", route.path);
+      history.replaceState(state, "", route.path);
       if (nota && order.value) await printInvoice();
       if (label && order.value) await printInvoice(true);
     });
@@ -744,61 +460,17 @@ const stage = computed(() =>
         <p v-if="mutation.success.value" class="notice compact" role="status">
           {{ mutation.success.value }}
         </p>
-        <p v-if="recording" class="notice compact" role="status">
-          Stok dan petugas sedang dicatat…
-        </p>
-        <p v-else-if="pendingText" class="notice" role="alert">
-          {{ pendingText }}
-          <button
-            type="button"
-            class="text-link"
-            :disabled="!session.online"
-            @click="retryFollowUp"
-          >
-            Coba lagi
-          </button>
-        </p>
-        <p v-if="aftercare" class="notice" role="alert">
-          {{ aftercareText }}
-          <button
-            type="button"
-            class="text-link"
-            @click="runAftercare(aftercare)"
-          >
-            Coba lagi
-          </button>
-        </p>
-        <p v-if="needsMembership" class="notice">
-          Pembelian member ini belum diaktifkan.
-          <button
-            type="button"
-            class="text-link"
-            :disabled="workTask.busy.value || order.balance > 0"
-            @click="activateMember"
-          >
-            Aktifkan
-          </button>
-        </p>
         <p
-          v-if="endableMembership"
+          v-for="warning in warnings"
+          :key="warning"
           class="notice"
+          role="alert"
         >
-          Uang order ini sudah dikembalikan atau ordernya batal, tetapi
-          membership pelanggan masih aktif.
-          <button
-            v-if="session.owner"
-            type="button"
-            class="text-link"
-            :disabled="workTask.busy.value"
-            @click="endMember"
-          >
-            {{ ending ? "Ya, akhiri membership" : "Akhiri membership" }}
-          </button>
-          <template v-else>Minta pemilik toko mengakhirinya.</template>
+          {{ warning }}
         </p>
         <p
           v-if="
-            mutation.error.value && !actionDialog && !paymentOpen && !editOpen
+            mutation.error.value && !actionDialog && !paymentOpen
           "
           class="notice"
           role="alert"
@@ -853,11 +525,7 @@ const stage = computed(() =>
               target="_blank"
               rel="noopener noreferrer"
               class="button secondary"
-              :aria-disabled="linkTask.busy.value"
-              @click="prepareUpdate"
-              ><MessageCircle :size="17" />{{
-                linkTask.busy.value ? "Menyiapkan tautan…" : update.label
-              }}</a
+              ><MessageCircle :size="17" />{{ update.label }}</a
             ><a
               :href="whatsappUrl(receiptText)"
               target="_blank"
@@ -872,9 +540,6 @@ const stage = computed(() =>
               Salin nota
             </button>
           </div>
-          <p v-if="printerError" class="notice" role="alert">
-            {{ printerError }}
-          </p>
           <p class="co-note">
             Cetak melalui dialog perangkat. WhatsApp membuka pesan untuk Anda
             periksa dan kirim sendiri.
@@ -882,25 +547,12 @@ const stage = computed(() =>
           <p v-if="copyStatus" class="notice compact" role="status">
             {{ copyStatus }}
           </p>
-          <p v-if="linkTask.success.value" class="notice compact" role="status">
-            {{ linkTask.success.value }}
-          </p>
-          <p v-if="linkTask.error.value" class="notice" role="alert">
-            {{ linkTask.error.value }}
-          </p>
           <p v-if="exportTask.error.value" class="notice" role="alert">
             {{ exportTask.error.value }}
           </p>
           <p v-if="exportTask.success.value" role="status" class="co-note">
             {{ exportTask.success.value }}
           </p>
-          <OrderTrackLink
-            v-model="track"
-            :order="order"
-            :error="trackError"
-            @retry="loadTrack"
-          />
-          <OrderInvoiceLink :order="order" :settings="settings" />
           <div class="co-print-area co-invoice-wrap">
             <OrderLabels v-if="printLabels" :order="order" />
             <div
@@ -952,54 +604,16 @@ const stage = computed(() =>
                   >{{ posStatusLabel(order) }}</span
                 >
               </div>
-              <p v-if="order.customerAddress">{{ order.customerAddress }}</p>
-              <div v-if="order.customerLabels?.length" class="co-pills">
-                <span
-                  v-for="label in order.customerLabels"
-                  :key="label"
-                  class="badge neutral"
-                  >{{ label }}</span
-                >
-              </div>
               <dl class="co-detail-facts">
                 <div>
-                  <dt>Jalur penerimaan</dt>
-                  <dd>{{ channelLabel(order.channel) }}</dd>
-                </div>
-                <div>
                   <dt>Estimasi selesai</dt>
-                  <dd>{{ dateTime(order.dueAt) }}</dd>
-                </div>
-                <div v-if="order.dropPointName">
-                  <dt>Drop point</dt>
-                  <dd>{{ order.dropPointName }}</dd>
-                </div>
-                <div v-if="order.deliveryAddress">
-                  <dt>Alamat antar jemput</dt>
-                  <dd>{{ order.deliveryAddress }}</dd>
+                  <dd>{{ order.dueAt ? dateTime(order.dueAt) : "Belum ditentukan" }}</dd>
                 </div>
                 <div v-if="order.notes">
                   <dt>Catatan</dt>
                   <dd>{{ order.notes }}</dd>
                 </div>
               </dl>
-              <div
-                v-if="!order.cancelled && !order.collected"
-                class="co-actions"
-              >
-                <button
-                  type="button"
-                  class="button secondary"
-                  :disabled="mutation.busy.value || !session.online"
-                  @click="openEdit"
-                >
-                  <Pencil :size="16" />{{
-                    order.channel === "pickup_delivery"
-                      ? "Ubah jadwal, alamat, catatan"
-                      : "Ubah jadwal & catatan"
-                  }}
-                </button>
-              </div>
             </section>
             <section class="panel co-section">
               <h2>Barang, layanan & produk</h2>
@@ -1104,7 +718,7 @@ const stage = computed(() =>
                 <button
                   class="button secondary"
                   type="button"
-                  :disabled="mutation.busy.value || order.paid <= 0"
+                  :disabled="mutation.busy.value || !refundablePayments.length"
                   @click="openPayment('refund')"
                 >
                   Catat refund</button
@@ -1118,25 +732,17 @@ const stage = computed(() =>
                 </button>
               </div>
             </section>
-            <section class="panel co-section">
+            <section v-if="session.owner" class="panel co-section">
               <h2>Aktivitas order</h2>
               <p v-if="!events.length" class="co-note">
                 Belum ada aktivitas yang tercatat.
               </p>
               <ul v-else class="co-history">
-                <li v-for="(entry, index) in events" :key="entry.id || index">
+                <li v-for="entry in events" :key="entry.id">
                   <div>
-                    <strong>{{ eventLabel(entry.kind) }}</strong>
+                    <strong>{{ entry.label }}</strong>
                     <p v-if="entry.reason">{{ entry.reason }}</p>
-                    <p v-for="row in changes(entry)" :key="row.label">
-                      {{ row.label }}: {{ row.from }} → {{ row.to }}
-                    </p>
-                    <small v-if="entry.actor || entry.createdBy"
-                      >Petugas:
-                      {{
-                        eventActorLabel(entry.actor || entry.createdBy)
-                      }}</small
-                    >
+                    <small v-if="entry.actor">Petugas: {{ entry.actor }}</small>
                   </div>
                   <small>{{ dateTime(entry.createdAt) }}</small>
                 </li>
@@ -1151,10 +757,6 @@ const stage = computed(() =>
             <div v-if="order.discount" class="co-summary-line">
               <span>{{ order.discountInput?.label || "Diskon" }}</span
               ><strong>−{{ rupiah(order.discount) }}</strong>
-            </div>
-            <div v-if="order.deliveryFee" class="co-summary-line">
-              <span>Antar jemput</span
-              ><strong>{{ rupiah(order.deliveryFee) }}</strong>
             </div>
             <div class="co-summary-line">
               <span>Total</span><strong>{{ rupiah(order.total) }}</strong>
@@ -1259,16 +861,12 @@ const stage = computed(() =>
               : "Pencatatan manual. Pastikan dana sudah diterima atau dikembalikan."
           }}
         </p>
-        <p v-if="payment.kind === 'refund' && order?.collected" class="co-note">
-          Poin dari order ini ikut berkurang sebanding dengan uang yang
-          dikembalikan. Poin yang pernah ditukar tidak kembali.
-        </p>
         <form
           class="co-main"
           @submit.prevent="paymentConfirm ? savePayment() : reviewPayment()"
         >
           <template v-if="!paymentConfirm"
-            ><label v-if="payment.kind === 'void'"
+            ><label v-if="payment.kind !== 'payment'"
               >Pembayaran asli<select
                 v-model="payment.refId"
                 required
@@ -1276,13 +874,13 @@ const stage = computed(() =>
               >
                 <option value="" disabled>Pilih pembayaran</option>
                 <option
-                  v-for="entry in voidablePayments"
+                  v-for="entry in references"
                   :key="entry.id"
                   :value="entry.id"
                 >
                   {{ dateTime(entry.createdAt) }} ·
                   {{ manualMethodLabel(entry.method) }} ·
-                  {{ rupiah(entry.amount) }}
+                  {{ rupiah(refundable(entry, payments)) }}
                 </option>
               </select></label
             ><label
@@ -1290,7 +888,7 @@ const stage = computed(() =>
                 v-model.number="payment.amount"
                 type="number"
                 min="1"
-                :max="payment.kind === 'payment' ? order?.balance : order?.paid"
+                :max="amountLimit"
                 step="1"
                 :disabled="payment.kind === 'void'"
                 required /></label
@@ -1417,75 +1015,6 @@ const stage = computed(() =>
                     ? "Ya, simpan pencatatan"
                     : "Tinjau pembayaran"
               }}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
-    <div
-      v-if="editOpen"
-      class="modal-backdrop"
-      @keydown.esc="!mutation.busy.value && (editOpen = false)"
-    >
-      <section
-        v-dialog-focus
-        class="modal-panel co-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="co-edit-title"
-      >
-        <h2 id="co-edit-title">Ubah detail order</h2>
-        <p class="co-note">
-          Barang, harga, dan pembayaran tidak berubah. Nilai lama tetap tercatat
-          di aktivitas order.
-        </p>
-        <form class="co-main" @submit.prevent="saveEdit">
-          <div class="form-grid">
-            <label
-              >Tanggal selesai<input
-                v-model="editForm.date"
-                type="date"
-                required /></label
-            ><label
-              >Jam<input v-model="editForm.time" type="time" required
-            /></label>
-          </div>
-          <label v-if="order?.channel === 'pickup_delivery'"
-            >Alamat antar jemput<textarea
-              v-model="editForm.address"
-              maxlength="1000"
-              required
-            />
-          </label>
-          <label
-            >Catatan<textarea v-model="editForm.notes" maxlength="1000" />
-          </label>
-          <p v-if="mutation.error.value" class="notice" role="alert">
-            {{ mutation.error.value }}
-            <button
-              v-if="conflict"
-              type="button"
-              class="text-link"
-              :disabled="mutation.busy.value"
-              @click="reloadEdit"
-            >
-              Muat isi terbaru
-            </button>
-          </p>
-          <div class="form-actions">
-            <button
-              type="button"
-              class="button secondary"
-              :disabled="mutation.busy.value"
-              @click="editOpen = false"
-            >
-              Batal</button
-            ><button
-              type="submit"
-              class="button"
-              :disabled="mutation.busy.value || !session.online"
-            >
-              {{ mutation.busy.value ? "Menyimpan…" : "Simpan perubahan" }}
             </button>
           </div>
         </form>

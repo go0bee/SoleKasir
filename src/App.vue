@@ -22,7 +22,6 @@ import {
   Banknote,
   Boxes,
   CalendarCheck,
-  Gift,
   Hammer,
   IdCard,
   Receipt,
@@ -31,38 +30,28 @@ import { useSession } from "./stores/session";
 import { defaultSettings, dateTime } from "./domain/business";
 import { getSettings } from "./data/repository";
 import { settingsKey, reloadSettingsKey } from "./components/state";
-import { homePath } from "./lib/invite-link";
+import { homePath } from "./lib/home-path";
 import UpdateNotice from "./components/UpdateNotice.vue";
 const session = useSession(),
   route = useRoute(),
   router = useRouter(),
   settings = ref({ ...defaultSettings });
-const settingsError = ref("");
-let settingsGeneration = 0;
-async function reloadSettings() {
-  const generation = ++settingsGeneration;
-  try {
-    const value = await getSettings();
-    if (generation === settingsGeneration) {
-      settings.value = value;
-      settingsError.value = "";
-    }
-  } catch {
-    if (generation === settingsGeneration)
-      settingsError.value =
-        "Identitas toko belum dapat dimuat. Coba muat ulang halaman.";
-  }
+/** Dibaca dari perangkat; nama tokonya dari sesi. */
+function reloadSettings() {
+  settings.value = getSettings();
 }
 provide(settingsKey, settings);
 provide(reloadSettingsKey, reloadSettings);
 watch(
-  () => [session.user?.uid, session.activeStoreId, session.accessState],
+  () => [
+    session.user?.uid,
+    session.activeStoreId,
+    session.accessState,
+    session.storeName,
+  ],
   () => {
-    settingsGeneration++;
     settings.value = { ...defaultSettings };
-    settingsError.value = "";
-    if (session.member && session.accessState === "active")
-      void reloadSettings();
+    if (session.member && session.accessState === "active") reloadSettings();
   },
   { immediate: true },
 );
@@ -138,7 +127,6 @@ const manage = computed(() => [
         { to: "/expenses", label: "Pengeluaran", icon: Receipt },
         { to: "/catalog", label: "Katalog & promosi", icon: Layers },
         { to: "/stock", label: "Stok", icon: Boxes },
-        { to: "/membership", label: "Member & poin", icon: Gift },
         { to: "/staff", label: "Karyawan", icon: IdCard },
         { to: "/payroll", label: "Gaji", icon: Banknote },
         { to: "/locations", label: "Outlet", icon: Store },
@@ -287,9 +275,6 @@ function active(to: string) {
         >
       </div>
       <UpdateNotice />
-      <div v-if="settingsError" class="notice no-print">
-        {{ settingsError }}
-      </div>
       <main id="main" class="main-content">
         <RouterView
           :key="

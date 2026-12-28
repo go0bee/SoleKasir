@@ -1,5 +1,4 @@
 import type { InvoiceSnapshot } from "../domain/invoices";
-import { invoiceItemDescription, invoiceItemServices } from "../domain/invoices";
 import { rupiah, dateTime } from "../domain/business";
 type Line = {
   y: number;
@@ -97,21 +96,8 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
   gap();
   line("DITAGIHKAN KEPADA", 17, true, "#657a70");
   paragraph(snapshot.customerName, 26, true);
-  if (snapshot.commerce) {
-    paragraph(snapshot.commerce.customerAddress, 20);
-    paragraph(
-      [
-        snapshot.commerce.outletName,
-        snapshot.commerce.channel,
-        snapshot.commerce.dropPointName,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      20,
-    );
-    paragraph(snapshot.commerce.deliveryAddress, 20);
-    line("Estimasi selesai " + dateTime(snapshot.commerce.dueAt), 19);
-  }
+  paragraph(snapshot.outletName, 20);
+  if (snapshot.dueAt) line("Estimasi selesai " + dateTime(snapshot.dueAt), 19);
   line(
     snapshot.cancelled
       ? "Order dibatalkan"
@@ -124,20 +110,16 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
   gap(24);
   snapshot.items.forEach((item, i) => {
     paragraph(
-      `${String(i + 1).padStart(2, "0")}. ${invoiceItemDescription(item)}${item.color ? " · " + item.color : ""}`,
+      `${String(i + 1).padStart(2, "0")}. ${item.description}`,
       25,
       true,
     );
-    paragraph(invoiceItemServices(item), 22);
-    if (item.quantity !== undefined) line(`${item.quantity} × ${rupiah(item.unitPrice || 0)}`, 19);
-    if (!snapshot.commerce) line("Estimasi " + dateTime(item.dueAt), 19);
+    paragraph(item.serviceName, 22);
     line(rupiah(item.price), 24, true);
     gap(20);
   });
   total("Subtotal", snapshot.subtotal);
   total("Diskon", snapshot.discount);
-  if (snapshot.commerce?.deliveryFee)
-    total("Antar jemput", snapshot.commerce.deliveryFee);
   gap(8);
   total("Total invoice", snapshot.total, true, 27);
   total("Pembayaran bersih", snapshot.paid);
@@ -149,22 +131,11 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
       "Order dibatalkan. Angka tagihan mencatat kondisi saat invoice diperbarui.",
       20,
     );
-  else if (snapshot.collected)
-    line(
-      snapshot.commerce ? "Barang telah diambil." : "Sepatu telah diambil.",
-      20,
-    );
-  if (snapshot.commerce?.notes)
-    paragraph("Catatan: " + snapshot.commerce.notes, 20);
+  else if (snapshot.collected) line("Barang telah diambil.", 20);
+  if (snapshot.notes) paragraph("Catatan: " + snapshot.notes, 20);
   paragraph(snapshot.store.terms, 20);
   gap();
-  paragraph(
-    snapshot.commerce
-      ? "Terima kasih atas kepercayaan Anda."
-      : "Terima kasih telah mempercayakan langkah Anda.",
-    20,
-    true,
-  );
+  paragraph("Terima kasih atas kepercayaan Anda.", 20, true);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = Math.ceil(y + margin);
@@ -275,21 +246,4 @@ export async function downloadInvoicePNG(snapshot: InvoiceSnapshot) {
 }
 export async function downloadInvoicePDF(snapshot: InvoiceSnapshot) {
   download(await createFile(snapshot, "pdf"));
-}
-export async function shareInvoiceFile(
-  snapshot: InvoiceSnapshot,
-  format: "png" | "pdf",
-) {
-  const file = await createFile(snapshot, format);
-  if (navigator.canShare?.({ files: [file] }) && navigator.share) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: "Invoice " + snapshot.number,
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
-      download(file);
-    }
-  } else download(file);
 }

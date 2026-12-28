@@ -24,7 +24,7 @@ import {
   listOpenPosShifts,
 } from "../data/commerce";
 import { listWaitingOrders } from "../data/commerce";
-import { backoffice } from "../data/backoffice";
+import { listOpenWork, listStock } from "../data/backoffice";
 import { isLow, waitingDays } from "../domain/backoffice";
 import type { Location, PosOrder, PosReport, Shift } from "../domain/commerce";
 import { dateKey, dateTime, rupiah } from "../domain/business";
@@ -138,8 +138,8 @@ async function load(initial = false) {
     ]);
     const [waitingData, stockData, workData] = await Promise.all([
       listWaitingOrders(waitingDays, selected || undefined),
-      backoffice().listStock(),
-      backoffice().listOpenWork(),
+      listStock(),
+      listOpenWork(),
     ]);
     alerts.value = {
       waiting: waitingData.length,
@@ -395,10 +395,7 @@ onMounted(() => {
                 >
               </h3>
               <p>{{ o.outletName }} · {{ dateTime(o.createdAt) }}</p>
-              <small
-                >{{ o.lines.reduce((n, l) => n + l.quantity, 0) }} unit ·
-                {{ o.lines.map((l) => l.name).join(", ") }}</small
-              >
+              <small>{{ o.number }}</small>
             </div>
             <div class="cm-record-price">
               <strong>{{ rupiah(o.total) }}</strong

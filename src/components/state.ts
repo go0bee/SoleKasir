@@ -4,7 +4,7 @@ import type { Settings } from "../domain/types";
 import { errorText } from "../lib/error-text";
 export { errorText };
 export const settingsKey: InjectionKey<Ref<Settings>> = Symbol("settings");
-export const reloadSettingsKey: InjectionKey<() => Promise<void>> =
+export const reloadSettingsKey: InjectionKey<() => void> =
   Symbol("reloadSettings");
 export function useSettings() {
   return inject(settingsKey, ref({ ...defaultSettings }));

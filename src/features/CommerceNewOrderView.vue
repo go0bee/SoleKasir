@@ -9,7 +9,7 @@ import {
   watch,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "../lib/time";
 import {
   Check,
   ChevronDown,
@@ -33,6 +33,7 @@ import { getCustomer, listCustomers, saveCustomer } from "../data/repository";
 import {
   calculatePosTotals,
   emptyDiscount,
+  maxOrderLines,
   paymentMethods,
   promotionApplies,
   posMoney,
@@ -46,29 +47,14 @@ import type {
   Shift,
 } from "../domain/commerce";
 import type { Customer } from "../domain/types";
-import { backoffice } from "../data/backoffice";
-import {
-  defaultPointSettings,
-  memberActive,
-  memberDiscount,
-  pointDiscount,
-  pointsUsable,
-  productLineId,
-} from "../domain/backoffice";
-import type { Employee, Membership } from "../domain/backoffice";
-import {
-  followUpOrder,
-  readAutoPrint,
-  saveAutoPrint,
-} from "../lib/order-aftercare";
+import { listEmployees } from "../data/backoffice";
+import type { Employee } from "../domain/backoffice";
+import { readAutoPrint, saveAutoPrint } from "../lib/order-aftercare";
 import { dateKey, dateTime, normalizePhone, rupiah } from "../domain/business";
 import { errorText, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
-import {
-  channelLabel,
-  manualMethodLabel,
-} from "../lib/commerce-order-presentation";
+import { manualMethodLabel } from "../lib/commerce-order-presentation";
 import { cashSuggestions, halfPayment } from "../lib/counter-shortcuts";
 import {
   addProduct,
@@ -76,8 +62,11 @@ import {
   emptyLine,
   filterCatalog,
   lineFromEntry,
+  fitsOrder,
   lineTotal,
-  maxLines,
+  orderItems,
+  orderLineCount,
+  refreshLines,
   type DraftLine,
 } from "../lib/pos-cart";
 import { appUpdate } from "../lib/app-update";
@@ -103,11 +92,7 @@ const addingCustomer = ref(false),
   savingCustomer = ref(false),
   customerDraft = reactive({ name: "", phone: "", address: "", labels: "" });
 const lines = ref<DraftLine[]>([]),
-  outletId = ref(""),
-  channel = ref<PosOrderInput["channel"]>("outlet"),
-  dropPointId = ref(""),
-  deliveryAddress = ref(""),
-  deliveryFee = ref(0);
+  outletId = ref("");
 const dueDate = ref(dateKey(Date.now() + 3 * 86400000)),
   dueTime = ref("17:00"),
   notes = ref("");
@@ -132,11 +117,6 @@ const outlets = computed(() =>
     (location) => location.kind === "outlet" && location.active,
   ),
 );
-const dropPoints = computed(() =>
-  locations.value.filter(
-    (location) => location.kind === "drop_point" && location.active,
-  ),
-);
 const rawSubtotal = computed(() =>
   lines.value.reduce(
     (sum, line) =>
@@ -149,50 +129,8 @@ const eligiblePromotions = computed(() =>
     promotionApplies(promotion, rawSubtotal.value, dateKey()),
   ),
 );
-// Hak pelanggan terpilih: potongan member dan poin.
-const employees = ref<Employee[]>([]),
-  member = ref<Membership | null>(null),
-  pointRate = ref({ ...defaultPointSettings }),
-  pointBalance = ref(0),
-  pointCount = ref(0);
-const usablePoints = computed(() =>
-  pointsUsable(pointBalance.value, rawSubtotal.value, pointRate.value),
-);
-watch(usablePoints, (value) => {
-  if (pointCount.value > value) pointCount.value = value;
-});
-watch(
-  () => customer.value?.id,
-  async (id) => {
-    member.value = null;
-    pointBalance.value = 0;
-    pointCount.value = 0;
-    if (["member", "points"].includes(discountMode.value))
-      discountMode.value = "none";
-    if (!id) return;
-    try {
-      const [current, balance, rate] = await Promise.all([
-        backoffice().getMembership(id),
-        backoffice().getPoints(id),
-        backoffice().getPointSettings(),
-      ]);
-      if (customer.value?.id !== id) return;
-      pointBalance.value = balance?.balance || 0;
-      pointRate.value = rate;
-      if (memberActive(current)) {
-        member.value = current;
-        if (discountMode.value === "none") discountMode.value = "member";
-      }
-    } catch {
-      // Tanpa data member, order tetap bisa dibuat dengan harga biasa.
-    }
-  },
-);
+const employees = ref<Employee[]>([]);
 const discountInput = computed<DiscountInput>(() => {
-  if (discountMode.value === "member" && member.value)
-    return memberDiscount(member.value, rawSubtotal.value);
-  if (discountMode.value === "points" && Number(pointCount.value))
-    return pointDiscount(Number(pointCount.value), pointRate.value);
   if (discountMode.value === "manual")
     return {
       kind: discountKind.value,
@@ -218,10 +156,7 @@ const calculation = computed(() => {
     discountInput.value.kind === "percent"
       ? Math.floor((subtotal * (Number(discountInput.value.value) || 0)) / 100)
       : Number(discountInput.value.value) || 0;
-  const total = Math.max(
-    0,
-    subtotal - discount + (Number(deliveryFee.value) || 0),
-  );
+  const total = Math.max(0, subtotal - discount);
   return {
     subtotal,
     discount,
@@ -290,28 +225,31 @@ function pick(entry: CatalogEntry) {
   tab.value = "order";
   if (entry.kind === "product") {
     const next = addProduct(lines.value, entry, crypto.randomUUID());
-    if (next.length > maxLines) tooMany();
+    if (!fitsOrder(next)) tooMany();
     else lines.value = next;
     return;
   }
-  if (lines.value.length >= maxLines) return tooMany();
+  if (orderLineCount(lines.value) >= maxOrderLines) return tooMany();
   dialog.value = {
     line: lineFromEntry(crypto.randomUUID(), entry, catalog.value),
     editing: false,
   };
 }
 function tooMany() {
-  submitError.value = `Satu order memuat paling banyak ${maxLines} barang.`;
+  submitError.value = `Satu order memuat paling banyak ${maxOrderLines} baris. Tiap layanan pada satu barang dihitung satu baris.`;
 }
 function addManual() {
-  if (lines.value.length >= maxLines) return tooMany();
+  if (orderLineCount(lines.value) >= maxOrderLines) return tooMany();
   dialog.value = { line: emptyLine(crypto.randomUUID()), editing: false };
 }
 function saveLine(line: DraftLine) {
-  const index = lines.value.findIndex((entry) => entry.id === line.id);
-  if (index < 0) lines.value.push(line);
-  else lines.value[index] = line;
+  const known = lines.value.some((entry) => entry.id === line.id),
+    next = known
+      ? lines.value.map((entry) => (entry.id === line.id ? line : entry))
+      : [...lines.value, line];
   dialog.value = null;
+  if (fitsOrder(next)) lines.value = next;
+  else tooMany();
 }
 function clearLines() {
   lines.value = [];
@@ -339,7 +277,7 @@ async function load() {
       listCatalog(),
       listLocations(),
       listPromotions(),
-      backoffice().listEmployees(),
+      listEmployees(),
     ]);
     employees.value = result[3].filter((person) => person.active);
     catalog.value = result[0];
@@ -353,7 +291,7 @@ async function load() {
         outlets.value[0]?.id ||
         "";
     if (route.query.customer)
-      chooseCustomer(await getCustomer(String(route.query.customer)));
+      chooseCustomer((await getCustomer(String(route.query.customer))).customer);
   });
 }
 watch(
@@ -381,16 +319,12 @@ async function refreshShift() {
   }
 }
 watch(outletId, refreshShift);
-watch(channel, () => {
-  if (channel.value !== "pickup_delivery") deliveryFee.value = 0;
-});
 function chooseCustomer(value: Customer) {
   customer.value = value;
   matches.value = [];
   searched.value = false;
   addingCustomer.value = false;
   search.value = "";
-  if (!deliveryAddress.value) deliveryAddress.value = value.address || "";
 }
 let customerRequest = 0,
   customerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -449,7 +383,7 @@ async function createCustomer() {
         ),
       ],
     });
-    chooseCustomer(await getCustomer(id));
+    chooseCustomer((await getCustomer(id)).customer);
   } catch (error) {
     customerError.value = errorText(error);
   } finally {
@@ -464,43 +398,28 @@ function input(): PosOrderInput {
     throw new Error(
       "Pilih outlet aktif. Tambahkan outlet melalui menu Outlet jika belum ada.",
     );
-  if (
-    channel.value === "drop_point" &&
-    !dropPoints.value.some((point) => point.id === dropPointId.value)
-  )
-    throw new Error("Pilih drop point aktif.");
-  if (channel.value === "pickup_delivery" && !deliveryAddress.value.trim())
-    throw new Error("Isi alamat antar jemput.");
   const timestamp = Date.parse(`${dueDate.value}T${dueTime.value}:00+07:00`);
   if (!Number.isFinite(timestamp) || timestamp < Date.now() - 60000)
     throw new Error("Pilih estimasi selesai yang belum lewat.");
   if (!lines.value.length)
     throw new Error("Pilih layanan atau produk dari katalog dulu.");
-  const cleanedLines = lines.value.map(({ catalogId, workerId, ...line }, index) => {
+  for (const line of lines.value) {
     if (line.kind === "service" && !line.serviceIds.length)
       throw new Error(
         `Pilih layanan untuk ${line.name || "item"} terlebih dahulu.`,
       );
-    if (line.kind !== "service" && !catalogId)
+    if (line.kind !== "service" && !line.catalogId)
       throw new Error("Pilih bundling atau produk dari katalog.");
-    return {
-      ...line,
-      id: line.kind === "product" ? productLineId(catalogId, index) : line.id,
-      name: line.name.trim(),
-      notes: line.notes.trim(),
-      quantity: Number(line.quantity),
-      unitPrice: Number(line.unitPrice),
-      unitCost: Number(line.unitCost),
-    };
-  });
+  }
+  if (!fitsOrder(lines.value))
+    throw new Error(
+      `Satu order memuat paling banyak ${maxOrderLines} baris. Tiap layanan pada satu barang dihitung satu baris.`,
+    );
+  const items = orderItems(lines.value);
   stage = "payment";
   if (!payMode.value)
     throw new Error("Pilih status bayar: lunas, DP, atau nanti.");
-  const calculated = calculatePosTotals(
-    cleanedLines,
-    discountInput.value,
-    Number(deliveryFee.value),
-  );
+  const calculated = calculatePosTotals(lines.value, discountInput.value);
   if (
     discountMode.value === "promotion" &&
     !eligiblePromotions.value.some(
@@ -510,12 +429,6 @@ function input(): PosOrderInput {
     throw new Error(
       "Pilih promo yang berlaku untuk subtotal dan tanggal hari ini.",
     );
-  const points = discountMode.value === "points" ? Number(pointCount.value) : 0;
-  if (
-    discountMode.value === "points" &&
-    (!Number.isInteger(points) || points < 1 || points > usablePoints.value)
-  )
-    throw new Error(`Isi 1 sampai ${usablePoints.value} poin.`);
   posMoney(Number(initialPayment.value), "Pembayaran awal");
   if (payMode.value === "part" && !Number(initialPayment.value))
     throw new Error("Isi nominal DP lebih dari 0.");
@@ -531,14 +444,9 @@ function input(): PosOrderInput {
       throw new Error("Uang tunai diterima kurang dari pembayaran awal.");
   }
   return {
-    customer: customer.value,
-    lines: cleanedLines,
+    customerId: customer.value.id,
     outletId: outletId.value,
-    channel: channel.value,
-    dropPointId: channel.value === "drop_point" ? dropPointId.value : "",
-    deliveryAddress:
-      channel.value === "pickup_delivery" ? deliveryAddress.value.trim() : "",
-    deliveryFee: Number(deliveryFee.value),
+    items,
     dueAt: Timestamp.fromMillis(timestamp),
     discountInput: discountInput.value,
     notes: notes.value.trim(),
@@ -548,8 +456,6 @@ function input(): PosOrderInput {
       method.value === "tunai" && Number(initialPayment.value) > 0
         ? Number(tendered.value)
         : Number(initialPayment.value),
-    points,
-    workers: lines.value.map((line) => line.workerId),
   };
 }
 function review() {
@@ -570,9 +476,7 @@ async function submit() {
   try {
     const order = input();
     attempted = true;
-    const id = await createPosOrder(order, operationId);
-    // Nota tidak menunggu stok dan pembagian kerja.
-    void followUpOrder(id);
+    const { id, warnings } = await createPosOrder(order, operationId);
     dropDraft();
     confirmation.value = false;
     await router.push({
@@ -582,6 +486,7 @@ async function submit() {
         ...(autoPrint.receipt ? { nota: "1" } : {}),
         ...(autoPrint.label ? { label: "1" } : {}),
       },
+      state: { orderWarnings: warnings },
     });
   } catch (error) {
     submitError.value = errorText(error);
@@ -654,11 +559,14 @@ async function openDraft() {
     operationId = saved.operationId;
     attempted = true;
   }
-  lines.value = saved.lines;
+  lines.value = refreshLines(saved.lines, catalog.value);
+  if (lines.value.length < saved.lines.length)
+    draftStatus.value =
+      "Sebagian barang draf dilepas karena sudah tidak ada di katalog.";
   notes.value = saved.notes;
   if (saved.customerId)
     try {
-      chooseCustomer(await getCustomer(saved.customerId));
+      chooseCustomer((await getCustomer(saved.customerId)).customer);
     } catch {
       draftStatus.value = "Pelanggan draf tidak ditemukan, pilih lagi.";
     }
@@ -690,7 +598,7 @@ async function reopenDraft() {
   }
   if (!draft.value) return;
   draftStatus.value =
-    "Keranjang dibuka lagi. Periksa jadwal, pengantaran, diskon, dan pembayaran.";
+    "Keranjang dibuka lagi. Periksa jadwal, diskon, dan pembayaran.";
   await openDraft();
 }
 onMounted(async () => {
@@ -982,43 +890,6 @@ onMounted(async () => {
                     </option>
                   </select></label
                 >
-                <label
-                  >Barang diterima lewat<select v-model="channel">
-                    <option value="outlet">Datang ke outlet</option>
-                    <option value="pickup_delivery">Antar jemput</option>
-                    <option value="drop_point">Drop point</option>
-                  </select></label
-                >
-                <label v-if="channel === 'drop_point'"
-                  >Drop point<select v-model="dropPointId">
-                    <option value="" disabled>Pilih drop point</option>
-                    <option
-                      v-for="point in dropPoints"
-                      :key="point.id"
-                      :value="point.id"
-                    >
-                      {{ point.name }}
-                    </option></select
-                  ><small v-if="!dropPoints.length" class="field-help"
-                    >Tambahkan drop point lewat menu Outlet.</small
-                  ></label
-                >
-                <template v-if="channel === 'pickup_delivery'"
-                  ><label
-                    >Alamat jemput<textarea
-                      v-model="deliveryAddress"
-                      rows="2"
-                      maxlength="1000"
-                    ></textarea></label
-                  ><label
-                    >Ongkos antar jemput (Rp)<input
-                      v-model.number="deliveryFee"
-                      type="number"
-                      min="0"
-                      max="100000000"
-                      step="1"
-                      inputmode="numeric" /></label
-                ></template>
                 <div class="pos-field">
                   <span class="pos-label">Janji selesai</span>
                   <div
@@ -1254,28 +1125,9 @@ onMounted(async () => {
               <label
                 >Potongan harga<select v-model="discountMode">
                   <option value="none">Tidak ada</option>
-                  <option v-if="member" value="member">
-                    Member {{ member.planName }}
-                  </option>
-                  <option v-if="usablePoints" value="points">
-                    Tukar poin ({{ pointBalance }})
-                  </option>
                   <option value="promotion">Promo toko</option>
                   <option value="manual">Isi sendiri</option>
                 </select></label
-              >
-              <label v-if="discountMode === 'points'"
-                >Poin ditukar, paling banyak {{ usablePoints
-                }}<input
-                  v-model.number="pointCount"
-                  type="number"
-                  min="1"
-                  :max="usablePoints"
-                  step="1"
-                  inputmode="numeric"
-                /><small class="field-help"
-                  >1 poin = {{ rupiah(pointRate.value) }}</small
-                ></label
               >
               <label v-if="discountMode === 'promotion'"
                 >Promo<select v-model="promotionId">
@@ -1363,10 +1215,6 @@ onMounted(async () => {
                 <dt>Potongan</dt>
                 <dd>−{{ rupiah(calculation.discount) }}</dd>
               </div>
-              <div v-if="deliveryFee">
-                <dt>Antar jemput</dt>
-                <dd>{{ rupiah(Number(deliveryFee)) }}</dd>
-              </div>
               <div>
                 <dt>Dibayar sekarang</dt>
                 <dd>{{ rupiah(Number(initialPayment) || 0) }}</dd>
@@ -1429,8 +1277,7 @@ onMounted(async () => {
       >
         <h2 id="co-create-title">Simpan order ini?</h2>
         <p>
-          {{ customer?.name }} · {{ units }} unit ·
-          {{ channelLabel(channel) }}
+          {{ customer?.name }} · {{ units }} unit
         </p>
         <div class="co-summary-line">
           <span>Total tagihan</span

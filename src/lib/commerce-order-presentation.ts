@@ -9,17 +9,6 @@ export function manualMethodLabel(method: string) {
     paymentMethods.find((entry) => entry.value === method)?.label || method
   );
 }
-export function channelLabel(channel: string) {
-  return (
-    (
-      {
-        outlet: "Datang ke outlet",
-        pickup_delivery: "Antar jemput",
-        drop_point: "Drop point",
-      } as Record<string, string>
-    )[channel] || channel
-  );
-}
 export function posStatusLabel(order: PosOrder) {
   return order.cancelled
     ? "Dibatalkan"
@@ -49,7 +38,6 @@ export function commerceInvoiceSnapshot(
     customerName: order.customerName,
     items: order.lines.map((line) => ({
       description: `${line.name} × ${line.quantity}`,
-      color: "",
       serviceName: [
         line.serviceNames.join(", "),
         `${line.quantity} × ${rupiah(line.unitPrice)}`,
@@ -58,18 +46,10 @@ export function commerceInvoiceSnapshot(
         .filter(Boolean)
         .join(" · "),
       price: line.quantity * line.unitPrice,
-      dueAt: order.dueAt,
     })),
-    commerce: {
-      dueAt: order.dueAt,
-      deliveryFee: order.deliveryFee,
-      notes: order.notes,
-      outletName: order.outletName,
-      customerAddress: order.customerAddress,
-      channel: channelLabel(order.channel),
-      deliveryAddress: order.deliveryAddress,
-      dropPointName: order.dropPointName,
-    },
+    dueAt: order.dueAt,
+    outletName: order.outletName,
+    notes: order.notes,
     subtotal: order.subtotal,
     discount: order.discount,
     total: order.total,
@@ -77,15 +57,5 @@ export function commerceInvoiceSnapshot(
     balance: order.balance,
     cancelled: order.cancelled,
     collected: order.collected,
-  };
-}
-
-// Public links expose billing details only; operational notes and addresses stay private.
-export function publicCommerceInvoiceSnapshot(order: PosOrder, settings: Settings): InvoiceSnapshot {
-  const snapshot = commerceInvoiceSnapshot(order, settings);
-  return {
-    ...snapshot,
-    items: order.lines.map(line => ({ description: line.name, color: '', serviceName: '', quantity: line.quantity, unitPrice: line.unitPrice, serviceNames: [...line.serviceNames], price: line.quantity * line.unitPrice, dueAt: order.dueAt })),
-    commerce: { ...snapshot.commerce!, notes: '', customerAddress: '', deliveryAddress: '' },
   };
 }

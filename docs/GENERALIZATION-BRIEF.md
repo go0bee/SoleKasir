@@ -1,5 +1,7 @@
 # SoleKasir general service POS
 
+> Brief awal, disimpan sebagai riwayat. Data sekarang lewat API backend, bukan Firestore.
+
 User requested implementation, not a mockup. Preserve green/cream existing Vue 3 design and all unrelated working changes. Indonesian, integer rupiah, Asia/Jakarta. No external image assets needed. Typography and components follow src/style.css. Objective: a compact POS for general services with owner finance, simple order entry, and manual payment recording. Make controls >=44px, responsive 375px–desktop, accessible labels, empty/error/loading states.
 
 ## Shared contract (new v2 module; preserve legacy data)

@@ -17,12 +17,11 @@ import {
 } from "../data/repository";
 import type { Customer } from "../domain/types";
 import type { PosOrder } from "../domain/commerce";
-import { getCustomerSummary, listPosOrders } from "../data/commerce";
+import { listPosOrders } from "../data/commerce";
 import { csv, dateKey, dateTime, normalizePhone, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { downloadCsv, useTask, errorText } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
-import MemberCard from "../components/MemberCard.vue";
 import "../commerce-management.css";
 const route = useRoute(),
   router = useRouter(),
@@ -32,6 +31,7 @@ const route = useRoute(),
   posCursor = ref<unknown>(),
   posMore = ref(false),
   detail = ref<Customer>(),
+  summary = ref<Awaited<ReturnType<typeof getCustomer>>["summary"]>(),
   search = ref(""),
   cursor = ref<unknown>(),
   hasMore = ref(false),
@@ -44,8 +44,9 @@ const { busy, error, run } = useTask();
 async function load(more = false) {
   await run(async () => {
     if (route.params.id) {
-      detail.value = await getCustomer(String(route.params.id));
-      void loadSummary();
+      const found = await getCustomer(String(route.params.id));
+      detail.value = found.customer;
+      summary.value = found.summary;
       await loadPosOrders(false);
     } else {
       const page = await listCustomers(
@@ -57,25 +58,6 @@ async function load(more = false) {
       hasMore.value = page.hasMore;
     }
   });
-}
-// Ringkasan berdiri sendiri: gagal di sini tidak menutup profil dan riwayat.
-const summary = ref<Awaited<ReturnType<typeof getCustomerSummary>>>(),
-  summaryFailed = ref(false);
-async function loadSummary() {
-  const id = String(route.params.id);
-  summary.value = undefined;
-  summaryFailed.value = false;
-  try {
-    const result = await getCustomerSummary(id);
-    if (id === route.params.id) summary.value = result;
-  } catch (e) {
-    console.error("Ringkasan pelanggan belum terbaca:", e);
-    if (id === route.params.id) summaryFailed.value = true;
-  }
-}
-function memberSold() {
-  void loadSummary();
-  void loadPosOrders(false);
 }
 // Ekspor membaca 25 pelanggan sekali jalan dan bisa dihentikan.
 const exporting = ref(false),
@@ -329,38 +311,25 @@ onMounted(() => load());
         >
       </section>
       <section class="panel cm-panel" aria-label="Ringkasan order">
-        <p v-if="summaryFailed" class="notice" role="alert">
-          Ringkasan belum bisa dimuat.
-          <button type="button" class="text-link" @click="loadSummary">
-            Coba lagi
-          </button>
-        </p>
-        <template v-else>
           <dl class="cm-facts" style="border: 0; padding-top: 0">
             <div>
               <dt>Jumlah order</dt>
-              <dd>{{ summary ? summary.orders : "…" }}</dd>
+              <dd>{{ summary?.orders }}</dd>
             </div>
             <div>
               <dt>Nilai order</dt>
-              <dd>{{ summary ? rupiah(summary.value) : "…" }}</dd>
+              <dd>{{ rupiah(summary?.value || 0) }}</dd>
             </div>
             <div>
               <dt>Sisa tagihan</dt>
-              <dd>{{ summary ? rupiah(summary.balance) : "…" }}</dd>
+              <dd>{{ rupiah(summary?.balance || 0) }}</dd>
             </div>
           </dl>
           <p class="field-help" style="margin-top: 14px">
             Tanpa order yang dibatalkan. Nilai order bukan uang yang sudah
             diterima.
           </p>
-        </template>
       </section>
-      <MemberCard
-        :key="detail.id"
-        :customer="detail"
-        @sold="memberSold"
-      />
       <section class="panel">
         <div class="panel-heading">
           <div>
@@ -415,16 +384,13 @@ onMounted(() => load());
         <Search :size="20" /><input
           v-model="search"
           aria-label="Cari nama atau nomor pelanggan"
-          placeholder="Cari awal nama atau nomor WhatsApp…"
+          placeholder="Cari nama atau nomor WhatsApp…"
         /><button class="button secondary" :disabled="busy">Cari</button>
       </form>
-      <p class="search-hint">
-        Pencarian menggunakan awal nama atau nomor, bukan kata di tengah.
-      </p>
       <AsyncState
         :empty="!rows.length"
         empty-title="Nama itu belum tercatat"
-        empty-text="Coba awalan nama atau nomor lain, atau tambahkan sebagai pelanggan baru."
+        empty-text="Coba bagian nama atau nomor lain, atau tambahkan sebagai pelanggan baru."
         ><RouterLink
           v-for="customer in rows"
           :key="customer.id"

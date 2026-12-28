@@ -1,5 +1,7 @@
 # Verifikasi aktual — 13 Oktober 2026
 
+> Catatan riwayat untuk versi yang masih memakai Firestore. Seed, Security Rules, dan indeks yang disebut di sini sudah tidak ada sejak data pindah ke API backend.
+
 ## 19 Oktober 2026: POS jasa umum
 
 - Implementasi baru: item ringkas, 20 baris per order/999 unit per baris, 10 layanan per item, paket bundling, produk, diskon nominal/persen/promo, estimasi per order, status Diproses/Selesai, alamat dan label pelanggan, beberapa outlet/drop point, antar-jemput, 7 metode pembayaran manual, shift dan printer.

@@ -7,11 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "vitest run tests/domain.test.ts tests/counter-shortcuts.test.ts tests/pos-cart.test.ts tests/backoffice-domain.test.ts tests/error-text.test.ts tests/app-update.test.ts tests/auth-methods.test.ts tests/firebase-config.test.ts tests/landing-routes.test.ts tests/commerce-invoice.test.ts tests/invite-link.test.ts",
-    "test:rules": "node scripts/emulators.mjs test",
-    "emulators": "node scripts/emulators.mjs",
-    "seed": "node scripts/seed.mjs",
-    "seed:pos": "node scripts/seed-pos.mjs"
+    "test": "vitest run",
+    "emulators": "node scripts/emulators.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "^5.3.1",
@@ -24,7 +21,6 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "^5.0.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/node": "^22.0.0",
     "@vitejs/plugin-vue": "^6.0.10",

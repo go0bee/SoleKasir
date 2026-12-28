@@ -67,8 +67,7 @@ it("platform admins reach approvals while ordinary applicants cannot", async () 
   expect(await visit("/admin/subscriptions")).toBe("/pending");
 });
 
-it("invoice URLs remain public and kasir cannot open owner reports", async () => {
-  expect(await visit("/invoice/:token")).toBeUndefined();
+it("kasir cannot open owner reports", async () => {
   Object.assign(harness.session, { user: { uid: "cashier" }, member: { role: "kasir" }, accessState: "active" });
   expect(await visit("/reports")).toBe("/more");
 });
@@ -94,11 +93,6 @@ it.each(["/login", "/signup"])("%s renders while the session is still being chec
   expect(await visit(path)).toBeUndefined();
 });
 
-it("customer invoices never wait for the cashier session", async () => {
-  Object.assign(harness.session, { loading: true, ready: { then: () => { throw new Error("Invoice must not wait for auth"); } } });
-  for (const path of ["/invoice/abc", "/lacak/abc"]) expect(await harness.guard!({ path, meta: { public: true } })).toBeUndefined();
-});
-
 it("workspace still waits for the session check before opening", async () => {
   let release!: () => void;
   Object.assign(harness.session, { loading: true, ready: new Promise<void>((resolve) => { release = resolve; }) });
@@ -110,12 +104,9 @@ it("workspace still waits for the session check before opening", async () => {
   expect(await result).toBe("/login");
 });
 
-it("invite links hide the token and never wait for, or bounce, a session", async () => {
-  const token = "a".repeat(64), join = (path: string, params = {}) => harness.guard!({ path, meta: { public: true }, params } as never);
-  Object.assign(harness.session, { user: { uid: "x" }, accessState: "unassigned", ready: { then: () => { throw new Error("Invite must not wait for auth"); } } });
-  expect(await join("/join")).toBeUndefined();
-  expect(await join("/join/main/" + token, { store: "main", token })).toEqual({ path: "/join", query: {}, replace: true });
-  expect(await join("/join/main/x", { store: "main", token: "x" })).toEqual({ path: "/join", query: { tautan: "salah" }, replace: true });
+it("pages without a backend are not registered", () => {
+  for (const path of ["/invoice", "/lacak", "/join", "/membership"])
+    expect(harness.routes.some((route) => route.path.startsWith(path))).toBe(false);
 });
 
 it("a deactivated cashier only sees the pending page", async () => {

@@ -5,7 +5,7 @@ import { Footprints, ArrowRight } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { configured, emulator } from "../lib/firebase";
 import { authErrorText } from "../lib/auth-methods";
-import { homePath } from "../lib/invite-link";
+import { homePath } from "../lib/home-path";
 import NotaPreview from "../components/NotaPreview.vue";
 import AuthMethods from "../components/AuthMethods.vue";
 const session = useSession(),
@@ -56,9 +56,8 @@ async function submit() {
         README untuk menghubungkan toko, atau jalankan emulator.
       </div>
       <div v-if="emulator" class="notice">
-        Mode pengembangan Firebase Emulator. Setelah seed: owner@solekasir.test
-        atau kasir@solekasir.test, kata sandi SoleDemo123! Transaksi tersimpan
-        di emulator.
+        Mode pengembangan. Akun dibuat di emulator Firebase Auth dan data toko
+        disimpan di backend yang dituju.
       </div>
       <AuthMethods
         :disabled="busy"

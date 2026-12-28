@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { Info, Lock, Printer, RefreshCw } from "lucide-vue-next";
-import { backoffice } from "../data/backoffice";
-import { listLocations, recordPosExpense } from "../data/commerce";
+import {
+  getPayroll,
+  listPayroll,
+  lockPayroll,
+  payPayroll,
+  savePayroll,
+} from "../data/backoffice";
+import { listLocations } from "../data/commerce";
 import { paymentMethods } from "../domain/commerce";
 import type { Location, PosMethod } from "../domain/commerce";
 import {
-  buildSlips,
-  emptySalary,
-  missedWork,
   payrollLockable,
   payrollOpensAt,
   slipTotal,
 } from "../domain/backoffice";
-import type { Payroll, Salary, Slip } from "../domain/backoffice";
+import type { Payroll, PayrollSummary, Slip } from "../domain/backoffice";
 import { dateKey, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useSettings, useTask } from "../components/state";
@@ -27,19 +30,19 @@ const session = useSession(),
   task = useTask(),
   saveTask = useTask();
 const period = ref(dateKey().slice(0, 7)),
-  history = ref<Payroll[]>([]),
+  history = ref<PayrollSummary[]>([]),
+  current = ref<Payroll>(),
   slips = ref<Slip[]>([]),
   outlets = ref<Location[]>([]),
   confirm = ref<"final" | "paid" | "">(""),
-  paper = ref<Slip>(),
-  salaries = ref<Record<string, Salary>>({}),
-  missed = ref<ReturnType<typeof missedWork>>([]);
+  paper = ref<Slip>();
+let payKey = "";
 const pay = reactive<{ outletId: string; method: PosMethod }>({
   outletId: "",
   method: "transfer",
 });
 const saved = computed(() =>
-  history.value.find((entry) => entry.id === period.value),
+  current.value?.saved ? current.value : undefined,
 );
 const locked = computed(
   () => !!saved.value && saved.value.status !== "draft",
@@ -52,10 +55,6 @@ const lockable = computed(() => payrollLockable(period.value)),
       month: "long",
     }).format(payrollOpensAt(period.value)),
   );
-const missedCommission = (row: { employeeId: string; items: number; work: number }) => {
-  const salary = salaries.value[row.employeeId] || emptySalary();
-  return salary.perItem * row.items + Math.floor((row.work * salary.percent) / 100);
-};
 const adjustments = [
   { key: "bonus", label: "Tambahan" },
   { key: "absence", label: "Absen" },
@@ -79,33 +78,30 @@ const monthName = (value: string) =>
     year: "numeric",
   }).format(new Date(value + "-15T12:00:00+07:00"));
 const statusLabel = { draft: "Draf", final: "Terkunci", paid: "Dibayar" };
+function show(payroll: Payroll) {
+  current.value = payroll;
+  slips.value = payroll.slips.map((slip) => ({ ...slip }));
+}
+function openPay() {
+  payKey = crypto.randomUUID();
+  confirm.value = "paid";
+}
 async function load() {
   if (!period.value) return;
   await task.run(async () => {
-    const current = period.value;
-    const [saves, places] = await Promise.all([
-      backoffice().listPayroll(),
+    const month = period.value;
+    const [saves, places, payroll] = await Promise.all([
+      listPayroll(),
       listLocations(),
+      getPayroll(month),
     ]);
-    const found = saves.find((entry) => entry.id === current);
-    const [people, rates, work] = await Promise.all([
-      backoffice().listEmployees(),
-      backoffice().listSalaries(),
-      backoffice().listFinishedWork(current),
-    ]);
-    if (current !== period.value) return;
-    salaries.value = rates;
-    const open = !found || found.status === "draft";
-    const next = open
-      ? buildSlips(people, rates, work, found?.slips)
-      : found.slips;
-    missed.value = open ? [] : missedWork(found.slips, work);
+    if (month !== period.value) return;
+    show(payroll);
     history.value = saves;
     outlets.value = places.filter(
       (place) => place.kind === "outlet" && place.active,
     );
     pay.outletId ||= outlets.value[0]?.id || "";
-    slips.value = next;
   });
 }
 watch(period, () => {
@@ -117,34 +113,21 @@ async function store(status: Payroll["status"]) {
   const month = monthName(period.value);
   const ok = await saveTask.run(
     async () => {
+      if (status === "paid") {
+        await payPayroll(period.value, pay.outletId, pay.method, payKey);
+        return true;
+      }
+      const seen = total.value,
+        fresh = await savePayroll(period.value, clean.value);
+      show(fresh);
       if (status === "final") {
         // Hitungan di layar bisa tertinggal dari pekerjaan yang baru ditandai selesai.
-        const [people, rates, work] = await Promise.all([
-          backoffice().listEmployees(),
-          backoffice().listSalaries(),
-          backoffice().listFinishedWork(period.value),
-        ]);
-        const fresh = buildSlips(people, rates, work, clean.value);
-        if (JSON.stringify(fresh) !== JSON.stringify(clean.value)) {
-          slips.value = fresh;
+        if (fresh.total !== seen)
           throw new Error(
             "Pekerjaan atau komponen gaji baru saja berubah. Hitungannya sudah diperbarui, periksa lagi sebelum mengunci.",
           );
-        }
+        await lockPayroll(period.value, seen);
       }
-      if (status === "paid" && total.value)
-        // ID tetap per periode: mengulang tidak mencatat pengeluaran dua kali.
-        await recordPosExpense(
-          {
-            description: `Gaji ${month}`,
-            category: "gaji",
-            amount: total.value,
-            method: pay.method,
-            outletId: pay.outletId,
-          },
-          `gaji-${period.value}`,
-        );
-      await backoffice().savePayroll(period.value, clean.value, status);
       return true;
     },
     status === "draft"
@@ -312,7 +295,7 @@ onMounted(load);
             v-if="saved?.status === 'final'"
             class="button"
             :disabled="saveTask.busy.value || !session.online"
-            @click="confirm = 'paid'"
+            @click="openPay"
           >
             Tandai dibayar
           </button>
@@ -322,20 +305,6 @@ onMounted(load);
         </div>
       </section>
     </AsyncState>
-    <section
-      v-if="missed.length && !task.busy.value"
-      class="notice"
-      role="status"
-    >
-      <strong>Ada pekerjaan yang tidak masuk slip ini.</strong>
-      Selesainya setelah gaji dikunci. Masukkan ke Tambahan bulan berikutnya:
-      <ul>
-        <li v-for="row in missed" :key="row.employeeId">
-          {{ row.name }}: {{ row.items }} barang senilai {{ rupiah(row.work) }},
-          komisi kira-kira {{ rupiah(missedCommission(row)) }}
-        </li>
-      </ul>
-    </section>
     <section v-if="history.length" class="panel cm-panel">
       <div class="cm-panel-heading"><h2>Riwayat</h2></div>
       <button

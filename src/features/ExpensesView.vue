@@ -3,8 +3,8 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { Download, Plus } from "lucide-vue-next";
 import {
-  getPosReport,
   listLocations,
+  listPosExpenses,
   recordPosExpense,
 } from "../data/commerce";
 import {
@@ -33,7 +33,6 @@ const from = ref(dateKey().slice(0, 7) + "-01"),
   to = ref(dateKey()),
   outletId = ref(""),
   search = ref(""),
-  // "-" berarti catatan tanpa kategori.
   category = ref(""),
   rows = ref<PosExpense[]>([]),
   locations = ref<Location[]>([]);
@@ -51,13 +50,11 @@ const outlets = computed(() =>
   locations.value.filter((l) => l.kind === "outlet"),
 );
 const activeOutlets = computed(() => outlets.value.filter((o) => o.active));
-const outletName = (id: string) =>
-  outlets.value.find((o) => o.id === id)?.name || "Outlet";
 const shown = computed(() =>
   rows.value
     .filter(
       (row) =>
-        (!category.value || (row.category || "-") === category.value) &&
+        (!category.value || row.category === category.value) &&
         row.description
           .toLocaleLowerCase("id")
           .includes(search.value.trim().toLocaleLowerCase("id")),
@@ -71,11 +68,11 @@ async function load() {
   await task.run(async () => {
     if (!from.value || !to.value || from.value > to.value)
       throw new Error("Tanggal akhir harus sama atau setelah tanggal mulai.");
-    const [report, places] = await Promise.all([
-      getPosReport(from.value, to.value, outletId.value || undefined),
+    const [expenses, places] = await Promise.all([
+      listPosExpenses(from.value, to.value, outletId.value || undefined),
       listLocations(),
     ]);
-    rows.value = report.expenses;
+    rows.value = expenses;
     locations.value = places;
   });
 }
@@ -99,12 +96,9 @@ async function saveExpense() {
     return;
   }
   const ok = await expenseTask.run(async () => {
+    if (!expense.category) throw new Error("Pilih kategori pengeluaran.");
     await recordPosExpense(
-      {
-        ...expense,
-        description: expense.description.trim(),
-        category: expense.category || undefined,
-      },
+      { ...expense, category: expense.category },
       expenseId.value,
     );
     return true;
@@ -122,7 +116,7 @@ function exportCsv() {
         dateTime(row.createdAt),
         row.description,
         expenseCategoryName(row.category),
-        outletName(row.outletId),
+        row.outletName,
         methodLabels[row.method],
         row.amount,
       ]),
@@ -302,8 +296,7 @@ onMounted(async () => {
             :value="value"
           >
             {{ label }}
-          </option>
-          <option value="-">Tanpa kategori</option></select
+          </option></select
         ><button class="button secondary" :disabled="task.busy.value">
           Tampilkan
         </button>
@@ -334,7 +327,7 @@ onMounted(async () => {
               <td data-label="Kategori">
                 {{ expenseCategoryName(row.category) }}
               </td>
-              <td data-label="Outlet">{{ outletName(row.outletId) }}</td>
+              <td data-label="Outlet">{{ row.outletName }}</td>
               <td data-label="Metode">{{ methodLabels[row.method] }}</td>
               <td data-label="Waktu">{{ dateTime(row.createdAt) }}</td>
               <td class="num" data-label="Nominal">{{ rupiah(row.amount) }}</td>

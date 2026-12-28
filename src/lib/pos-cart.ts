@@ -1,8 +1,12 @@
-import type { CatalogEntry, OrderLine } from "../domain/commerce";
+import { maxOrderLines } from "../domain/commerce";
+import type {
+  CatalogEntry,
+  OrderLine,
+  PosOrderInput,
+} from "../domain/commerce";
 
-/** Keranjang di layar kasir. Perhitungan akhir tetap diperiksa domain/commerce. */
+/** Keranjang di layar kasir. Harga akhir dihitung server dari katalog. */
 export type DraftLine = OrderLine & { catalogId: string; workerId: string };
-export const maxLines = 20;
 export const maxQuantity = 999;
 
 export function emptyLine(
@@ -17,14 +21,13 @@ export function emptyLine(
     serviceIds: [],
     serviceNames: [],
     unitPrice: 0,
-    unitCost: 0,
     notes: "",
     catalogId: "",
     workerId: "",
   };
 }
 
-/** Nama, harga, dan harga pokok mengikuti layanan yang dicentang. */
+/** Nama layanan dan harga mengikuti layanan yang dicentang. */
 export function applyServices(
   line: DraftLine,
   serviceIds: string[],
@@ -38,7 +41,6 @@ export function applyServices(
     serviceIds: selected.map((entry) => entry.id),
     serviceNames: selected.map((entry) => entry.name),
     unitPrice: selected.reduce((sum, entry) => sum + entry.price, 0),
-    unitCost: selected.reduce((sum, entry) => sum + entry.cost, 0),
   };
 }
 
@@ -56,7 +58,6 @@ export function lineFromEntry(
     catalogId: entry.id,
     name: entry.kind === "product" ? entry.name : "",
     unitPrice: entry.price,
-    unitCost: entry.cost,
     serviceIds,
     serviceNames: serviceIds.map(
       (serviceId) =>
@@ -66,7 +67,7 @@ export function lineFromEntry(
   };
 }
 
-/** Produk yang sama menambah jumlah, kecuali harga atau catatannya sudah diubah kasir. */
+/** Produk yang sama menambah jumlah, kecuali sudah diberi catatan. */
 export function addProduct(
   lines: DraftLine[],
   entry: CatalogEntry,
@@ -76,7 +77,6 @@ export function addProduct(
     (line) =>
       line.kind === "product" &&
       line.catalogId === entry.id &&
-      line.unitPrice === entry.price &&
       !line.notes &&
       line.quantity < maxQuantity,
   );
@@ -110,3 +110,56 @@ export function filterCatalog(
 
 export const lineTotal = (line: OrderLine) =>
   (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0);
+
+/** Server menyimpan satu layanan per baris, jadi barang dengan tiga layanan memakai tiga baris. */
+export const orderLineCount = (lines: DraftLine[]) =>
+  lines.reduce(
+    (sum, line) =>
+      sum + (line.kind === "service" ? Math.max(1, line.serviceIds.length) : 1),
+    0,
+  );
+export const fitsOrder = (lines: DraftLine[]) =>
+  orderLineCount(lines) <= maxOrderLines;
+
+/** Baris yang dikirim ke server; nama barang pelanggan ikut di catatannya. */
+export function orderItems(lines: DraftLine[]): PosOrderInput["items"] {
+  return lines.flatMap((line) => {
+    const name = line.kind === "product" ? "" : line.name.trim(),
+      notes = [name, line.notes.trim()].filter(Boolean).join(" · ");
+    if (notes.length > 1000)
+      throw new Error(`Catatan ${line.name} terlalu panjang.`);
+    return (line.kind === "service" ? line.serviceIds : [line.catalogId]).map(
+      (catalogId) => ({
+        catalogId,
+        quantity: line.quantity,
+        notes,
+        workerId: line.workerId,
+      }),
+    );
+  });
+}
+
+/** Draf lama mengikuti katalog terbaru; isi yang sudah tidak dijual dilepas. */
+export function refreshLines(
+  lines: DraftLine[],
+  catalog: CatalogEntry[],
+): DraftLine[] {
+  const active = catalog.filter((entry) => entry.active);
+  return lines.flatMap((line) => {
+    if (line.kind === "service") {
+      const next = applyServices(line, line.serviceIds, active);
+      return next.serviceIds.length ? [next] : [];
+    }
+    const entry = active.find((item) => item.id === line.catalogId);
+    if (!entry) return [];
+    return [
+      {
+        ...lineFromEntry(line.id, entry, catalog),
+        name: line.kind === "product" ? entry.name : line.name,
+        quantity: line.quantity,
+        notes: line.notes,
+        workerId: line.workerId,
+      },
+    ];
+  });
+}

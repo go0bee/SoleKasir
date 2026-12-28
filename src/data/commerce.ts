@@ -1,1194 +1,486 @@
+import { ApiError, isUncertain } from "../lib/api";
+import type { Page, Query } from "../lib/api";
+import { errorText } from "../lib/error-text";
+import { api } from "./client";
+import { guard } from "./guard";
 import {
-  collection,
-  doc,
-  getDocFromServer,
-  getDocsFromServer,
-  runTransaction,
-  serverTimestamp,
-  Timestamp,
-  query,
-  where,
-  orderBy,
-  limit,
-  startAfter,
-  getAggregateFromServer,
-  count,
-  sum,
-} from "firebase/firestore";
+  categoryCodes,
+  methodCodes,
+  toCatalogEntry,
+  toEvent,
+  toExpense,
+  toLocation,
+  toOrder,
+  toPayment,
+  toPromotion,
+  toReport,
+  toShift,
+} from "./api-map";
 import type {
-  Firestore,
-  Transaction,
-  DocumentData,
-  QueryConstraint,
-  QueryDocumentSnapshot,
-} from "firebase/firestore";
-import type { Context } from "./transactions";
+  ApiAuditEntry,
+  ApiCatalogItem,
+  ApiExpense,
+  ApiOrder,
+  ApiOutlet,
+  ApiPayment,
+  ApiPromotion,
+  ApiReport,
+  ApiShift,
+} from "./api-map";
+import { dayRange } from "../domain/business";
+import {
+  isOverdue,
+  maxOrderLines,
+  posMoney,
+  validatePromotion,
+} from "../domain/commerce";
 import type {
   CatalogEntry,
-  Location,
-  Promotion,
-  PosOrder,
-  PosOrderEdit,
-  PosOrderInput,
-  PosOrderFilters,
-  PosPayment,
-  PosPaymentInput,
   ExpenseCategory,
-  PosExpense,
+  Location,
+  PosEvent,
   PosMethod,
-  Shift,
+  PosOrder,
+  PosOrderFilters,
+  PosOrderInput,
+  PosPaymentInput,
+  PosReportRows,
+  Promotion,
 } from "../domain/commerce";
-import {
-  calculatePosTotals,
-  posMoney,
-  promotionApplies,
-  validatePromotion,
-  buildPosReport,
-  expenseCategories,
-  paymentMethods,
-} from "../domain/commerce";
-import type {
-  PointBalance,
-  PointMove,
-  PointSettings,
-} from "../domain/backoffice";
-import { pointsRevoked } from "../domain/backoffice";
-import { dayRange, dateKey } from "../domain/business";
-import { db, storeId } from "../lib/firebase";
-import { useSession } from "../stores/session";
-import { trackWriter } from "./order-tracks";
-export function createCommerceOperations(ctx: Context) {
-  const ref = (p: string) => doc(ctx.db, `stores/${ctx.storeId}/${p}`),
-    col = (p: string) => collection(ctx.db, `stores/${ctx.storeId}/${p}`);
-  const guard = (owner = false) => {
-    if (!ctx.uid) throw new Error("Sesi Anda berakhir. Masuk lagi untuk melanjutkan.");
-    if (typeof navigator !== "undefined" && navigator.onLine === false)
-      throw new Error("Anda offline. Sambungkan internet sebelum menyimpan.");
-    if (owner && ctx.role !== "owner")
-      throw new Error("Bagian ini hanya untuk pemilik toko.");
-  };
-  const identifier = (id: string) => {
-    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id))
-      throw new Error("ID operasi tidak valid.");
-    return id;
-  };
-  async function read<T>(tx: Transaction, path: string): Promise<T> {
-    const s = await tx.get(ref(path));
-    if (!s.exists()) throw new Error("Data tidak ditemukan.");
-    return { id: s.id, ...s.data() } as T;
-  }
-  async function witness<T>(
-    path: string,
-    actor: string,
-    fn: () => Promise<T>,
-    value: T,
-  ): Promise<T> {
-    try {
-      return await fn();
-    } catch (e) {
-      try {
-        const s = await getDocFromServer(ref(path));
-        if (s.exists() && s.data()[actor] === ctx.uid) return value;
-      } catch {
-        /* preserve original error */
-      }
-      throw e;
-    }
-  }
-  const list = async <T>(name: string) => {
-    guard();
-    return (await getDocsFromServer(col(name))).docs.map(
-      (d) => ({ id: d.id, ...d.data() }) as T,
-    );
-  };
-  const listCatalog = () => list<CatalogEntry>("posCatalog"),
-    listLocations = () => list<Location>("posLocations"),
-    listPromotions = () => list<Promotion>("posPromotions");
-  async function saveCatalog(
-    data: Omit<CatalogEntry, "id">,
-    id: string = crypto.randomUUID(),
-  ) {
-    guard(true);
-    identifier(id);
-    posMoney(data.price);
-    posMoney(data.cost);
-    if (
-      !data.name.trim() ||
-      data.name.length > 160 ||
-      data.description.length > 1000 ||
-      data.category.length > 100 ||
-      !["service", "bundle", "product"].includes(data.kind) ||
-      data.serviceIds.length > 10 ||
-      (data.kind !== "bundle" && data.serviceIds.length)
-    )
-      throw new Error("Periksa lagi isian katalog. Nama wajib diisi.");
-    await runTransaction(ctx.db, async (tx) => {
-      if (data.kind === "bundle") {
-        if (!data.serviceIds.length) throw new Error("Pilih isi bundling.");
-        for (const sid of data.serviceIds) {
-          const service = await read<CatalogEntry>(
-            tx,
-            `posCatalog/${identifier(sid)}`,
-          );
-          if (service.kind !== "service" || !service.active)
-            throw new Error("Isi bundling harus layanan aktif.");
-        }
-      }
-      tx.set(ref(`posCatalog/${id}`), { ...data, name: data.name.trim() });
-    });
-    return id;
-  }
-  async function saveLocation(
-    data: Omit<Location, "id">,
-    id: string = crypto.randomUUID(),
-  ) {
-    guard(true);
-    identifier(id);
-    if (
-      !data.name.trim() ||
-      data.name.length > 160 ||
-      data.address.length > 1000 ||
-      data.phone.length > 80 ||
-      !["outlet", "drop_point"].includes(data.kind)
-    )
-      throw new Error("Periksa lagi isian lokasi. Nama wajib diisi.");
-    await runTransaction(ctx.db, async (tx) => {
-      const previous = await tx.get(ref(`posLocations/${id}`));
-      const lock = await tx.get(ref(`posActiveShifts/${id}`));
-      if (
-        previous.exists() &&
-        lock.exists() &&
-        (!data.active || data.kind !== "outlet")
-      )
-        throw new Error("Tutup shift sebelum menonaktifkan outlet.");
-      tx.set(ref(`posLocations/${id}`), { ...data, name: data.name.trim() });
-    });
-    return id;
-  }
-  async function savePromotion(
-    data: Omit<Promotion, "id">,
-    id: string = crypto.randomUUID(),
-  ) {
-    guard(true);
-    identifier(id);
-    validatePromotion(data);
-    await runTransaction(ctx.db, async (tx) =>
-      tx.set(ref(`posPromotions/${id}`), data),
-    );
-    return id;
-  }
-  async function cashShift(
-    tx: Transaction,
-    outletId: string,
-    method: PosMethod,
-  ): Promise<Shift | null> {
-    if (method !== "tunai") return null;
-    const lock = await tx.get(ref(`posActiveShifts/${outletId}`));
-    if (!lock.exists())
-      throw new Error(
-        "Buka shift kasir outlet ini sebelum mencatat transaksi tunai.",
-      );
-    const shift = await read<Shift>(tx, `posShifts/${lock.data().shiftId}`);
-    if (shift.status !== "open" || shift.outletId !== outletId)
-      throw new Error("Shift kasir tidak aktif.");
-    return shift;
-  }
-  function shiftDelta(
-    tx: Transaction,
-    s: Shift | null,
-    amount: number,
-    outgoing: boolean,
-    operationId: string,
-    kind: "payment" | "expense",
-  ) {
-    if (!s) return;
-    tx.update(ref(`posShifts/${s.id}`), {
-      cashIn: s.cashIn + (outgoing ? 0 : amount),
-      cashOut: s.cashOut + (outgoing ? amount : 0),
-      expectedCash:
-        s.openingCash + s.cashIn - s.cashOut + (outgoing ? -amount : amount),
-      lastOperationId: operationId,
-      lastOperationKind: kind,
-    });
-  }
-  function event(
-    tx: Transaction,
-    orderId: string,
-    id: string,
-    kind: string,
-    version: number,
-    reason = "",
-    paymentId = "",
-  ) {
-    tx.set(ref(`posOrders/${orderId}/events/${id}`), {
-      kind,
-      reason,
-      paymentId,
-      actor: ctx.uid,
-      createdAt: serverTimestamp(),
-      beforeVersion: version,
-      afterVersion: version + 1,
-    });
-  }
-  function paymentData(
-    orderId: string,
-    input: PosPaymentInput,
-    outletId: string,
-    version: number,
-    shift: Shift | null,
-  ) {
-    posMoney(input.amount);
-    posMoney(input.tendered);
-    if (
-      input.amount <= 0 ||
-      !paymentMethods.some((m) => m.value === input.method) ||
-      !["payment", "refund", "void"].includes(input.kind) ||
-      input.reason.length > 1000 ||
-      input.refId.length > 80 ||
-      (input.kind !== "payment" && !input.reason.trim())
-    )
-      throw new Error("Periksa lagi nominal, cara bayar, dan alasannya.");
-    const tendered =
-      input.kind === "payment" && input.method === "tunai"
-        ? input.tendered
-        : input.amount;
-    if (tendered < input.amount)
-      throw new Error("Uang diterima kurang dari nominal pembayaran.");
-    return {
-      orderId,
-      ...input,
-      tendered,
-      change: input.kind === "payment" ? tendered - input.amount : 0,
-      outletId,
-      shiftId: shift?.id || "",
-      orderVersion: version,
-      createdAt: serverTimestamp(),
-      createdBy: ctx.uid,
-    };
-  }
-  async function createPosOrder(input: PosOrderInput, operationId: string) {
-    guard();
-    identifier(operationId);
-    return witness(
-      `posOrders/${operationId}`,
-      "createdBy",
-      () =>
-        runTransaction(ctx.db, async (tx) => {
-          const existing = await tx.get(ref(`posOrders/${operationId}`));
-          if (existing.exists()) {
-            if (existing.data().createdBy !== ctx.uid)
-              throw new Error("ID order sudah digunakan.");
-            return operationId;
-          }
-          const customer = await read<DocumentData>(
-              tx,
-              `customers/${identifier(input.customer.id)}`,
-            ),
-            outlet = await read<Location>(
-              tx,
-              `posLocations/${identifier(input.outletId)}`,
-            );
-          if (!outlet.active || outlet.kind !== "outlet")
-            throw new Error("Pilih outlet aktif.");
-          if (
-            !["outlet", "pickup_delivery", "drop_point"].includes(input.channel)
-          )
-            throw new Error("Pilih cara barang diterima.");
-          let dropPointName = "";
-          if (input.channel === "drop_point") {
-            const drop = await read<Location>(
-              tx,
-              `posLocations/${identifier(input.dropPointId)}`,
-            );
-            if (!drop.active || drop.kind !== "drop_point")
-              throw new Error("Pilih drop point aktif.");
-            dropPointName = drop.name;
-          }
-          if (
-            input.channel === "pickup_delivery" &&
-            !input.deliveryAddress.trim()
-          )
-            throw new Error("Alamat antar-jemput wajib diisi.");
-          if (
-            input.deliveryAddress.length > 1000 ||
-            input.notes.length > 1000 ||
-            !input.dueAt ||
-            input.dueAt.toMillis() < Date.now() - 60000
-          )
-            throw new Error(
-              "Alamat, catatan, atau estimasi selesai tidak valid.",
-            );
-          const totals = calculatePosTotals(
-            input.lines,
-            input.discountInput,
-            input.deliveryFee,
-          );
-          if (input.discountInput.promotionId) {
-            const p = await read<Promotion>(
-              tx,
-              `posPromotions/${identifier(input.discountInput.promotionId)}`,
-            );
-            if (
-              !promotionApplies(p, totals.subtotal, dateKey()) ||
-              p.kind !== input.discountInput.kind ||
-              p.value !== input.discountInput.value ||
-              p.name !== input.discountInput.label
-            )
-              throw new Error("Promo tidak berlaku untuk order ini.");
-          }
-          posMoney(input.initialPayment);
-          if (input.initialPayment > totals.total)
-            throw new Error("Pembayaran melebihi total order.");
-          const shift = input.initialPayment
-            ? await cashShift(tx, input.outletId, input.method)
-            : null;
-          const points = input.points || 0;
-          let balance: DocumentData | undefined;
-          if (points) {
-            const rate = await read<PointSettings>(tx, "posSettings/points");
-            balance = (
-              await tx.get(ref(`posPoints/${input.customer.id}`))
-            ).data();
-            if (
-              !rate.active ||
-              !balance ||
-              !Number.isInteger(points) ||
-              points < 1 ||
-              points > balance.balance ||
-              input.discountInput.kind !== "fixed" ||
-              input.discountInput.promotionId ||
-              input.discountInput.value !== points * rate.value
-            )
-              throw new Error("Poin pelanggan tidak cukup atau sudah berubah.");
-          }
-          const timestamp = serverTimestamp();
-          if (balance) {
-            const moveId = `${operationId}-tukar`;
-            tx.set(ref(`posPointMoves/${moveId}`), {
-              customerId: input.customer.id,
-              orderId: operationId,
-              kind: "redeem",
-              points,
-              createdAt: timestamp,
-              createdBy: ctx.uid,
-            });
-            tx.set(ref(`posPoints/${input.customer.id}`), {
-              customerName: customer.name,
-              balance: balance.balance - points,
-              earned: balance.earned,
-              redeemed: balance.redeemed + points,
-              lastMoveId: moveId,
-              updatedAt: timestamp,
-            });
-          }
-          tx.set(ref(`posOrders/${operationId}`), {
-            number: "POS-" + operationId.toUpperCase(),
-            customerId: input.customer.id,
-            customerName: customer.name,
-            customerPhone: customer.phone,
-            customerAddress: customer.address || "",
-            customerLabels: customer.labels || [],
-            lines: input.lines,
-            outletId: input.outletId,
-            outletName: outlet.name,
-            channel: input.channel,
-            dropPointId:
-              input.channel === "drop_point" ? input.dropPointId : "",
-            dropPointName,
-            deliveryAddress: input.deliveryAddress,
-            deliveryFee: input.deliveryFee,
-            dueAt: input.dueAt,
-            status: "processing",
-            collected: false,
-            cancelled: false,
-            ...totals,
-            discountInput: input.discountInput,
-            paid: input.initialPayment,
-            balance: totals.total - input.initialPayment,
-            notes: input.notes,
-            createdAt: timestamp,
-            updatedAt: timestamp,
-            createdBy: ctx.uid,
-            version: 1,
-            lastEventId: operationId,
-          });
-          for (
-            let group = 0;
-            group < Math.ceil(input.lines.length / 3);
-            group++
-          ) {
-            const lines = input.lines.slice(group * 3, group * 3 + 3);
-            tx.set(ref(`posOrders/${operationId}/lineGroups/${group}`), {
-              lines,
-              subtotal: lines.reduce(
-                (sum, l) => sum + l.quantity * l.unitPrice,
-                0,
-              ),
-              costTotal: lines.reduce(
-                (sum, l) => sum + l.quantity * l.unitCost,
-                0,
-              ),
-            });
-          }
-          event(
-            tx,
-            operationId,
-            operationId,
-            "create",
-            0,
-            "",
-            input.initialPayment ? operationId : "",
-          );
-          // Tersimpan bersama order, jadi tidak hilang walau halaman langsung ditutup.
-          if (input.workers)
-            tx.set(ref(`posFollowUps/${operationId}`), {
-              stock: true,
-              workers: input.workers,
-              createdAt: timestamp,
-              createdBy: ctx.uid,
-            });
-          if (input.initialPayment) {
-            const p = paymentData(
-              operationId,
-              {
-                kind: "payment",
-                amount: input.initialPayment,
-                method: input.method,
-                tendered: input.tendered,
-                reason: "",
-                refId: "",
-              },
-              input.outletId,
-              1,
-              shift,
-            );
-            tx.set(ref(`posPayments/${operationId}`), p);
-            tx.set(ref(`posOrders/${operationId}/payments/${operationId}`), p);
-            shiftDelta(
-              tx,
-              shift,
-              input.initialPayment,
-              false,
-              operationId,
-              "payment",
-            );
-          }
-          return operationId;
-        }),
-      operationId,
-    );
-  }
-  async function getPosOrder(id: string) {
-    guard();
-    const snap = await getDocFromServer(ref(`posOrders/${identifier(id)}`));
-    if (!snap.exists()) throw new Error("Order tidak ditemukan.");
-    return { id: snap.id, ...snap.data() } as PosOrder;
-  }
-  async function listPosOrders(
-    filters: PosOrderFilters = {},
-    cursor?: unknown,
-  ) {
-    guard();
-    const clauses: QueryConstraint[] = [];
-    const equality = new Map<string, unknown>();
-    if (filters.customerId) equality.set("customerId", filters.customerId);
-    if (filters.outletId) equality.set("outletId", filters.outletId);
-    if (filters.status === "cancelled") equality.set("cancelled", true);
-    else if (filters.status === "collected") {
-      equality.set("collected", true);
-      equality.set("cancelled", false);
-    } else if (filters.status) {
-      equality.set("status", filters.status);
-      equality.set("cancelled", false);
-      equality.set("collected", false);
-    }
-    if (filters.unpaid || filters.overdue) equality.set("cancelled", false);
-    if (filters.overdue) {
-      equality.set("status", "processing");
-      equality.set("collected", false);
-      clauses.push(where("dueAt", "<", Timestamp.now()));
-    }
-    if (filters.unpaid) clauses.push(where("balance", ">", 0));
-    for (const [key, value] of equality) clauses.push(where(key, "==", value));
-    if (filters.from)
-      clauses.push(where("createdAt", ">=", dayRange(filters.from).start));
-    if (filters.to)
-      clauses.push(where("createdAt", "<", dayRange(filters.to).end));
-    clauses.push(orderBy("createdAt", "desc"));
-    if (cursor) clauses.push(startAfter(cursor as QueryDocumentSnapshot));
-    const snap = await getDocsFromServer(
-      query(col("posOrders"), ...clauses, limit(26)),
-    );
-    return {
-      rows: snap.docs
-        .slice(0, 25)
-        .map((d) => ({ id: d.id, ...d.data() }) as PosOrder),
-      cursor: snap.docs[24] ?? null,
-      hasMore: snap.size > 25,
-    };
-  }
-  /** Nomor order dari awal, atau semua order milik pelanggan yang cocok. */
-  async function searchPosOrders(text: string, customerIds: string[]) {
-    guard();
-    const number = text.trim().toUpperCase();
-    const queries = [
-      ...(number.startsWith("POS-")
-        ? [
-            query(
-              col("posOrders"),
-              where("number", ">=", number),
-              where("number", "<=", number + "\uf8ff"),
-              limit(25),
-            ),
-          ]
-        : []),
-      ...customerIds
-        .slice(0, 10)
-        .map((id) =>
-          query(
-            col("posOrders"),
-            where("customerId", "==", id),
-            orderBy("createdAt", "desc"),
-            limit(25),
-          ),
-        ),
-    ];
-    const pages = await Promise.all(queries.map((q) => getDocsFromServer(q)));
-    return pages
-      .flatMap((page) => page.docs)
-      .map((d) => ({ id: d.id, ...d.data() }) as PosOrder)
-      .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-  }
-  /** Order terbuka yang masuk lebih dari sekian hari lalu, terlama dulu. */
-  async function listWaitingOrders(days: number, outletId?: string) {
-    guard();
-    const constraints: QueryConstraint[] = [
-      where("cancelled", "==", false),
-      where("collected", "==", false),
-      where("createdAt", "<", Timestamp.fromMillis(Date.now() - days * 86400000)),
-      orderBy("createdAt", "desc"),
-      limit(100),
-    ];
-    if (outletId) constraints.unshift(where("outletId", "==", outletId));
-    const snap = await getDocsFromServer(query(col("posOrders"), ...constraints));
-    return snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }) as PosOrder)
-      .reverse();
-  }
-  /** Hasilnya poin yang ditarik oleh refund dan yang kurang karena sudah dipakai. */
-  async function recordPosPayment(
-    orderId: string,
-    input: PosPaymentInput,
-    operationId: string,
-  ): Promise<{ revoked: number; short: number } | undefined> {
-    guard(input.kind !== "payment");
-    identifier(operationId);
-    identifier(orderId);
-    return witness(
-      `posOrders/${orderId}/payments/${operationId}`,
-      "createdBy",
-      () =>
-        runTransaction(ctx.db, async (tx) => {
-          const exists = await tx.get(
-            ref(`posOrders/${orderId}/payments/${operationId}`),
-          );
-          if (exists.exists()) {
-            if (
-              exists.data().createdBy !== ctx.uid ||
-              exists.data().orderId !== orderId
-            )
-              throw new Error("ID pembayaran sudah digunakan.");
-            return;
-          }
-          const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
-          if (input.kind === "payment" && (o.cancelled || o.collected))
-            throw new Error("Order sudah ditutup.");
-          const delta = input.kind === "payment" ? input.amount : -input.amount;
-          if (o.paid + delta < 0 || o.paid + delta > o.total)
-            throw new Error(
-              "Pembayaran atau pengembalian melebihi saldo order.",
-            );
-          if (
-            (input.kind === "payment" && input.refId) ||
-            (input.kind === "refund" && input.refId)
-          )
-            throw new Error("Pembayaran asal hanya dipilih saat mengoreksi pembayaran.");
-          if (input.kind === "void") {
-            if (o.collected)
-              throw new Error("Barang sudah diambil. Catat sebagai pengembalian dana.");
-            const original = await read<PosPayment>(
-              tx,
-              `posPayments/${identifier(input.refId)}`,
-            );
-            const marker = await tx.get(ref(`posVoids/${input.refId}`));
-            if (
-              original.kind !== "payment" ||
-              original.orderId !== orderId ||
-              original.amount !== input.amount ||
-              original.method !== input.method ||
-              marker.exists()
-            )
-              throw new Error("Pembayaran asal tidak dapat dikoreksi.");
-          }
-          let revoked = 0,
-            short = 0,
-            points: PointBalance | undefined;
-          if (input.kind === "refund" && o.collected) {
-            const [earned, balance] = [
-              await tx.get(ref(`posPointMoves/${orderId}-dapat`)),
-              await tx.get(ref(`posPoints/${o.customerId}`)),
-            ];
-            if (earned.exists() && balance.exists()) {
-              points = balance.data() as PointBalance;
-              const due = pointsRevoked(
-                (earned.data() as PointMove).points,
-                o.total,
-                o.paid,
-                o.paid + delta,
-              );
-              revoked = Math.min(due, points.balance);
-              short = due - revoked;
-            }
-          }
-          const shift = await cashShift(tx, o.outletId, input.method),
-            p = paymentData(orderId, input, o.outletId, o.version + 1, shift);
-          tx.set(ref(`posPayments/${operationId}`), p);
-          tx.set(ref(`posOrders/${orderId}/payments/${operationId}`), p);
-          tx.update(ref(`posOrders/${orderId}`), {
-            paid: o.paid + delta,
-            balance: o.balance - delta,
-            version: o.version + 1,
-            lastEventId: operationId,
-            updatedAt: serverTimestamp(),
-          });
-          event(
-            tx,
-            orderId,
-            operationId,
-            input.kind,
-            o.version,
-            input.reason,
-            operationId,
-          );
-          if (input.kind === "void")
-            tx.set(ref(`posVoids/${input.refId}`), {
-              orderId,
-              reversalId: operationId,
-              createdAt: serverTimestamp(),
-            });
-          shiftDelta(
-            tx,
-            shift,
-            input.amount,
-            input.kind !== "payment",
-            operationId,
-            "payment",
-          );
-          if (points && revoked) {
-            const moveId = `${operationId}-tarik`;
-            tx.set(ref(`posPointMoves/${moveId}`), {
-              customerId: o.customerId,
-              orderId,
-              kind: "revoke",
-              points: revoked,
-              paymentId: operationId,
-              createdAt: serverTimestamp(),
-              createdBy: ctx.uid,
-            });
-            tx.update(ref(`posPoints/${o.customerId}`), {
-              balance: points.balance - revoked,
-              earned: points.earned - revoked,
-              lastMoveId: moveId,
-              updatedAt: serverTimestamp(),
-            });
-          }
-          return { revoked, short };
-        }),
-      undefined,
-    );
-  }
-  async function mutate(
-    orderId: string,
-    kind: string,
-    reason: string,
-    change: (o: PosOrder) => DocumentData,
-  ) {
-    guard(kind === "cancel");
-    identifier(orderId);
-    const id: string = crypto.randomUUID();
-    await runTransaction(ctx.db, async (tx) => {
-      const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
-      if (o.cancelled || o.collected) throw new Error("Order sudah ditutup.");
-      const next = change(o),
-        track = await trackWriter(ctx, tx, orderId);
-      track({ ...o, ...next } as PosOrder);
-      tx.update(ref(`posOrders/${orderId}`), {
-        ...next,
-        version: o.version + 1,
-        lastEventId: id,
-        updatedAt: serverTimestamp(),
-      });
-      event(tx, orderId, id, kind, o.version, reason);
-    });
-  }
-  const setPosStatus = (
-    id: string,
-    status: "processing" | "done",
-    reason = "",
-  ) =>
-    mutate(id, "status", reason, (o) => {
-      if (!["processing", "done"].includes(status))
-        throw new Error("Status tidak valid.");
-      if (
-        o.status === "done" &&
-        status === "processing" &&
-        (ctx.role !== "owner" || !reason.trim())
-      )
-        throw new Error("Hanya pemilik yang bisa mengembalikan status, dan alasannya wajib diisi.");
-      return { status };
-    });
-  const collectPosOrder = (id: string) =>
-    mutate(id, "collect", "", (o) => {
-      if (o.status !== "done" || o.balance !== 0)
-        throw new Error("Order harus selesai dan lunas sebelum diambil.");
-      return { collected: true };
-    });
-  const cancelPosOrder = (id: string, reason: string) =>
-    mutate(id, "cancel", reason, () => {
-      if (!reason.trim()) throw new Error("Alasan pembatalan wajib diisi.");
-      return { cancelled: true };
-    });
-  /** `version` adalah versi yang dilihat petugas; bila sudah berbeda, tidak ada yang ditimpa. */
-  async function editPosOrder(
-    orderId: string,
-    input: PosOrderEdit,
-    version: number,
-    operationId: string,
-  ) {
-    guard();
-    identifier(orderId);
-    identifier(operationId);
-    const eventPath = `posOrders/${orderId}/events/${operationId}`;
-    return witness(
-      eventPath,
-      "actor",
-      () =>
-        runTransaction(ctx.db, async (tx) => {
-          if ((await tx.get(ref(eventPath))).exists()) return;
-          const o = await read<PosOrder>(tx, `posOrders/${orderId}`);
-          if (o.cancelled || o.collected)
-            throw new Error("Order sudah ditutup.");
-          if (o.version !== version)
-            throw new Error(
-              "Order ini baru saja berubah. Muat isi terbaru, lalu ubah lagi.",
-            );
-          const next: PosOrderEdit = {
-            dueAt: input.dueAt,
-            notes: input.notes.trim(),
-            deliveryAddress:
-              o.channel === "pickup_delivery"
-                ? input.deliveryAddress.trim()
-                : o.deliveryAddress,
-          };
-          if (o.channel === "pickup_delivery" && !next.deliveryAddress)
-            throw new Error("Alamat antar jemput wajib diisi.");
-          if (next.notes.length > 1000 || next.deliveryAddress.length > 1000)
-            throw new Error("Catatan dan alamat maksimal 1000 karakter.");
-          const moved = next.dueAt.toMillis() !== o.dueAt.toMillis();
-          if (moved && next.dueAt.toMillis() < Date.now() - 60000)
-            throw new Error("Pilih estimasi selesai yang belum lewat.");
-          if (
-            !moved &&
-            next.notes === o.notes &&
-            next.deliveryAddress === o.deliveryAddress
-          )
-            throw new Error("Belum ada yang diubah.");
-          (await trackWriter(ctx, tx, orderId))({ ...o, ...next });
-          tx.update(ref(`posOrders/${orderId}`), {
-            ...next,
-            version: o.version + 1,
-            lastEventId: operationId,
-            updatedAt: serverTimestamp(),
-          });
-          tx.set(ref(eventPath), {
-            kind: "edit",
-            reason: "",
-            paymentId: "",
-            actor: ctx.uid,
-            createdAt: serverTimestamp(),
-            beforeVersion: o.version,
-            afterVersion: o.version + 1,
-            before: {
-              dueAt: o.dueAt,
-              notes: o.notes,
-              deliveryAddress: o.deliveryAddress,
-            },
-            after: next,
-          });
-        }),
-      undefined,
-    );
-  }
-  const listPosPayments = async (orderId: string) =>
-    (await list<PosPayment>(`posOrders/${identifier(orderId)}/payments`)).sort(
-      (a, b) => a.createdAt.toMillis() - b.createdAt.toMillis(),
-    );
-  const listPosEvents = async (orderId: string) =>
-    list<DocumentData>(`posOrders/${identifier(orderId)}/events`);
-  async function getOpenShift(outletId: string) {
-    guard();
-    identifier(outletId);
-    const lock = await getDocFromServer(ref(`posActiveShifts/${outletId}`));
-    if (!lock.exists()) return null;
-    const s = await getDocFromServer(ref(`posShifts/${lock.data().shiftId}`));
-    return s.exists() ? ({ id: s.id, ...s.data() } as Shift) : null;
-  }
-  async function listOpenPosShifts(outletId?: string) {
-    guard();
-    const constraints: QueryConstraint[] = [where("status", "==", "open")];
-    if (outletId) constraints.push(where("outletId", "==", outletId));
-    return (
-      await getDocsFromServer(query(col("posShifts"), ...constraints))
-    ).docs.map((d) => ({ id: d.id, ...d.data() }) as Shift);
-  }
-  async function listPosShifts(outletId?: string) {
-    return (await list<Shift>("posShifts"))
-      .filter((s) => !outletId || s.outletId === outletId)
-      .sort((a, b) => b.openedAt.toMillis() - a.openedAt.toMillis());
-  }
-  async function openPosShift(
-    input: {
-      outletId: string;
-      openingCash: number;
-      notes: string;
-    },
-    operationId: string,
-  ) {
-    guard();
-    identifier(operationId);
-    identifier(input.outletId);
-    posMoney(input.openingCash);
-    if (input.notes.length > 1000)
-      throw new Error("Catatan maksimal 1000 karakter.");
-    return witness(
-      `posShifts/${operationId}`,
-      "openedBy",
-      () =>
-        runTransaction(ctx.db, async (tx) => {
-          const existing = await tx.get(ref(`posShifts/${operationId}`));
-          if (existing.exists()) {
-            if (existing.data().openedBy !== ctx.uid)
-              throw new Error("ID shift sudah digunakan.");
-            return operationId;
-          }
-          const lock = await tx.get(ref(`posActiveShifts/${input.outletId}`));
-          const location = await read<Location>(
-            tx,
-            `posLocations/${input.outletId}`,
-          );
-          if (lock.exists())
-            throw new Error("Outlet ini sudah memiliki shift terbuka.");
-          if (!location.active || location.kind !== "outlet")
-            throw new Error("Pilih outlet aktif.");
-          tx.set(ref(`posShifts/${operationId}`), {
-            outletId: input.outletId,
-            outletName: location.name,
-            openedBy: ctx.uid,
-            openedAt: serverTimestamp(),
-            openingCash: input.openingCash,
-            cashIn: 0,
-            cashOut: 0,
-            status: "open",
-            closedAt: null,
-            closedBy: "",
-            countedCash: 0,
-            expectedCash: input.openingCash,
-            difference: 0,
-            notes: input.notes,
-            lastOperationId: "",
-            lastOperationKind: "",
-          });
-          tx.set(ref(`posActiveShifts/${input.outletId}`), {
-            shiftId: operationId,
-          });
-          return operationId;
-        }),
-      operationId,
-    );
-  }
-  async function closePosShift(id: string, countedCash: number, notes: string) {
-    guard();
-    identifier(id);
-    posMoney(countedCash);
-    if (notes.length > 1000) throw new Error("Catatan maksimal 1000 karakter.");
-    await runTransaction(ctx.db, async (tx) => {
-      const s = await read<Shift>(tx, `posShifts/${id}`);
-      if (s.status === "closed") return;
-      if (ctx.role !== "owner" && s.openedBy !== ctx.uid)
-        throw new Error(
-          "Shift ini hanya bisa ditutup oleh pembukanya atau pemilik toko.",
-        );
-      const lock = await tx.get(ref(`posActiveShifts/${s.outletId}`));
-      if (!lock.exists() || lock.data().shiftId !== id)
-        throw new Error("Shift tidak aktif.");
-      const expectedCash = s.openingCash + s.cashIn - s.cashOut;
-      tx.update(ref(`posShifts/${id}`), {
-        status: "closed",
-        closedAt: serverTimestamp(),
-        closedBy: ctx.uid,
-        countedCash,
-        expectedCash,
-        difference: countedCash - expectedCash,
-        notes,
-      });
-      tx.delete(ref(`posActiveShifts/${s.outletId}`));
-    });
-  }
-  async function recordPosExpense(
-    input: {
-      description: string;
-      amount: number;
-      method: PosMethod;
-      outletId: string;
-      category?: ExpenseCategory;
-    },
-    operationId: string,
-  ) {
-    guard(true);
-    identifier(operationId);
-    identifier(input.outletId);
-    posMoney(input.amount);
-    if (
-      !input.description.trim() ||
-      input.description.length > 500 ||
-      !input.amount ||
-      !paymentMethods.some((m) => m.value === input.method)
-    )
-      throw new Error("Isi keperluan dan nominal pengeluaran.");
-    if (
-      input.category !== undefined &&
-      !Object.hasOwn(expenseCategories, input.category)
-    )
-      throw new Error("Pilih kategori pengeluaran.");
-    await witness(
-      `posExpenses/${operationId}`,
-      "createdBy",
-      () =>
-        runTransaction(ctx.db, async (tx) => {
-          const existing = await tx.get(ref(`posExpenses/${operationId}`));
-          if (existing.exists()) return;
-          const outlet = await read<Location>(
-            tx,
-            `posLocations/${input.outletId}`,
-          );
-          if (!outlet.active || outlet.kind !== "outlet")
-            throw new Error("Pilih outlet aktif.");
-          const shift = await cashShift(tx, input.outletId, input.method);
-          tx.set(ref(`posExpenses/${operationId}`), {
-            description: input.description,
-            amount: input.amount,
-            method: input.method,
-            outletId: input.outletId,
-            ...(input.category ? { category: input.category } : {}),
-            shiftId: shift?.id || "",
-            createdBy: ctx.uid,
-            createdAt: serverTimestamp(),
-          });
-          shiftDelta(tx, shift, input.amount, true, operationId, "expense");
-        }),
-      undefined,
-    );
-  }
-  /** Dihitung server dari order aslinya. `value` adalah nilai order, bukan uang masuk. */
-  async function getCustomerSummary(customerId: string) {
-    guard();
-    identifier(customerId);
-    const active = [
-      where("customerId", "==", customerId),
-      where("cancelled", "==", false),
-    ];
-    const [all, open] = await Promise.all([
-      getAggregateFromServer(query(col("posOrders"), ...active), {
-        orders: count(),
-        value: sum("total"),
-      }),
-      getAggregateFromServer(
-        query(col("posOrders"), ...active, where("collected", "==", false)),
-        { balance: sum("balance") },
-      ),
-    ]);
-    return { ...all.data(), ...open.data() };
-  }
-  async function getPosOperationalSummary(outletId?: string) {
-    guard();
-    const base: QueryConstraint[] = [
-      where("cancelled", "==", false),
-      where("collected", "==", false),
-      orderBy("createdAt", "desc"),
-    ];
-    if (outletId) base.push(where("outletId", "==", outletId));
-    const aggregate = async (extra: QueryConstraint[]) => {
-      const result = await getAggregateFromServer(
-        query(col("posOrders"), ...base, ...extra),
-        { count: count() },
-      );
-      return result.data().count;
-    };
-    const [processing, done, overdue, unpaid, recent] = await Promise.all([
-      aggregate([where("status", "==", "processing")]),
-      aggregate([where("status", "==", "done")]),
-      aggregate([
-        where("status", "==", "processing"),
-        where("dueAt", "<", Timestamp.now()),
-      ]),
-      aggregate([where("balance", ">", 0)]),
-      listPosOrders({ outletId }),
-    ]);
-    return {
-      processing,
-      done,
-      overdue,
-      unpaid,
-      recent: recent.rows.slice(0, 8),
-    };
-  }
-  async function getPosReport(from: string, to: string, outletId?: string) {
-    guard(true);
-    const start = dayRange(from).start,
-      end = dayRange(to).end;
-    if (start.toMillis() >= end.toMillis())
-      throw new Error("Pilih tanggal awal dan akhir laporan dengan benar.");
-    const scoped = async <
-      T extends {
-        outletId: string;
-      },
-    >(
-      name: string,
-    ) => {
-      const rows: T[] = [];
-      let cursor: QueryDocumentSnapshot | undefined;
-      while (true) {
-        const constraints: QueryConstraint[] = [
-          where("createdAt", ">=", start),
-          where("createdAt", "<", end),
-          orderBy("createdAt"),
-          limit(1000),
-        ];
-        if (outletId) constraints.push(where("outletId", "==", outletId));
-        if (cursor) constraints.push(startAfter(cursor));
-        const page = await getDocsFromServer(query(col(name), ...constraints));
-        rows.push(
-          ...page.docs.map((d) => ({ id: d.id, ...d.data() }) as unknown as T),
-        );
-        if (page.size < 1000) break;
-        if (rows.length >= 10000)
-          throw new Error(
-            "Laporan terlalu besar. Pilih periode atau outlet lebih kecil.",
-          );
-        cursor = page.docs.at(-1);
-      }
-      return rows;
-    };
-    const [orders, payments, expenses] = await Promise.all([
-      scoped<PosOrder>("posOrders"),
-      scoped<PosPayment>("posPayments"),
-      scoped<PosExpense>("posExpenses"),
-    ]);
-    return buildPosReport(orders, payments, expenses);
-  }
-  return {
-    listOpenPosShifts,
-    getPosOperationalSummary,
-    listCatalog,
-    saveCatalog,
-    listLocations,
-    saveLocation,
-    listPromotions,
-    savePromotion,
-    createPosOrder,
-    getPosOrder,
-    listPosOrders,
-    searchPosOrders,
-    listWaitingOrders,
-    recordPosPayment,
-    setPosStatus,
-    collectPosOrder,
-    cancelPosOrder,
-    editPosOrder,
-    listPosPayments,
-    listPosEvents,
-    getPosReport,
-    recordPosExpense,
-    getCustomerSummary,
-    getOpenShift,
-    listPosShifts,
-    openPosShift,
-    closePosShift,
-  };
+
+/* Katalog, promo, dan lokasi */
+export async function listCatalog() {
+  guard();
+  return (await api.all<ApiCatalogItem>("/catalog/items")).map(toCatalogEntry);
 }
-function operations() {
-  const s = useSession();
-  if (!s.online || !s.user || !s.member || !s.accessValid)
-    throw new Error("Akses toko tidak aktif atau perangkat offline.");
-  return createCommerceOperations({
-    db: db as Firestore,
-    storeId,
-    uid: s.user.uid,
-    role: s.member.role,
+export async function saveCatalog(data: Omit<CatalogEntry, "id">, id?: string) {
+  guard(true);
+  posMoney(data.price, "Harga");
+  posMoney(data.cost, "Harga pokok");
+  if (!data.name.trim())
+    throw new Error("Periksa lagi isian katalog. Nama wajib diisi.");
+  if (data.kind === "bundle" && !data.serviceIds.length)
+    throw new Error("Pilih isi bundling.");
+  const body = {
+    kind: data.kind,
+    name: data.name.trim(),
+    description: data.description,
+    category: data.category,
+    price: data.price,
+    cost: data.cost,
+    is_active: data.active,
+    ...(data.kind === "bundle" ? { service_ids: data.serviceIds } : {}),
+  };
+  await (id
+    ? api.put(`/catalog/items/${id}`, body)
+    : api.post("/catalog/items", body));
+}
+export async function listLocations() {
+  guard();
+  return (await api.all<ApiOutlet>("/outlets")).map(toLocation);
+}
+export async function saveLocation(data: Omit<Location, "id">, id?: string) {
+  guard(true);
+  if (!data.name.trim()) throw new Error("Isi nama lokasi.");
+  const body = {
+    kind: data.kind,
+    name: data.name.trim(),
+    address: data.address,
+    phone: data.phone,
+    is_active: data.active,
+  };
+  await (id ? api.put(`/outlets/${id}`, body) : api.post("/outlets", body));
+}
+export async function listPromotions() {
+  guard();
+  return (await api.all<ApiPromotion>("/promotions")).map(toPromotion);
+}
+export async function savePromotion(data: Omit<Promotion, "id">, id?: string) {
+  guard(true);
+  validatePromotion(data);
+  const body = {
+    name: data.name.trim(),
+    code: data.code,
+    kind: data.kind,
+    value: data.value,
+    minimum_subtotal: data.minimum,
+    starts_on: data.startsOn,
+    ends_on: data.endsOn,
+    is_active: data.active,
+  };
+  await (id
+    ? api.put(`/promotions/${id}`, body)
+    : api.post("/promotions", body));
+}
+
+/* Order */
+/** Diulang sekali bila jawabannya tidak sampai; kuncinya sama, jadi tidak tercatat dua kali. */
+async function postOnce<T>(path: string, body: unknown, key: string) {
+  try {
+    return await api.post<T>(path, body, key);
+  } catch (error) {
+    if (!isUncertain(error)) throw error;
+    return api.post<T>(path, body, key);
+  }
+}
+const paymentBody = (
+  input: Pick<PosPaymentInput, "amount" | "method" | "tendered">,
+) => ({
+  amount: input.amount,
+  method: methodCodes[input.method],
+  ...(input.method === "tunai" ? { tendered: input.tendered } : {}),
+});
+/**
+ * Order, pembayaran awal, dan petugas adalah permintaan terpisah. Sesudah order
+ * tersimpan, kegagalan berikutnya menjadi peringatan supaya order tidak dibuat ulang.
+ */
+export async function createPosOrder(input: PosOrderInput, operationId: string) {
+  guard();
+  if (!input.items.length || input.items.length > maxOrderLines)
+    throw new Error(`Order harus berisi 1 sampai ${maxOrderLines} baris.`);
+  const { discountInput: discount } = input;
+  const order = await postOnce<ApiOrder>(
+    "/orders",
+    {
+      customer_id: input.customerId,
+      outlet_id: input.outletId,
+      notes: input.notes,
+      due_at: input.dueAt.toDate().toISOString(),
+      discount: discount.promotionId
+        ? { promotion_id: discount.promotionId }
+        : discount.value
+          ? {
+              kind: discount.kind,
+              value: discount.value,
+              label: discount.label,
+            }
+          : null,
+      items: input.items.map((item) => ({
+        catalog_item_id: item.catalogId,
+        quantity: item.quantity,
+        notes: item.notes,
+      })),
+    },
+    operationId,
+  );
+  const warnings: string[] = [];
+  if (input.initialPayment)
+    try {
+      await postOnce(
+        `/orders/${order.id}/payments`,
+        paymentBody({ ...input, amount: input.initialPayment }),
+        `${operationId}:bayar`,
+      );
+    } catch (error) {
+      warnings.push(
+        `Order tersimpan, tetapi pembayarannya belum tercatat. ${errorText(error)} Periksa riwayat pembayaran, lalu catat dari halaman ini.`,
+      );
+    }
+  try {
+    for (const [position, item] of input.items.entries())
+      if (item.workerId)
+        await api.put(`/orders/${order.id}/items/${position}/work`, {
+          employee_id: item.workerId,
+        });
+  } catch (error) {
+    warnings.push(
+      `Petugas belum semuanya tercatat. ${errorText(error)} Pilih petugasnya di halaman ini.`,
+    );
+  }
+  return { id: order.id, warnings };
+}
+export async function getPosOrder(id: string) {
+  guard();
+  return toOrder(await api.get<ApiOrder>(`/orders/${id}`));
+}
+const openStatuses = ["processing", "done"] as const;
+async function allOrders(query: Query) {
+  return (await api.all<ApiOrder>("/orders", query)).map(toOrder);
+}
+/** Order yang belum diambil, terbaru dulu. */
+async function openOrders(query: Query) {
+  const lists = await Promise.all(
+    openStatuses.map((status) => allOrders({ ...query, status })),
+  );
+  return lists
+    .flat()
+    .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+}
+const period = (from?: string, to?: string) => ({
+  created_from: from
+    ? dayRange(from).start.toDate().toISOString()
+    : undefined,
+  created_to: to ? dayRange(to).end.toDate().toISOString() : undefined,
+});
+export async function listPosOrders(
+  filters: PosOrderFilters = {},
+  cursor?: unknown,
+): Promise<Page<PosOrder>> {
+  guard();
+  if (filters.from && filters.to && filters.from > filters.to)
+    throw new Error("Tanggal akhir harus sama atau setelah tanggal mulai.");
+  const query = {
+    customer_id: filters.customerId,
+    outlet_id: filters.outletId,
+    ...period(filters.from, filters.to),
+  };
+  if (filters.unpaid || filters.overdue) {
+    // Server belum punya saringan ini, jadi disaring dari order yang masih terbuka.
+    const rows =
+      filters.status === "collected" || filters.status === "cancelled"
+        ? []
+        : filters.status
+          ? await allOrders({ ...query, status: filters.status })
+          : await openOrders(query);
+    return {
+      rows: rows.filter(
+        (order) =>
+          (!filters.unpaid || order.balance > 0) &&
+          (!filters.overdue || isOverdue(order)),
+      ),
+      cursor: 1,
+      hasMore: false,
+    };
+  }
+  const page = await api.page<ApiOrder>(
+    "/orders",
+    { ...query, status: filters.status },
+    cursor,
+  );
+  return { ...page, rows: page.rows.map(toOrder) };
+}
+/** Nomor nota lengkap memuat ID order; selain itu cari lewat pelanggan. */
+export async function searchPosOrders(text: string, customerIds: string[]) {
+  guard();
+  const id = text.replace(/^pos-/i, "").toLowerCase();
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))
+    try {
+      return [await getPosOrder(id)];
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "ORDER_NOT_FOUND")
+        return [];
+      throw error;
+    }
+  if (/^pos-/i.test(text))
+    throw new Error(
+      "Isi nomor nota lengkap, atau cari dengan nama atau WhatsApp pelanggan.",
+    );
+  const pages = await Promise.all(
+    customerIds
+      .slice(0, 10)
+      .map((customer) => api.page<ApiOrder>("/orders", { customer_id: customer })),
+  );
+  return pages
+    .flatMap((page) => page.rows.map(toOrder))
+    .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+}
+/** Sudah lebih dari sekian hari dan barangnya belum diambil. */
+export async function listWaitingOrders(days: number, outletId?: string) {
+  guard();
+  return openOrders({
+    outlet_id: outletId,
+    created_to: new Date(Date.now() - days * 86400000).toISOString(),
   });
 }
-type Operations = ReturnType<typeof createCommerceOperations>;
-export const listCatalog: Operations["listCatalog"] = (...args) =>
-  operations().listCatalog(...args);
-export const saveCatalog: Operations["saveCatalog"] = (...args) =>
-  operations().saveCatalog(...args);
-export const listLocations: Operations["listLocations"] = (...args) =>
-  operations().listLocations(...args);
-export const saveLocation: Operations["saveLocation"] = (...args) =>
-  operations().saveLocation(...args);
-export const listPromotions: Operations["listPromotions"] = (...args) =>
-  operations().listPromotions(...args);
-export const savePromotion: Operations["savePromotion"] = (...args) =>
-  operations().savePromotion(...args);
-export const createPosOrder: Operations["createPosOrder"] = (...args) =>
-  operations().createPosOrder(...args);
-export const getPosOrder: Operations["getPosOrder"] = (...args) =>
-  operations().getPosOrder(...args);
-export const listPosOrders: Operations["listPosOrders"] = (...args) =>
-  operations().listPosOrders(...args);
-export const recordPosPayment: Operations["recordPosPayment"] = (...args) =>
-  operations().recordPosPayment(...args);
-export const setPosStatus: Operations["setPosStatus"] = (...args) =>
-  operations().setPosStatus(...args);
-export const collectPosOrder: Operations["collectPosOrder"] = (...args) =>
-  operations().collectPosOrder(...args);
-export const cancelPosOrder: Operations["cancelPosOrder"] = (...args) =>
-  operations().cancelPosOrder(...args);
-export const editPosOrder: Operations["editPosOrder"] = (...args) =>
-  operations().editPosOrder(...args);
-export const listPosPayments: Operations["listPosPayments"] = (...args) =>
-  operations().listPosPayments(...args);
-export const listPosEvents: Operations["listPosEvents"] = (...args) =>
-  operations().listPosEvents(...args);
-export const getPosReport: Operations["getPosReport"] = (...args) =>
-  operations().getPosReport(...args);
-export const getCustomerSummary: Operations["getCustomerSummary"] = (...args) =>
-  operations().getCustomerSummary(...args);
-export const recordPosExpense: Operations["recordPosExpense"] = (...args) =>
-  operations().recordPosExpense(...args);
-export const getOpenShift: Operations["getOpenShift"] = (...args) =>
-  operations().getOpenShift(...args);
-export const listPosShifts: Operations["listPosShifts"] = (...args) =>
-  operations().listPosShifts(...args);
-export const openPosShift: Operations["openPosShift"] = (...args) =>
-  operations().openPosShift(...args);
-export const closePosShift: Operations["closePosShift"] = (...args) =>
-  operations().closePosShift(...args);
-export const getPosOperationalSummary: Operations["getPosOperationalSummary"] =
-  (...args) => operations().getPosOperationalSummary(...args);
-export const listOpenPosShifts: Operations["listOpenPosShifts"] = (...args) =>
-  operations().listOpenPosShifts(...args);
-export const searchPosOrders: Operations["searchPosOrders"] = (...args) =>
-  operations().searchPosOrders(...args);
-export const listWaitingOrders: Operations["listWaitingOrders"] = (...args) =>
-  operations().listWaitingOrders(...args);
+export async function setPosStatus(
+  id: string,
+  status: PosOrder["status"],
+  reason = "",
+) {
+  guard();
+  await (status === "done"
+    ? api.post(`/orders/${id}/complete`)
+    : api.post(`/orders/${id}/reopen`, { reason: reason.trim() }));
+}
+export async function collectPosOrder(id: string) {
+  guard();
+  await api.post(`/orders/${id}/collect`);
+}
+export async function cancelPosOrder(id: string, reason: string) {
+  guard(true);
+  if (!reason.trim()) throw new Error("Isi alasan pembatalan.");
+  await api.post(`/orders/${id}/cancel`, { reason: reason.trim() });
+}
+
+/* Pembayaran */
+export async function listPosPayments(orderId: string) {
+  guard();
+  return (await api.all<ApiPayment>(`/orders/${orderId}/payments`)).map(
+    toPayment,
+  );
+}
+export async function recordPosPayment(
+  orderId: string,
+  input: PosPaymentInput,
+  operationId: string,
+) {
+  guard(input.kind !== "payment");
+  if (input.kind === "payment") {
+    if (posMoney(input.amount) < 1)
+      throw new Error("Pembayaran harus lebih dari nol.");
+    if (input.method === "tunai" && input.tendered < input.amount)
+      throw new Error("Uang tunai kurang.");
+    await api.post(`/orders/${orderId}/payments`, paymentBody(input), operationId);
+    return;
+  }
+  if (!input.refId) throw new Error("Pilih pembayaran asalnya.");
+  if (!input.reason.trim()) throw new Error("Isi alasannya.");
+  await (input.kind === "refund"
+    ? api.post(
+        `/payments/${input.refId}/refunds`,
+        {
+          amount: posMoney(input.amount),
+          method: methodCodes[input.method],
+          reason: input.reason.trim(),
+        },
+        operationId,
+      )
+    : api.post(
+        `/payments/${input.refId}/void`,
+        { reason: input.reason.trim() },
+        operationId,
+      ));
+}
+/** Catatan siapa melakukan apa; server hanya membukanya untuk pemilik. */
+export async function listPosEvents(orderId: string): Promise<PosEvent[]> {
+  guard(true);
+  return (
+    await api.all<ApiAuditEntry>("/audit-logs", {
+      entity_type: "order",
+      entity_id: orderId,
+    })
+  ).map(toEvent);
+}
+
+/* Shift dan pengeluaran */
+async function openShifts(outletId?: string) {
+  guard();
+  return (
+    await api.all<ApiShift>("/shifts", { outlet_id: outletId, status: "open" })
+  ).map(toShift);
+}
+export const listOpenPosShifts = openShifts;
+export const getOpenShift = async (outletId: string) =>
+  (await openShifts(outletId))[0] || null;
+export async function listPosShifts(outletId?: string) {
+  guard();
+  return (
+    await api.page<ApiShift>("/shifts", { outlet_id: outletId }, 1, 30)
+  ).rows.map(toShift);
+}
+export async function openPosShift(
+  input: { outletId: string; openingCash: number; notes: string },
+  operationId: string,
+) {
+  guard();
+  await api.post(
+    "/shifts",
+    {
+      outlet_id: input.outletId,
+      opening_cash: posMoney(input.openingCash, "Uang awal"),
+      notes: input.notes.trim(),
+    },
+    operationId,
+  );
+}
+export async function closePosShift(
+  id: string,
+  countedCash: number,
+  notes: string,
+  operationId: string,
+) {
+  guard();
+  await api.post(
+    `/shifts/${id}/close`,
+    { counted_cash: posMoney(countedCash, "Uang dihitung"), notes: notes.trim() },
+    operationId,
+  );
+}
+export async function listPosExpenses(
+  from: string,
+  to: string,
+  outletId?: string,
+) {
+  guard(true);
+  return (
+    await api.all<ApiExpense>("/expenses", {
+      outlet_id: outletId,
+      ...period(from, to),
+    })
+  ).map(toExpense);
+}
+export async function recordPosExpense(
+  input: {
+    description: string;
+    amount: number;
+    method: PosMethod;
+    outletId: string;
+    category: ExpenseCategory;
+  },
+  operationId: string,
+) {
+  guard(true);
+  if (!input.description.trim() || posMoney(input.amount) < 1)
+    throw new Error("Isi deskripsi dan nominal pengeluaran.");
+  await api.post(
+    "/expenses",
+    {
+      outlet_id: input.outletId,
+      category: categoryCodes[input.category],
+      description: input.description.trim(),
+      amount: input.amount,
+      method: methodCodes[input.method],
+    },
+    operationId,
+  );
+}
+
+/* Ringkasan dan laporan */
+export async function getPosOperationalSummary(outletId?: string) {
+  guard();
+  const query = { outlet_id: outletId };
+  const [open, recent] = await Promise.all([
+    api.get<{
+      processing_count: number;
+      done_count: number;
+      overdue_count: number;
+      unpaid_count: number;
+    }>("/reports/open-orders", query),
+    api.page<ApiOrder>("/orders", query, 1, 8),
+  ]);
+  return {
+    processing: open.processing_count,
+    done: open.done_count,
+    overdue: open.overdue_count,
+    unpaid: open.unpaid_count,
+    recent: recent.rows.map(toOrder),
+  };
+}
+function checkPeriod(from: string, to: string) {
+  dayRange(from, to);
+  if ((Date.parse(to) - Date.parse(from)) / 86400000 >= 366)
+    throw new Error("Pilih periode laporan paling lama 366 hari.");
+}
+export async function getPosReport(from: string, to: string, outletId?: string) {
+  guard(true);
+  checkPeriod(from, to);
+  return toReport(
+    await api.get<ApiReport>("/reports/sales", { from, to, outlet_id: outletId }),
+  );
+}
+/** Order, pembayaran, dan pengeluaran satu periode untuk tabel dan CSV. */
+export async function getPosReportRows(
+  from: string,
+  to: string,
+  outletId?: string,
+): Promise<PosReportRows> {
+  guard(true);
+  checkPeriod(from, to);
+  const query = { outlet_id: outletId, ...period(from, to) };
+  const [orders, payments, expenses] = await Promise.all([
+    allOrders(query),
+    api.all<ApiPayment>("/payments", query),
+    listPosExpenses(from, to, outletId),
+  ]);
+  return { orders, payments: payments.map(toPayment), expenses };
+}

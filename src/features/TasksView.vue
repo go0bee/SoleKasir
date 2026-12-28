@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { Check, RefreshCw } from "lucide-vue-next";
-import { backoffice } from "../data/backoffice";
+import { finishWork, listOpenWork } from "../data/backoffice";
 import type { Work } from "../domain/backoffice";
 import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
@@ -21,11 +21,11 @@ const shown = computed(() =>
 );
 const load = () =>
   task.run(async () => {
-    rows.value = await backoffice().listOpenWork();
+    rows.value = await listOpenWork();
   });
 async function finish(row: Work) {
   await doneTask.run(async () => {
-    await backoffice().finishWork(row.id);
+    await finishWork(row.orderId, row.lineIndex);
     rows.value = rows.value.filter((entry) => entry.id !== row.id);
   }, `${row.lineName} selesai dikerjakan ${row.employeeName}.`);
 }

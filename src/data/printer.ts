@@ -1,5 +1,4 @@
-import { doc, getDocFromServer, setDoc } from "firebase/firestore";
-import { db, storeId } from "../lib/firebase";
+import { readDevice, writeDevice } from "../lib/device-store";
 import { useSession } from "../stores/session";
 
 export interface PrinterPreferences {
@@ -12,41 +11,20 @@ export const defaultPrinterPreferences: PrinterPreferences = {
   showTerms: true,
   copies: 1,
 };
-function guard(owner = false) {
-  const session = useSession();
-  if (!session.online)
-    throw new Error("Sambungkan internet untuk memuat pengaturan printer.");
-  if (!session.user || !session.member || !session.accessValid)
-    throw new Error("Akses usaha belum aktif.");
-  if (owner && !session.owner)
-    throw new Error(
-      "Hanya pemilik usaha yang dapat mengubah pengaturan printer.",
-    );
+const key = () => `printer:${useSession().activeStoreId}`;
+const valid = (value: PrinterPreferences) =>
+  ["58mm", "80mm", "a4"].includes(value.format) &&
+  typeof value.showTerms === "boolean" &&
+  Number.isInteger(value.copies) &&
+  value.copies >= 1 &&
+  value.copies <= 3;
+/** Printer menempel pada perangkat, jadi pilihannya juga disimpan di perangkat. */
+export function getPrinterPreferences(): PrinterPreferences {
+  const saved = readDevice(key(), defaultPrinterPreferences);
+  return valid(saved) ? saved : { ...defaultPrinterPreferences };
 }
-export async function getPrinterPreferences(): Promise<PrinterPreferences> {
-  guard();
-  const snapshot = await getDocFromServer(
-    doc(db, `stores/${storeId}/posSettings/printer`),
-  );
-  return snapshot.exists()
-    ? (snapshot.data() as PrinterPreferences)
-    : { ...defaultPrinterPreferences };
-}
-export async function savePrinterPreferences(
-  value: PrinterPreferences,
-): Promise<void> {
-  guard(true);
-  if (
-    !["58mm", "80mm", "a4"].includes(value.format) ||
-    typeof value.showTerms !== "boolean" ||
-    !Number.isInteger(value.copies) ||
-    value.copies < 1 ||
-    value.copies > 3
-  )
+export function savePrinterPreferences(value: PrinterPreferences) {
+  if (!valid(value))
     throw new Error("Pilih ukuran kertas dan jumlah salinan 1–3.");
-  await setDoc(doc(db, `stores/${storeId}/posSettings/printer`), {
-    format: value.format,
-    showTerms: value.showTerms,
-    copies: value.copies,
-  });
+  writeDevice(key(), value);
 }

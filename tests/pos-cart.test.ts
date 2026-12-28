@@ -8,6 +8,9 @@ import {
   filterCatalog,
   lineFromEntry,
   lineTotal,
+  orderItems,
+  orderLineCount,
+  refreshLines,
 } from "../src/lib/pos-cart";
 
 const entry = (id: string, value: Partial<CatalogEntry> = {}): CatalogEntry => ({
@@ -29,10 +32,10 @@ const brush = entry("brush", { kind: "product", name: "Sikat", price: 25000, cos
 const catalog = [clean, repair, pack, brush];
 
 describe("keranjang kasir", () => {
-  it("menjumlahkan harga dan harga pokok layanan yang dipilih", () => {
+  it("menjumlahkan harga layanan yang dipilih", () => {
     const line = applyServices(emptyLine("a"), ["repair", "clean", "pack"], catalog);
-    expect(line).toMatchObject({ serviceIds: ["clean", "repair"], serviceNames: ["Cleaning", "Perbaikan sol"], unitPrice: 100000, unitCost: 25000 });
-    expect(applyServices(line, [], catalog)).toMatchObject({ unitPrice: 0, unitCost: 0, serviceIds: [] });
+    expect(line).toMatchObject({ serviceIds: ["clean", "repair"], serviceNames: ["Cleaning", "Perbaikan sol"], unitPrice: 100000 });
+    expect(applyServices(line, [], catalog)).toMatchObject({ unitPrice: 0, serviceIds: [] });
   });
 
   it("memakai harga paket, bukan jumlah layanannya, dan meminta nama barang", () => {
@@ -46,9 +49,7 @@ describe("keranjang kasir", () => {
     expect(lineTotal(twice[0]!)).toBe(50000);
   });
 
-  it("tidak menimpa produk yang harga atau catatannya sudah diubah", () => {
-    const edited = [{ ...lineFromEntry("a", brush, catalog), unitPrice: 20000 }];
-    expect(addProduct(edited, brush, "b")).toHaveLength(2);
+  it("tidak menimpa produk yang sudah diberi catatan", () => {
     const noted = [{ ...lineFromEntry("a", brush, catalog), notes: "bonus" }];
     expect(addProduct(noted, brush, "b")).toHaveLength(2);
   });
@@ -57,5 +58,22 @@ describe("keranjang kasir", () => {
     expect(categoriesOf(catalog)).toEqual(["Perawatan", "Perbaikan"]);
     expect(filterCatalog(catalog, "SOL perb").map((e) => e.id)).toEqual(["repair"]);
     expect(filterCatalog(catalog, "", "Perawatan").map((e) => e.id)).toEqual(["clean"]);
+  });
+
+  it("mengirim satu baris API per layanan, dengan nama barang di catatan", () => {
+    const shoe = { ...applyServices(emptyLine("a"), ["clean", "repair"], catalog), name: "Vans", notes: "Noda", quantity: 2, workerId: "w" };
+    const lines = [shoe, { ...lineFromEntry("b", pack, catalog), name: "Tas" }, lineFromEntry("c", brush, catalog)];
+    expect(orderItems(lines)).toEqual([
+      { catalogId: "clean", quantity: 2, notes: "Vans · Noda", workerId: "w" },
+      { catalogId: "repair", quantity: 2, notes: "Vans · Noda", workerId: "w" },
+      { catalogId: "pack", quantity: 1, notes: "Tas", workerId: "" },
+      { catalogId: "brush", quantity: 1, notes: "", workerId: "" },
+    ]);
+    expect(orderLineCount(lines)).toBe(4);
+  });
+
+  it("draf mengikuti harga katalog terbaru dan melepas yang tidak dijual lagi", () => {
+    const lines = [{ ...lineFromEntry("a", brush, catalog), quantity: 3 }, { ...applyServices(emptyLine("b"), ["clean"], catalog), name: "Vans" }];
+    expect(refreshLines(lines, [{ ...brush, price: 30000 }, { ...clean, active: false }])).toMatchObject([{ id: "a", quantity: 3, unitPrice: 30000 }]);
   });
 });

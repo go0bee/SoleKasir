@@ -52,13 +52,6 @@ const packName = computed(
     props.catalog.find((entry) => entry.id === draft.value.catalogId)?.name ||
     "",
 );
-const catalogPrice = computed(() =>
-  draft.value.kind === "service"
-    ? applyServices(draft.value, draft.value.serviceIds, services.value)
-        .unitPrice
-    : (props.catalog.find((entry) => entry.id === draft.value.catalogId)
-        ?.price ?? draft.value.unitPrice),
-);
 function toggleService(id: string) {
   const ids = draft.value.serviceIds;
   if (!ids.includes(id) && ids.length >= 10) {
@@ -89,12 +82,6 @@ function save() {
     line.quantity > maxQuantity
   )
     error.value = "Jumlah harus 1 sampai 999.";
-  else if (
-    !Number.isInteger(line.unitPrice) ||
-    line.unitPrice < 0 ||
-    line.unitPrice > 100000000
-  )
-    error.value = "Harga harus berupa angka rupiah bulat.";
   else
     emit("save", { ...line, name: line.name.trim(), notes: line.notes.trim() });
 }
@@ -123,7 +110,7 @@ function save() {
                 ? "Tulis barangnya, lalu centang pekerjaan yang diminta."
                 : draft.kind === "bundle"
                   ? packName + ": " + draft.serviceNames.join(", ")
-                  : "Atur jumlah, harga, dan catatan produk."
+                  : "Atur jumlah dan catatan produk."
             }}
           </p>
         </div>
@@ -177,7 +164,7 @@ function save() {
             <label
               >Kondisi dan catatan<textarea
                 v-model="draft.notes"
-                maxlength="1000"
+                maxlength="800"
                 rows="2"
                 placeholder="Ketuk pilihan di bawah atau tulis sendiri"
               ></textarea>
@@ -199,25 +186,9 @@ function save() {
               </button>
             </div>
           </div>
-          <div class="pos-field">
-            <label
-              >Harga per unit (Rp)<input
-                v-model.number="draft.unitPrice"
-                type="number"
-                min="0"
-                max="100000000"
-                step="1"
-                inputmode="numeric"
-            /></label>
-            <button
-              v-if="draft.unitPrice !== catalogPrice"
-              type="button"
-              class="text-link"
-              @click="draft.unitPrice = catalogPrice"
-            >
-              Kembalikan ke {{ rupiah(catalogPrice) }}
-            </button>
-          </div>
+          <p class="co-note">
+            Harga per unit {{ rupiah(draft.unitPrice) }}, mengikuti katalog.
+          </p>
           <label v-if="draft.kind !== 'product' && workers.length"
             >Dikerjakan oleh<select v-model="draft.workerId">
               <option value="">Tentukan nanti</option>

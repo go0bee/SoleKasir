@@ -2,10 +2,7 @@
 import type { PosOrder } from "../domain/commerce";
 import type { Settings } from "../domain/types";
 import { rupiah, dateTime } from "../domain/business";
-import {
-  channelLabel,
-  posStatusLabel,
-} from "../lib/commerce-order-presentation";
+import { posStatusLabel } from "../lib/commerce-order-presentation";
 defineProps<{
   order: PosOrder;
   settings: Settings;
@@ -34,13 +31,9 @@ defineProps<{
       <span class="eyebrow">PELANGGAN</span>
       <h2>{{ order.customerName }}</h2>
       <p>{{ order.customerPhone }}</p>
-      <p v-if="order.customerAddress">{{ order.customerAddress }}</p>
-      <p>
-        {{ channelLabel(order.channel)
-        }}<span v-if="order.dropPointName"> · {{ order.dropPointName }}</span>
-      </p>
-      <p v-if="order.deliveryAddress">{{ order.deliveryAddress }}</p>
-      <strong>Estimasi selesai: {{ dateTime(order.dueAt) }}</strong>
+      <strong v-if="order.dueAt"
+        >Estimasi selesai: {{ dateTime(order.dueAt) }}</strong
+      >
       <p>
         {{ posStatusLabel(order) }} ·
         {{ order.balance === 0 ? "Lunas" : "Belum lunas" }}
@@ -69,10 +62,6 @@ defineProps<{
     >
       <div class="co-summary-line">
         <span>Subtotal</span><strong>{{ rupiah(order.subtotal) }}</strong>
-      </div>
-      <div v-if="order.deliveryFee" class="co-summary-line">
-        <span>Antar jemput</span
-        ><strong>{{ rupiah(order.deliveryFee) }}</strong>
       </div>
       <div class="co-summary-line">
         <span>{{ order.discountInput?.label || "Diskon" }}</span

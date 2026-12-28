@@ -1,33 +1,21 @@
 <script setup lang="ts">
-import { ref, inject, onMounted } from "vue";
+import { ref, inject } from "vue";
 import { Save, Store, MessageCircle, ClipboardList } from "lucide-vue-next";
 import { getSettings, saveSettings } from "../data/repository";
-import { defaultSettings, normalizePhone, settingsLimits } from "../domain/business";
-import { useSession } from "../stores/session";
+import { settingsLimits } from "../domain/business";
 import { useTask, reloadSettingsKey } from "../components/state";
-import AsyncState from "../components/AsyncState.vue";
-const session = useSession(),
-  form = ref({ ...defaultSettings }),
-  task = useTask(),
+const form = ref(getSettings()),
   saveTask = useTask(),
   reload = inject(reloadSettingsKey);
-async function load() {
-  await task.run(async () => {
-    form.value = await getSettings();
-  });
-}
 async function save() {
   const result = await saveTask.run(async () => {
-    await saveSettings({
-      ...form.value,
-      phone: normalizePhone(form.value.phone),
-      prefix: form.value.prefix.toUpperCase(),
-    });
+    saveSettings({ ...form.value });
     return true;
-  }, "Pengaturan toko tersimpan.");
-  if (result && reload) await reload();
+  }, "Pengaturan tersimpan di perangkat ini.");
+  if (!result) return;
+  form.value = getSettings();
+  reload?.();
 }
-onMounted(load);
 </script>
 <template>
   <section class="page-heading">
@@ -36,8 +24,11 @@ onMounted(load);
       <p>Identitas, ketentuan, dan pesan untuk pelanggan.</p>
     </div>
   </section>
-  <AsyncState :loading="task.busy.value" :error="task.error.value" @retry="load"
-    ><form class="settings-form" @submit.prevent="save">
+  <p class="notice">
+    Nama toko dibaca dari akun usaha Anda. Isian lain disimpan di perangkat ini
+    saja, jadi isi juga di perangkat kasir lainnya.
+  </p>
+  <form class="settings-form" @submit.prevent="save">
       <section class="panel form-panel">
         <div class="step-heading">
           <Store :size="24" />
@@ -49,9 +40,8 @@ onMounted(load);
         <div class="form-grid">
           <label
             >Nama toko<input
-              v-model="form.name"
-              required
-              maxlength="100" /></label
+              :value="form.name"
+              readonly /></label
           ><label
             >WhatsApp toko<input
               v-model="form.phone"
@@ -103,11 +93,7 @@ onMounted(load);
         <div class="template-help">
           Gunakan variabel: <code>{nama}</code> <code>{order}</code>
           <code>{estimasi}</code> <code>{total}</code> <code>{sisa}</code>
-          <code>{toko}</code> <code>{link}</code>
-          <p>
-            <code>{link}</code> diisi tautan status order. Taruh di baris
-            sendiri: bila tautannya tidak ada, baris itu tidak ikut terkirim.
-          </p>
+          <code>{toko}</code>
         </div>
         <label
           >Pesan order diterima<textarea
@@ -134,13 +120,12 @@ onMounted(load);
       <div class="form-actions">
         <button
           class="button"
-          :disabled="saveTask.busy.value || !session.online"
+          :disabled="saveTask.busy.value"
         >
           <Save :size="18" />{{
             saveTask.busy.value ? "Menyimpan…" : "Simpan pengaturan"
           }}
         </button>
       </div>
-    </form></AsyncState
-  >
+  </form>
 </template>

@@ -11,6 +11,5 @@ Disallow: /services
 Disallow: /settings
 Disallow: /reports
 Disallow: /admin
-Disallow: /invoice
 
 Sitemap: https://solekasir.blackgecko.my.id/sitemap.xml

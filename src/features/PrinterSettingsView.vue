@@ -1,43 +1,27 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { onBeforeUnmount, reactive, ref } from "vue";
 import { Printer, Info, Save } from "lucide-vue-next";
 import {
-  defaultPrinterPreferences,
   getPrinterPreferences,
   savePrinterPreferences,
 } from "../data/printer";
 import type { PrinterPreferences } from "../data/printer";
 import { getSettings } from "../data/repository";
-import { defaultSettings, dateKey } from "../domain/business";
-import type { Settings } from "../domain/types";
-import { useSession } from "../stores/session";
+import { dateKey } from "../domain/business";
 import { useTask } from "../components/state";
-import AsyncState from "../components/AsyncState.vue";
 import "../commerce-management.css";
-const session = useSession(),
-  task = useTask(),
-  saveTask = useTask(),
-  settings = ref<Settings>({ ...defaultSettings });
-const form = reactive<PrinterPreferences>({ ...defaultPrinterPreferences }),
+const saveTask = useTask(),
+  settings = getSettings();
+const form = reactive<PrinterPreferences>(getPrinterPreferences()),
   preview = ref<HTMLElement>(),
   printing = ref(false);
 let printNode: HTMLElement | undefined,
   printStyle: HTMLStyleElement | undefined;
-async function load() {
-  await task.run(async () => {
-    const [preferences, store] = await Promise.all([
-      getPrinterPreferences(),
-      getSettings(),
-    ]);
-    Object.assign(form, preferences);
-    settings.value = store;
-  });
-}
 async function save() {
   await saveTask.run(async () => {
-    await savePrinterPreferences({ ...form });
+    savePrinterPreferences({ ...form });
     return true;
-  }, "Pengaturan printer tersimpan untuk nota berikutnya.");
+  }, "Pengaturan printer tersimpan di perangkat ini.");
 }
 function cleanPrint() {
   document.body.classList.remove("cm-test-printing");
@@ -74,7 +58,6 @@ function testPrint() {
       "Dialog cetak tidak bisa dibuka. Gunakan menu cetak pada browser perangkat ini.";
   }
 }
-onMounted(load);
 onBeforeUnmount(cleanPrint);
 </script>
 <template>
@@ -89,22 +72,13 @@ onBeforeUnmount(cleanPrint);
     <p v-if="saveTask.success.value" class="success-message" role="status">
       {{ saveTask.success.value }}
     </p>
-    <AsyncState
-      :loading="task.busy.value"
-      :error="task.error.value"
-      @retry="load"
-    >
       <div class="cm-printer-layout">
         <section class="panel cm-panel">
           <div class="cm-panel-heading">
             <div>
               <h2>Pengaturan cetak</h2>
               <p>
-                {{
-                  session.owner
-                    ? "Pengaturan ini dipakai pada nota transaksi berikutnya."
-                    : "Format nota diatur pemilik toko. Anda tetap bisa mencoba cetak."
-                }}
+                Berlaku untuk nota berikutnya yang dicetak dari perangkat ini.
               </p>
             </div>
           </div>
@@ -113,7 +87,7 @@ onBeforeUnmount(cleanPrint);
               <label class="span-2"
                 >Ukuran kertas<select
                   v-model="form.format"
-                  :disabled="!session.owner || saveTask.busy.value"
+                  :disabled="saveTask.busy.value"
                 >
                   <option value="58mm">Thermal 58 mm</option>
                   <option value="80mm">Thermal 80 mm</option>
@@ -122,7 +96,7 @@ onBeforeUnmount(cleanPrint);
               ><label class="span-2"
                 >Jumlah salinan<select
                   v-model.number="form.copies"
-                  :disabled="!session.owner || saveTask.busy.value"
+                  :disabled="saveTask.busy.value"
                 >
                   <option :value="1">1 salinan</option>
                   <option :value="2">2 salinan</option>
@@ -132,7 +106,7 @@ onBeforeUnmount(cleanPrint);
                 ><input
                   v-model="form.showTerms"
                   type="checkbox"
-                  :disabled="!session.owner || saveTask.busy.value"
+                  :disabled="saveTask.busy.value"
                 />Tampilkan syarat pada nota</label
               >
             </div>
@@ -150,9 +124,8 @@ onBeforeUnmount(cleanPrint);
                   printing ? "Dialog cetak terbuka…" : "Uji cetak"
                 }}</button
               ><button
-                v-if="session.owner"
                 class="button"
-                :disabled="saveTask.busy.value || !session.online"
+                :disabled="saveTask.busy.value"
               >
                 <Save :size="17" />{{
                   saveTask.busy.value ? "Menyimpan…" : "Simpan pengaturan"
@@ -236,6 +209,5 @@ onBeforeUnmount(cleanPrint);
           </div>
         </section>
       </div>
-    </AsyncState>
   </div>
 </template>

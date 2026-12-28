@@ -5,7 +5,7 @@ import { useSession } from "../stores/session";
 import "../commerce-management.css";
 import "../backoffice.css";
 const session = useSession();
-const endsAt = computed(() => session.subscription?.expiresAt.toMillis() || 0);
+const endsAt = computed(() => session.subscription?.expiresAt?.toMillis() || 0);
 const daysLeft = computed(() =>
   Math.max(0, Math.ceil((endsAt.value - Date.now()) / 86400000)),
 );
@@ -17,12 +17,11 @@ const day = computed(() =>
 );
 const features = [
   "Kasir dan nota digital",
-  "Outlet dan drop point",
+  "Beberapa outlet",
   "Shift dan uang laci",
   "Katalog, paket, dan promo",
   "Stok bahan dan produk",
   "Karyawan, komisi, dan gaji",
-  "Member dan poin pelanggan",
   "Laporan dan ekspor CSV",
 ];
 </script>
@@ -35,7 +34,7 @@ const features = [
       </div>
     </header>
     <section class="panel cm-panel bo-stack">
-      <template v-if="session.subscription">
+      <template v-if="endsAt">
         <span class="badge" :class="{ green: daysLeft > 7 }">{{
           daysLeft > 7 ? "Aktif" : "Segera habis"
         }}</span>

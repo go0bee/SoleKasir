@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import {
   Download,
@@ -9,14 +9,19 @@ import {
 } from "lucide-vue-next";
 import {
   getPosReport,
+  getPosReportRows,
   listLocations,
 } from "../data/commerce";
 import {
-  channelLabels,
   expenseCategoryName,
   methodLabels,
 } from "../domain/commerce";
-import type { Location, PosMethod, PosReport } from "../domain/commerce";
+import type {
+  Location,
+  PosMethod,
+  PosReport,
+  PosReportRows,
+} from "../domain/commerce";
 import { csv, dateKey, dateTime, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { downloadCsv, useTask } from "../components/state";
@@ -25,7 +30,8 @@ import SalesChart from "../components/SalesChart.vue";
 import "../commerce-management.css";
 const route = useRoute(),
   session = useSession(),
-  task = useTask();
+  task = useTask(),
+  rowsTask = useTask();
 const queryDate = (key: string, fallback: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(String(route.query[key] || ""))
     ? String(route.query[key])
@@ -34,6 +40,7 @@ const from = ref(queryDate("from", dateKey().slice(0, 7) + "-01")),
   to = ref(queryDate("to", dateKey())),
   outletId = ref(String(route.query.outletId || ""));
 const report = ref<PosReport>(),
+  rows = ref<PosReportRows>(),
   locations = ref<Location[]>([]),
   loaded = reactive({
     from: "",
@@ -45,9 +52,6 @@ const report = ref<PosReport>(),
   month = ref(dateKey().slice(0, 7));
 const outlets = computed(() =>
   locations.value.filter((l) => l.kind === "outlet"),
-);
-const maxChannel = computed(() =>
-  Math.max(1, ...(report.value?.channels.map((c) => c.count) || [])),
 );
 const maxPopular = computed(() =>
   Math.max(1, ...(report.value?.popular.map((c) => c.count) || [])),
@@ -97,21 +101,6 @@ const calendar = computed(() => {
     }),
   ];
 });
-const operationCounts = computed(() => {
-  const rows = report.value?.orders.filter((o) => !o.cancelled) || [];
-  return {
-    processing: rows.filter((o) => !o.collected && o.status === "processing")
-      .length,
-    done: rows.filter((o) => !o.collected && o.status === "done").length,
-    collected: rows.filter((o) => o.collected).length,
-    overdue: rows.filter(
-      (o) =>
-        !o.collected &&
-        o.status === "processing" &&
-        o.dueAt.toMillis() < Date.now(),
-    ).length,
-  };
-});
 const averageDay = computed(() =>
   report.value
     ? Math.round(
@@ -125,9 +114,6 @@ const averageDay = computed(() =>
 );
 function methodName(method: string) {
   return methodLabels[method as PosMethod] || method;
-}
-function channelName(channel: string) {
-  return channelLabels[channel as keyof typeof channelLabels] || channel;
 }
 async function load(initial = false) {
   if (!session.owner) return;
@@ -151,6 +137,7 @@ async function load(initial = false) {
     ]);
     locations.value = locationData;
     report.value = data;
+    rows.value = undefined;
     Object.assign(loaded, selection, {
       outletName:
         locationData.find((l) => l.id === selection.outletId)?.name ||
@@ -158,11 +145,25 @@ async function load(initial = false) {
     });
     month.value = selection.from.slice(0, 7);
   });
+  if (tab.value !== "sales") await loadRows();
 }
-function exportCsv() {
-  if (!report.value) return;
-  const r = report.value;
-  const rows: (string | number)[][] = [
+/** Catatan satu per satu bisa banyak, jadi baru dibaca saat dibutuhkan. */
+async function loadRows() {
+  if (!report.value || rows.value) return;
+  await rowsTask.run(async () => {
+    const { from, to, outletId } = loaded;
+    rows.value = await getPosReportRows(from, to, outletId || undefined);
+  });
+}
+watch(tab, (value) => {
+  if (value !== "sales") void loadRows();
+});
+async function exportCsv() {
+  await loadRows();
+  if (!report.value || !rows.value) return;
+  const r = report.value,
+    records = rows.value;
+  const table: (string | number)[][] = [
     [
       "Laporan transaksi baru",
       loaded.from,
@@ -174,7 +175,7 @@ function exportCsv() {
     ["Jumlah nota aktif", r.orderCount],
     ["Unit layanan", r.itemCount],
     ["Produk terjual", r.productCount],
-    ["Nilai penjualan setelah diskon dan ongkir", r.orderValue],
+    ["Nilai penjualan setelah diskon", r.orderValue],
     ["Harga pokok order", r.costTotal],
     ["Estimasi laba kotor (nilai order - harga pokok)", r.estimatedProfit],
     ["Penerimaan", r.receipts],
@@ -190,7 +191,6 @@ function exportCsv() {
       "Tanggal masuk WIB",
       "Pelanggan",
       "Outlet",
-      "Jalur",
       "Nilai order",
       "Diskon",
       "Harga pokok",
@@ -201,13 +201,12 @@ function exportCsv() {
       "Batal",
     ],
   ];
-  r.orders.forEach((o) =>
-    rows.push([
+  records.orders.forEach((o) =>
+    table.push([
       o.number,
       dateTime(o.createdAt),
       o.customerName,
       o.outletName,
-      channelName(o.channel),
       o.total,
       o.discount,
       o.costTotal,
@@ -218,7 +217,7 @@ function exportCsv() {
       o.cancelled ? "Ya" : "Tidak",
     ]),
   );
-  rows.push(
+  table.push(
     [],
     [
       "Pembayaran ID",
@@ -229,15 +228,13 @@ function exportCsv() {
       "Nominal",
       "Diserahkan",
       "Kembalian",
-      "Outlet ID",
       "Shift ID",
-      "Petugas",
       "Alasan",
       "Referensi",
     ],
   );
-  r.payments.forEach((p) =>
-    rows.push([
+  records.payments.forEach((p) =>
+    table.push([
       p.id,
       p.orderId,
       dateTime(p.createdAt),
@@ -246,14 +243,12 @@ function exportCsv() {
       p.amount,
       p.tendered,
       p.change,
-      p.outletId,
       p.shiftId,
-      p.createdBy,
       p.reason,
       p.refId,
     ]),
   );
-  rows.push(
+  table.push(
     [],
     [
       "Pengeluaran ID",
@@ -262,35 +257,31 @@ function exportCsv() {
       "Kategori",
       "Nominal",
       "Metode",
-      "Outlet ID",
-      "Petugas",
+      "Outlet",
     ],
   );
-  r.expenses.forEach((e) =>
-    rows.push([
+  records.expenses.forEach((e) =>
+    table.push([
       e.id,
       dateTime(e.createdAt),
       e.description,
       expenseCategoryName(e.category),
       e.amount,
       methodName(e.method),
-      e.outletId,
-      e.createdBy,
+      e.outletName,
     ]),
   );
-  rows.push([], ["Tanggal order WIB", "Nilai penjualan", "Jumlah nota"]);
-  r.daily.forEach((d) => rows.push([d.date, d.value, d.count]));
-  rows.push([], ["Jalur pesanan", "Jumlah nota"]);
-  r.channels.forEach((c) => rows.push([channelName(c.channel), c.count]));
-  rows.push([], ["Layanan / produk", "Unit"]);
-  r.popular.forEach((p) => rows.push([p.name, p.count]));
-  rows.push([], ["Kategori pengeluaran", "Nominal"]);
+  table.push([], ["Tanggal order WIB", "Nilai penjualan", "Jumlah nota"]);
+  r.daily.forEach((d) => table.push([d.date, d.value, d.count]));
+  table.push([], ["Layanan / produk", "Unit"]);
+  r.popular.forEach((p) => table.push([p.name, p.count]));
+  table.push([], ["Kategori pengeluaran", "Nominal"]);
   r.categories.forEach((c) =>
-    rows.push([expenseCategoryName(c.category), c.amount]),
+    table.push([expenseCategoryName(c.category), c.amount]),
   );
-  rows.push([], ["Metode", "Penerimaan bersih"]);
-  r.methods.forEach((m) => rows.push([methodName(m.method), m.amount]));
-  downloadCsv(csv(rows), `laporan-${loaded.from}-${loaded.to}.csv`);
+  table.push([], ["Metode", "Penerimaan bersih"]);
+  r.methods.forEach((m) => table.push([methodName(m.method), m.amount]));
+  downloadCsv(csv(table), `laporan-${loaded.from}-${loaded.to}.csv`);
 }
 onMounted(() => {
   void load(true);
@@ -306,10 +297,12 @@ onMounted(() => {
       <div class="inline-actions">
         <button
           class="button secondary"
-          :disabled="!report || task.busy.value"
+          :disabled="!report || task.busy.value || rowsTask.busy.value"
           @click="exportCsv"
         >
-          <Download :size="17" />Ekspor CSV</button
+          <Download :size="17" />{{
+            rowsTask.busy.value ? "Membaca catatan…" : "Ekspor CSV"
+          }}</button
         ><RouterLink to="/expenses?baru=1" class="button"
           ><Plus :size="17" />Pengeluaran</RouterLink
         >
@@ -349,6 +342,12 @@ onMounted(() => {
       @retry="load(true)"
     >
       <template v-if="report">
+        <p v-if="rowsTask.error.value" class="notice" role="alert">
+          Rincian belum bisa dibaca. {{ rowsTask.error.value }}
+          <button type="button" class="text-link" @click="loadRows">
+            Coba lagi
+          </button>
+        </p>
         <div class="cm-panel-heading" style="margin-bottom: -8px">
           <div>
             <span class="cm-kicker"
@@ -385,8 +384,7 @@ onMounted(() => {
               <span class="cm-kicker">Nilai penjualan</span
               ><strong>{{ rupiah(report.orderValue) }}</strong
               ><small
-                >Setelah diskon, termasuk ongkir · order yang tidak
-                dibatalkan</small
+                >Setelah diskon · order yang tidak dibatalkan</small
               >
             </article>
             <article>
@@ -453,30 +451,6 @@ onMounted(() => {
               </div>
             </details>
           </section>
-          <div class="cm-two-columns">
-            <section class="panel cm-panel">
-              <div class="cm-panel-heading">
-                <div>
-                  <h2>Jalur transaksi</h2>
-                </div>
-              </div>
-              <div v-if="report.channels.length" class="cm-bar-list">
-                <div v-for="c in report.channels" :key="c.channel">
-                  <div class="cm-bar-label">
-                    <span>{{ channelName(c.channel) }}</span
-                    ><strong>{{ c.count }} nota</strong>
-                  </div>
-                  <div class="cm-bar-track">
-                    <span
-                      :style="{ width: (c.count / maxChannel) * 100 + '%' }"
-                    />
-                  </div>
-                </div>
-              </div>
-              <p v-else class="cm-empty-inline">
-                Belum ada jalur transaksi tercatat.
-              </p>
-            </section>
             <section class="panel cm-panel">
               <div class="cm-panel-heading">
                 <div>
@@ -500,7 +474,6 @@ onMounted(() => {
                 Belum ada layanan atau produk terjual.
               </p>
             </section>
-          </div>
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>
@@ -663,7 +636,7 @@ onMounted(() => {
                 <h2>Rincian pengeluaran</h2>
               </div>
               <span class="badge neutral"
-                >{{ report.expenses.length }} catatan</span
+                >{{ rows ? rows.expenses.length + " catatan" : "…" }}</span
               >
             </div>
             <div
@@ -683,7 +656,8 @@ onMounted(() => {
                 </div>
               </div>
             </div>
-            <div v-if="report.expenses.length" class="cm-table-scroll">
+            <p v-if="!rows" class="cm-empty-inline">Memuat rincian…</p>
+            <div v-else-if="rows.expenses.length" class="cm-table-scroll">
               <table class="cm-table">
                 <thead>
                   <tr>
@@ -694,17 +668,14 @@ onMounted(() => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="e in report.expenses" :key="e.id">
+                  <tr v-for="e in rows.expenses" :key="e.id">
                     <td>{{ dateTime(e.createdAt) }}</td>
                     <td>
                       {{ e.description
                       }}<small>{{ expenseCategoryName(e.category) }}</small>
                     </td>
                     <td>
-                      {{
-                        outlets.find((o) => o.id === e.outletId)?.name ||
-                        e.outletId
-                      }}<small>{{ methodName(e.method) }}</small>
+                      {{ e.outletName }}<small>{{ methodName(e.method) }}</small>
                     </td>
                     <td class="cm-number">{{ rupiah(e.amount) }}</td>
                   </tr>
@@ -730,19 +701,19 @@ onMounted(() => {
             <div class="cm-ops">
               <article>
                 <span>Dalam proses</span
-                ><strong>{{ operationCounts.processing }}</strong>
+                ><strong>{{ report.processingCount }}</strong>
               </article>
               <article>
                 <span>Selesai, belum diambil</span
-                ><strong>{{ operationCounts.done }}</strong>
+                ><strong>{{ report.doneCount }}</strong>
               </article>
               <article>
                 <span>Sudah diambil</span
-                ><strong>{{ operationCounts.collected }}</strong>
+                ><strong>{{ report.collectedCount }}</strong>
               </article>
               <article>
                 <span>Lewat estimasi</span
-                ><strong>{{ operationCounts.overdue }}</strong>
+                ><strong>{{ report.overdueCount }}</strong>
               </article>
             </div>
             <dl class="cm-facts" style="margin-top: 22px">
@@ -765,24 +736,25 @@ onMounted(() => {
               <div>
                 <h2>Transaksi periode ini</h2>
                 <p>
-                  {{ report.orders.filter((o) => o.cancelled).length }} order
+                  {{ report.cancelledCount }} order
                   dibatalkan, dikecualikan dari nilai penjualan.
                 </p>
               </div>
             </div>
-            <div v-if="report.orders.length" class="cm-table-scroll">
+            <p v-if="!rows" class="cm-empty-inline">Memuat rincian…</p>
+            <div v-else-if="rows.orders.length" class="cm-table-scroll">
               <table class="cm-table">
                 <thead>
                   <tr>
                     <th>Pelanggan</th>
                     <th>Masuk / estimasi WIB</th>
-                    <th>Jalur / status</th>
+                    <th>Status</th>
                     <th class="cm-number">Nilai</th>
                     <th class="cm-number">Sisa</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="o in report.orders" :key="o.id">
+                  <tr v-for="o in rows.orders" :key="o.id">
                     <td>
                       <RouterLink :to="'/orders/' + o.id" class="text-link"
                         >{{ o.customerName
@@ -794,8 +766,7 @@ onMounted(() => {
                       }}<small>{{ dateTime(o.dueAt) }}</small>
                     </td>
                     <td>
-                      {{ channelName(o.channel)
-                      }}<small>{{
+                      {{
                         o.cancelled
                           ? "Dibatalkan"
                           : o.collected
@@ -803,7 +774,7 @@ onMounted(() => {
                             : o.status === "done"
                               ? "Selesai"
                               : "Diproses"
-                      }}</small>
+                      }}
                     </td>
                     <td class="cm-number">{{ rupiah(o.total) }}</td>
                     <td class="cm-number">{{ rupiah(o.balance) }}</td>

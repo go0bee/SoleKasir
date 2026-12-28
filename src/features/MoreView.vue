@@ -19,7 +19,6 @@ import {
   Banknote,
   Boxes,
   CalendarCheck,
-  Gift,
   Hammer,
   IdCard,
   Receipt,
@@ -88,13 +87,6 @@ async function logout() {
             ><small>Bahan, produk, dan takaran layanan</small></span
           ><ChevronRight :size="20"
         /></RouterLink>
-        <RouterLink to="/membership"
-          ><span class="menu-icon"><Gift :size="22" /></span
-          ><span
-            ><strong>Member & poin</strong
-            ><small>Paket member dan poin pelanggan</small></span
-          ><ChevronRight :size="20"
-        /></RouterLink>
         <RouterLink to="/staff"
           ><span class="menu-icon"><IdCard :size="22" /></span
           ><span
@@ -149,10 +141,10 @@ async function logout() {
         </div>
         <p>{{ session.user?.email || session.user?.phoneNumber }}</p>
         <p class="field-help">
-          Akun pemilik usaha memerlukan persetujuan pengelola SoleKasir. Akses
-          tim dikelola pemilik toko.
+          Akun pemilik usaha memerlukan persetujuan pengelola SoleKasir. Akun
+          kasir belum bisa ditambahkan dari aplikasi.
         </p>
-        <p v-if="session.subscription" class="notice compact">
+        <p v-if="session.subscription?.expiresAt" class="notice compact">
           Langganan aktif hingga
           {{
             new Intl.DateTimeFormat("id-ID", {

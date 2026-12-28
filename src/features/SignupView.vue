@@ -5,7 +5,7 @@ import { Footprints, ArrowRight } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { configured } from "../lib/firebase";
 import { authErrorText } from "../lib/auth-methods";
-import { homePath } from "../lib/invite-link";
+import { homePath } from "../lib/home-path";
 import NotaPreview from "../components/NotaPreview.vue";
 import AuthMethods from "../components/AuthMethods.vue";
 const session = useSession(),

@@ -1,30 +1,54 @@
-import {
-  collection,
-  doc,
-  getDocFromServer,
-  getDocsFromServer,
-  query,
-  where,
-  orderBy,
-  limit,
-  startAfter,
-  runTransaction,
-  serverTimestamp,
-  Timestamp,
-} from "firebase/firestore";
-import type {
-  Firestore,
-  QueryDocumentSnapshot,
-  QueryConstraint,
-} from "firebase/firestore";
-import { auth, db } from "../lib/firebase";
-import { normalizePhone, defaultSettings, dayRange } from "../domain/business";
+import { auth } from "../lib/firebase";
+import { ApiError } from "../lib/api";
+import type { Page } from "../lib/api";
+import { Timestamp } from "../lib/time";
+import { api } from "./client";
+import { dateKey, dayRange, normalizePhone } from "../domain/business";
 import type {
   RegistrationInput,
   SignupRequest,
   Subscription,
 } from "../domain/subscriptions";
-import type { Page } from "./repository";
+
+interface ApiApplication {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  business_name: string;
+  address: string;
+  status: SignupRequest["status"];
+  reason: string;
+  store_id: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+export interface ApiSubscription {
+  access: "active" | "expired" | "suspended";
+  expires_on: string;
+  reason: string;
+}
+const toRequest = (row: ApiApplication): SignupRequest => ({
+  id: row.id,
+  name: row.name,
+  email: row.email,
+  phone: row.phone,
+  businessName: row.business_name,
+  address: row.address,
+  status: row.status,
+  storeId: row.store_id || "",
+  reason: row.reason,
+  createdAt: Timestamp.parse(row.created_at),
+  reviewedAt: row.reviewed_at ? Timestamp.parse(row.reviewed_at) : null,
+});
+export const toSubscription = (row: ApiSubscription): Subscription => ({
+  status: row.access === "suspended" ? "suspended" : "active",
+  expiresAt: row.expires_on
+    ? Timestamp.fromMillis(dayRange(row.expires_on).end.toMillis() - 1)
+    : null,
+  reason: row.reason,
+});
+
 export function validateRegistration(
   input: RegistrationInput,
 ): RegistrationInput {
@@ -47,182 +71,109 @@ export function validateRegistration(
     throw new Error("Isi nama, email, dan nama usaha dengan lengkap.");
   return value;
 }
+/** Hari terakhir langganan: mulai hari ini sampai 365 hari lagi. */
 export function subscriptionEnd(date: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))
     throw new Error("Tanggal masa aktif tidak valid.");
-  const result = Timestamp.fromMillis(dayRange(date).end.toMillis() - 1);
-  if (
-    result.toMillis() <= Date.now() ||
-    result.toMillis() > Date.now() + 366 * 86400000
-  )
-    throw new Error("Masa aktif harus setelah hari ini dan maksimal 366 hari.");
-  return result;
+  if (date < dateKey() || date > dateKey(Date.now() + 365 * 86400000))
+    throw new Error("Masa aktif mulai hari ini dan maksimal 365 hari.");
+  return date;
 }
-export function createSubscriptionOperations(context: {
-  db: Firestore;
-  uid: string;
-  email: string | null;
-  phoneNumber?: string | null;
-}) {
-  const { db, uid, email, phoneNumber } = context,
-    appRef = (id: string) => doc(db, `applications/${id}`);
-  async function submit(input: RegistrationInput) {
-    const value = validateRegistration(input);
-    if (email) {
-      if (value.email !== email.toLowerCase())
-        throw new Error("Email harus sesuai akun yang masuk.");
-    } else if (!phoneNumber || value.phone !== normalizePhone(phoneNumber))
-      throw new Error("Nomor harus sesuai nomor akun yang telah diverifikasi.");
-    await runTransaction(db, async (tx) => {
-      const old = await tx.get(appRef(uid));
-      if (old.exists()) return;
-      tx.set(appRef(uid), {
-        ...value,
-        status: "pending",
-        storeId: "",
-        reason: "",
-        createdAt: serverTimestamp(),
-        reviewedAt: null,
-        reviewedBy: "",
-      });
-    });
-  }
-  async function approve(id: string, date: string) {
-    const expiresAt = subscriptionEnd(date),
-      storeId = `business-${id}`;
-    await runTransaction(db, async (tx) => {
-      const snapshot = await tx.get(appRef(id));
-      if (!snapshot.exists()) throw new Error("Pendaftaran tidak ditemukan.");
-      const request = snapshot.data() as SignupRequest;
-      if (request.status === "approved") return;
-      if (request.status !== "pending")
-        throw new Error("Pendaftaran ini sudah ditinjau.");
-      const account = await tx.get(doc(db, `accounts/${id}`));
-      if (account.exists())
-        throw new Error("Akun sudah terhubung dengan toko.");
-      tx.update(appRef(id), {
-        status: "approved",
-        storeId,
-        reason: "",
-        reviewedAt: serverTimestamp(),
-        reviewedBy: uid,
-      });
-      tx.set(doc(db, `accounts/${id}`), { storeId });
-      tx.set(doc(db, `stores/${storeId}/members/${id}`), {
-        role: "owner",
-        name: request.name,
-        active: true,
-      });
-      tx.set(doc(db, `stores/${storeId}/settings/general`), {
-        ...defaultSettings,
-        name: request.businessName,
-        address: request.address,
-        phone: request.phone,
-      });
-      tx.set(doc(db, `stores/${storeId}/subscription/access`), {
-        status: "active",
-        ownerUid: id,
-        expiresAt,
-        approvedBy: uid,
-        approvedAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        reason: "",
-      });
-    });
-  }
-  async function reject(id: string, reason: string) {
-    if (!reason.trim() || reason.length > 1000)
-      throw new Error("Isi alasan penolakan maksimal 1.000 karakter.");
-    await runTransaction(db, async (tx) => {
-      const snapshot = await tx.get(appRef(id));
-      if (!snapshot.exists() || snapshot.data().status !== "pending")
-        throw new Error("Pendaftaran sudah ditinjau atau tidak ditemukan.");
-      tx.update(appRef(id), {
-        status: "rejected",
-        storeId: "",
-        reason: reason.trim(),
-        reviewedAt: serverTimestamp(),
-        reviewedBy: uid,
-      });
-    });
-  }
-  async function set(
-    request: SignupRequest,
-    date: string,
-    status: "active" | "suspended",
-    reason: string,
-  ) {
-    if (request.status !== "approved" || !request.storeId)
-      throw new Error("Toko belum disetujui.");
-    if (reason.length > 1000 || (status === "suspended" && !reason.trim()))
-      throw new Error("Isi alasan penangguhan maksimal 1.000 karakter.");
-    const expiresAt = status === "active" ? subscriptionEnd(date) : null,
-      target = doc(db, `stores/${request.storeId}/subscription/access`);
-    await runTransaction(db, async (tx) => {
-      const old = await tx.get(target);
-      if (!old.exists()) throw new Error("Langganan tidak ditemukan.");
-      tx.update(target, {
-        status,
-        expiresAt: expiresAt || old.data().expiresAt,
-        updatedAt: serverTimestamp(),
-        reason: reason.trim(),
-      });
-    });
-  }
-  return { submit, approve, reject, set };
-}
-function operations() {
+function online() {
   if (!navigator.onLine)
     throw new Error("Sambungkan internet terlebih dahulu.");
+}
+/** Permohonan milik akun yang sedang masuk. */
+export async function getApplication(): Promise<SignupRequest | null> {
+  try {
+    return toRequest(await api.get<ApiApplication>("/application"));
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "APPLICATION_NOT_FOUND")
+      return null;
+    throw error;
+  }
+}
+export async function submitApplication(input: RegistrationInput) {
+  online();
   const user = auth.currentUser;
   if (!user) throw new Error("Masuk terlebih dahulu.");
-  return createSubscriptionOperations({
-    db,
-    uid: user.uid,
-    email: user.email,
-    phoneNumber: user.phoneNumber,
+  const value = validateRegistration(input);
+  if (user.email) {
+    if (value.email !== user.email.toLowerCase())
+      throw new Error("Email harus sesuai akun yang masuk.");
+  } else if (
+    !user.phoneNumber ||
+    value.phone !== normalizePhone(user.phoneNumber)
+  )
+    throw new Error("Nomor harus sesuai nomor akun yang telah diverifikasi.");
+  await api.post("/application", {
+    name: value.name,
+    email: value.email,
+    phone: value.phone,
+    business_name: value.businessName,
+    address: value.address,
   });
 }
-export const submitApplication = (input: RegistrationInput) =>
-  operations().submit(input);
-export const approveApplication = (uid: string, date: string) =>
-  operations().approve(uid, date);
-export const rejectApplication = (uid: string, reason: string) =>
-  operations().reject(uid, reason);
-export const setSubscription = (
+export async function approveApplication(id: string, date: string) {
+  online();
+  await api.post(`/admin/applications/${id}/approve`, {
+    expires_on: subscriptionEnd(date),
+  });
+}
+export async function rejectApplication(id: string, reason: string) {
+  online();
+  if (!reason.trim() || reason.length > 1000)
+    throw new Error("Isi alasan penolakan maksimal 1.000 karakter.");
+  await api.post(`/admin/applications/${id}/reject`, { reason: reason.trim() });
+}
+export async function setSubscription(
   request: SignupRequest,
   date: string,
   status: "active" | "suspended",
   reason: string,
-) => operations().set(request, date, status, reason);
+) {
+  online();
+  if (request.status !== "approved" || !request.storeId)
+    throw new Error("Toko belum disetujui.");
+  if (reason.length > 1000 || (status === "suspended" && !reason.trim()))
+    throw new Error("Isi alasan penangguhan maksimal 1.000 karakter.");
+  await api.put(
+    `/admin/stores/${request.storeId}/subscription`,
+    status === "active"
+      ? { status, expires_on: subscriptionEnd(date), reason: reason.trim() }
+      : { status, reason: reason.trim() },
+  );
+}
 export async function listApplications(
   status?: SignupRequest["status"],
   cursor?: unknown,
 ): Promise<Page<SignupRequest>> {
-  const constraints: QueryConstraint[] = status
-    ? [where("status", "==", status)]
-    : [];
-  const result = await getDocsFromServer(
-    query(
-      collection(db, "applications"),
-      ...constraints,
-      orderBy("createdAt", "desc"),
-      ...(cursor ? [startAfter(cursor as QueryDocumentSnapshot)] : []),
-      limit(25),
-    ),
+  const page = await api.page<ApiApplication>(
+    "/admin/applications",
+    { status },
+    cursor,
   );
-  return {
-    rows: result.docs.map((d) => ({ uid: d.id, ...d.data() }) as SignupRequest),
-    cursor: result.docs.at(-1),
-    hasMore: result.size === 25,
-  };
+  return { ...page, rows: page.rows.map(toRequest) };
 }
 export async function getApplicationSubscription(
   request: SignupRequest,
 ): Promise<Subscription | null> {
   if (!request.storeId) return null;
-  const result = await getDocFromServer(
-    doc(db, `stores/${request.storeId}/subscription/access`),
+  // Tidak ada endpoint satu toko; cari menurut nama lalu cocokkan ID-nya.
+  const stores = await api.all<{ id: string; subscription: ApiSubscription }>(
+    "/admin/stores",
+    { q: request.businessName },
   );
-  return result.exists() ? (result.data() as Subscription) : null;
+  const store = stores.find((row) => row.id === request.storeId);
+  return store ? toSubscription(store.subscription) : null;
+}
+/** Tidak ada endpoint "apakah saya pengelola": server menolak selain pengelola. */
+export async function isPlatformAdmin() {
+  try {
+    await api.get("/admin/stores", { page_size: 1 });
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return false;
+    throw error;
+  }
 }

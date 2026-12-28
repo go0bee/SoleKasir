@@ -17,6 +17,6 @@ defineProps<{ order: PosOrder }>();
     <p>
       {{ order.number.slice(0, 12) }} · {{ index + 1 }}/{{ order.lines.length }}
     </p>
-    <p>Janji {{ dateTime(order.dueAt) }}</p>
+    <p v-if="order.dueAt">Janji {{ dateTime(order.dueAt) }}</p>
   </article>
 </template>

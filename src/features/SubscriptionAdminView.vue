@@ -66,10 +66,15 @@ async function select(request: SignupRequest) {
   if (request.status === "approved")
     await details.run(async () => {
       const value = await getApplicationSubscription(request);
-      if (selected.value?.uid === request.uid) {
+      if (selected.value?.id === request.id) {
         subscription.value = value;
-        if (value && value.expiresAt.toMillis() > Date.now())
-          expiry.value = dateKey(value.expiresAt.toMillis() + 30 * 86400000);
+        if (value?.expiresAt && value.expiresAt.toMillis() > Date.now())
+          expiry.value = dateKey(
+            Math.min(
+              value.expiresAt.toMillis() + 30 * 86400000,
+              Date.now() + 365 * 86400000,
+            ),
+          );
       }
     });
 }
@@ -95,15 +100,13 @@ async function commit() {
   const result = await action.run(
     async () => {
       if (operation === "approve")
-        await approveApplication(request.uid, expiry.value);
+        await approveApplication(request.id, expiry.value);
       else if (operation === "reject")
-        await rejectApplication(request.uid, reason.value);
+        await rejectApplication(request.id, reason.value);
       else
         await setSubscription(
           request,
-          operation === "suspend" && subscription.value
-            ? dateKey(subscription.value.expiresAt.toMillis())
-            : expiry.value,
+          expiry.value,
           operation === "suspend" ? "suspended" : "active",
           reason.value,
         );
@@ -226,9 +229,9 @@ watch(
         <template v-else
           ><button
             v-for="request in rows"
-            :key="request.uid"
+            :key="request.id"
             class="application-row"
-            :class="{ selected: selected?.uid === request.uid }"
+            :class="{ selected: selected?.id === request.id }"
             :disabled="action.busy.value || details.busy.value"
             @click="select(request)"
           >
@@ -308,12 +311,12 @@ watch(
               :class="{
                 green:
                   subscription.status === 'active' &&
-                  subscription.expiresAt.toMillis() > Date.now(),
+                  (subscription.expiresAt?.toMillis() || 0) > Date.now(),
               }"
               >{{
                 subscription.status === "suspended"
                   ? "Ditangguhkan"
-                  : subscription.expiresAt.toMillis() <= Date.now()
+                  : (subscription.expiresAt?.toMillis() || 0) <= Date.now()
                     ? "Kedaluwarsa"
                     : "Aktif"
               }}</span

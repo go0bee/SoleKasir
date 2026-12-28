@@ -37,11 +37,6 @@ const expected = computed(() =>
     : 0,
 );
 const difference = computed(() => Number(form.countedCash) - expected.value);
-const mayClose = computed(
-  () =>
-    !!current.value &&
-    (session.owner || current.value.openedBy === session.user?.uid),
-);
 const closedHistory = computed(() =>
   history.value.filter((s) => s.status === "closed"),
 );
@@ -81,6 +76,7 @@ async function save() {
           current.value.id,
           form.countedCash,
           form.notes.trim(),
+          operationId.value,
         );
       else
         await openPosShift(
@@ -101,11 +97,6 @@ async function save() {
     form.openingCash = 0;
     await load();
   }
-}
-function person(uid: string) {
-  return uid === session.user?.uid
-    ? session.member?.name || "Anda"
-    : "Petugas · " + uid.slice(0, 8);
 }
 onMounted(() => {
   void load(true);
@@ -177,7 +168,7 @@ onMounted(() => {
                     ? "Dibuka " +
                       dateTime(current.openedAt) +
                       " oleh " +
-                      person(current.openedBy)
+                      current.openedBy
                     : "Masukkan uang modal yang benar-benar ada di laci."
                 }}
               </p>
@@ -217,7 +208,7 @@ onMounted(() => {
           </p>
         </section>
         <section
-          v-if="(!current && selectedOutlet?.active) || mayClose"
+          v-if="current || selectedOutlet?.active"
           class="panel cm-panel cm-editor"
         >
           <div class="cm-panel-heading">
@@ -285,7 +276,7 @@ onMounted(() => {
               <p>
                 {{
                   current
-                    ? "Saldo akhir dihitung ulang saat disimpan. Transaksi tunai berikutnya memerlukan shift baru."
+                    ? "Hanya petugas yang membuka shift ini atau pemilik toko yang bisa menutupnya. Transaksi tunai berikutnya memerlukan shift baru."
                     : "Satu outlet hanya bisa memiliki satu shift terbuka di seluruh perangkat."
                 }}
               </p>
@@ -323,11 +314,6 @@ onMounted(() => {
             </div>
           </form>
         </section>
-        <p v-else-if="current" class="cm-note">
-          <Info :size="17" /><span
-            >Shift ini dibuka petugas lain. Yang bisa menutupnya hanya petugas itu atau pemilik toko.</span
-          >
-        </p>
       </div>
       <section class="panel cm-panel">
         <div class="cm-panel-heading">
@@ -358,8 +344,8 @@ onMounted(() => {
                   ><small v-if="s.notes">{{ s.notes }}</small>
                 </td>
                 <td>
-                  {{ person(s.openedBy)
-                  }}<small>Tutup: {{ person(s.closedBy) }}</small>
+                  {{ s.openedBy
+                  }}<small>Tutup: {{ s.closedBy }}</small>
                 </td>
                 <td class="cm-number">{{ rupiah(s.expectedCash) }}</td>
                 <td class="cm-number">{{ rupiah(s.countedCash) }}</td>

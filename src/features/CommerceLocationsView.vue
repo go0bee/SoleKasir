@@ -226,9 +226,8 @@ onMounted(load);
     >
     <p class="cm-note">
       <Info :size="16" /><span
-        >Outlet memiliki transaksi dan shift kasir sendiri. Drop point adalah
-        titik penitipan; transaksi tetap dicatat pada outlet yang
-        mengerjakannya. Lokasi nonaktif tetap tersimpan dalam riwayat.</span
+        >Outlet memiliki transaksi dan shift kasir sendiri. Drop point
+        baru tersimpan sebagai daftar dan belum bisa dipilih saat membuat order. Lokasi nonaktif tetap tersimpan dalam riwayat.</span
       >
     </p>
   </div>

@@ -1,24 +1,3 @@
-import { reactive } from "vue";
-import { backoffice } from "../data/backoffice";
-
-/** Order yang susulannya sedang dikerjakan dari perangkat ini. */
-export const following = reactive(new Set<string>());
-/**
- * Potong stok dan bagikan pekerjaan sesudah order tersimpan, tanpa ditunggu layar.
- * Bila gagal atau halaman ditutup, tandanya tetap ada di server dan bisa diulang.
- */
-export async function followUpOrder(orderId: string) {
-  if (following.has(orderId)) return;
-  following.add(orderId);
-  try {
-    await backoffice().followUp(orderId);
-  } catch (error) {
-    console.error("Susulan order belum selesai:", error);
-  } finally {
-    following.delete(orderId);
-  }
-}
-
 const key = "solekasir:cetak-otomatis";
 export interface AutoPrint {
   receipt: boolean;

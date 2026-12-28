@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { Info, Pencil, Plus, PlusCircle, Trash2 } from "lucide-vue-next";
-import { backoffice } from "../data/backoffice";
+import {
+  createStockItem,
+  listRecipes,
+  listStock,
+  listStockMoves,
+  moveStock,
+  saveRecipe as storeRecipe,
+  saveStockItem,
+} from "../data/backoffice";
 import { listCatalog } from "../data/commerce";
 import type { CatalogEntry } from "../domain/commerce";
 import { isLow, stockUnits } from "../domain/backoffice";
@@ -37,6 +45,7 @@ const editor = reactive({
   open: false,
   id: "",
   isNew: false,
+  catalogId: "",
   kind: "material" as StockItem["kind"],
   name: "",
   unit: "pcs" as StockItem["unit"],
@@ -82,7 +91,7 @@ const untracked = computed(() =>
       entry.kind === "product" &&
       entry.active &&
       find(entry.name) &&
-      !stock.value.some((item) => item.id === entry.id),
+      !stock.value.some((item) => item.catalogId === entry.id),
   ),
 );
 const low = computed(() => stock.value.filter(isLow).length);
@@ -98,10 +107,10 @@ const recipeText = (id: string) =>
 async function load() {
   await task.run(async () => {
     const [items, entries, needs, log] = await Promise.all([
-      backoffice().listStock(),
+      listStock(),
       listCatalog(),
-      backoffice().listRecipes(),
-      backoffice().listStockMoves(),
+      listRecipes(),
+      listStockMoves(),
     ]);
     stock.value = items;
     catalog.value = entries;
@@ -117,7 +126,8 @@ function edit(item?: StockItem, product?: CatalogEntry) {
   reset();
   Object.assign(editor, {
     open: true,
-    id: item?.id || product?.id || crypto.randomUUID(),
+    id: item?.id || "",
+    catalogId: item?.catalogId || product?.id || "",
     isNew: !item,
     kind: item?.kind || (product ? "product" : "material"),
     name: item?.name || product?.name || "",
@@ -129,19 +139,10 @@ function edit(item?: StockItem, product?: CatalogEntry) {
 }
 async function saveItem() {
   const ok = await saveTask.run(async () => {
-    const { id, isNew, initial, kind, name, unit, minimum, active } = editor;
-    await backoffice().saveStockItem(
-      { kind, name, unit, minimum, active },
-      id,
-    );
-    if (isNew && initial)
-      await backoffice().moveStock(
-        id,
-        initial,
-        "restock",
-        "Stok awal",
-        `${id}-awal`,
-      );
+    const { id, isNew, initial, kind, catalogId, name, unit, minimum, active } =
+      editor;
+    const data = { kind, catalogId, name, unit, minimum, active };
+    await (isNew ? createStockItem(data, initial) : saveStockItem(data, id));
     return true;
   }, "Barang stok tersimpan.");
   if (ok) {
@@ -162,15 +163,14 @@ function openChange(item: StockItem) {
 async function saveChange() {
   const item = change.item!;
   const ok = await saveTask.run(async () => {
-    const delta =
-      change.mode === "restock" ? change.amount : change.amount - item.quantity;
-    if (change.mode === "restock" && delta < 1)
+    if (change.mode === "restock" && change.amount < 1)
       throw new Error("Isi jumlah yang masuk.");
-    if (!delta) throw new Error("Jumlahnya sama dengan catatan saat ini.");
-    await backoffice().moveStock(
+    if (change.mode === "adjust" && change.amount === item.quantity)
+      throw new Error("Jumlahnya sama dengan catatan saat ini.");
+    await moveStock(
       item.id,
-      delta,
       change.mode,
+      change.amount,
       change.reason,
       change.id,
     );
@@ -189,7 +189,7 @@ function openRecipe(service: CatalogEntry) {
 async function saveRecipe() {
   const service = recipe.service!;
   const ok = await saveTask.run(async () => {
-    await backoffice().saveRecipe(
+    await storeRecipe(
       service.id,
       recipe.items.map((item) => ({ ...item })),
     );
@@ -485,7 +485,7 @@ onMounted(load);
     </section>
     <p class="cm-note">
       <Info :size="16" /><span
-        >Stok dipotong setelah order tersimpan dan kembali bila order
+        >Stok dipotong begitu order tersimpan dan kembali bila order
         dibatalkan. Penjualan tidak ditahan saat stok habis; angkanya menjadi
         minus supaya Anda tahu perlu menghitung ulang.</span
       >

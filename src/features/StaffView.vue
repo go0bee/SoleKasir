@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { Info, Pencil, Plus } from "lucide-vue-next";
-import { backoffice } from "../data/backoffice";
+import { listStaff, saveEmployee } from "../data/backoffice";
 import { listLocations } from "../data/commerce";
 import type { Location } from "../domain/commerce";
 import { emptySalary, staffRoles } from "../domain/backoffice";
@@ -10,14 +10,13 @@ import { rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
-import StaffAccess from "../components/StaffAccess.vue";
 import "../commerce-management.css";
 import "../backoffice.css";
 const session = useSession(),
   task = useTask(),
   saveTask = useTask();
-const rows = ref<Employee[]>([]),
-  salaries = ref<Record<string, Salary>>({}),
+type StaffRow = Employee & { salary: Salary };
+const rows = ref<StaffRow[]>([]),
   outlets = ref<Location[]>([]);
 const search = ref(""),
   role = ref<StaffRole | "">(""),
@@ -46,17 +45,15 @@ const filtered = computed(() =>
 );
 async function load() {
   await task.run(async () => {
-    const [people, pay, places] = await Promise.all([
-      backoffice().listEmployees(),
-      backoffice().listSalaries(),
+    const [people, places] = await Promise.all([
+      listStaff(),
       listLocations(),
     ]);
     rows.value = people;
-    salaries.value = pay;
     outlets.value = places.filter((place) => place.kind === "outlet");
   });
 }
-function edit(row?: Employee) {
+function edit(row?: StaffRow) {
   editId.value = row?.id;
   Object.assign(form, {
     name: row?.name || "",
@@ -64,7 +61,7 @@ function edit(row?: Employee) {
     roles: [...(row?.roles || ["teknisi"])],
     outletId: row?.outletId || "",
     active: row?.active ?? true,
-    ...((row && salaries.value[row.id]) || emptySalary()),
+    ...(row?.salary || emptySalary()),
   });
   saveTask.error.value = "";
   saveTask.success.value = "";
@@ -73,7 +70,7 @@ function edit(row?: Employee) {
 async function save() {
   const ok = await saveTask.run(async () => {
     const { base, perItem, percent, ...person } = form;
-    await backoffice().saveEmployee(
+    await saveEmployee(
       { ...person, roles: [...person.roles] },
       { base, perItem, percent },
       editId.value,
@@ -194,7 +191,6 @@ onMounted(load);
         </div>
       </form>
     </section>
-    <StaffAccess :employees="rows" />
     <section class="panel">
       <div class="bo-tools">
         <input
@@ -251,7 +247,7 @@ onMounted(load);
               </td>
               <td data-label="Penempatan">{{ placement(row.outletId) }}</td>
               <td data-label="Gaji pokok">
-                {{ rupiah(salaries[row.id]?.base || 0) }}
+                {{ rupiah(row.salary.base) }}
               </td>
               <td data-label="Status">
                 <span class="badge" :class="row.active ? 'green' : 'neutral'">{{
@@ -275,8 +271,8 @@ onMounted(load);
     </section>
     <p class="cm-note">
       <Info :size="16" /><span
-        >Daftar karyawan dipakai untuk pembagian kerja dan gaji. Untuk membuka
-        kasir, karyawan perlu diundang di Akses masuk. Gaji hanya terlihat oleh
+        >Daftar karyawan dipakai untuk pembagian kerja dan gaji. Akun masuk
+        untuk kasir belum bisa diundang dari aplikasi. Gaji hanya terlihat oleh
         pemilik toko.</span
       >
     </p>

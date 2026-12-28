@@ -71,7 +71,7 @@ async function refresh() {
       await router.replace("/app");
     else if (session.platformAdmin)
       await router.replace("/admin/subscriptions");
-  }, inactive.value ? "Pemilik toko belum mengaktifkan akses Anda." : "Status langganan telah diperiksa.");
+  }, inactive.value ? "Akses Anda belum diaktifkan." : "Status langganan telah diperiksa.");
 }
 async function save() {
   await task.run(async () => {
@@ -110,7 +110,7 @@ async function logout() {
           :size="34" /><Clock3 v-else :size="34"
       /></span>
       <span class="eyebrow">{{
-        inactive ? "Akses kasir" : "Langganan SoleKasir"
+        inactive ? "Akses toko" : "Langganan SoleKasir"
       }}</span>
       <h1>{{ title }}</h1>
       <p v-if="session.accessState === 'error'" class="muted">
@@ -120,8 +120,8 @@ async function logout() {
         }}
       </p>
       <p v-else-if="inactive" class="muted">
-        Akun {{ session.user?.email || session.user?.phoneNumber }} sudah
-        terhubung ke toko. Minta pemilik toko mengaktifkannya di menu Karyawan,
+        Akses akun {{ session.user?.email || session.user?.phoneNumber }} ke
+        toko sedang dimatikan. Hubungi pemilik toko atau pengelola SoleKasir,
         lalu periksa lagi di sini.
       </p>
       <p
@@ -172,7 +172,7 @@ async function logout() {
           <dd>{{ dateTime(session.application.createdAt) }}</dd>
         </div>
       </dl>
-      <p v-if="session.subscription" class="field-help">
+      <p v-if="session.subscription?.expiresAt" class="field-help">
         Masa langganan hingga
         {{ dateTime(session.subscription.expiresAt) }} (Asia/Jakarta).
       </p>

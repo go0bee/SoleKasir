@@ -1,4 +1,4 @@
-import type { Timestamp } from "firebase/firestore";
+import type { Timestamp } from "../lib/time";
 export interface RegistrationInput {
   name: string;
   email: string;
@@ -7,20 +7,16 @@ export interface RegistrationInput {
   address: string;
 }
 export interface SignupRequest extends RegistrationInput {
-  uid: string;
+  id: string;
   status: "pending" | "approved" | "rejected";
   storeId: string;
   reason: string;
   createdAt: Timestamp;
   reviewedAt: Timestamp | null;
-  reviewedBy: string;
 }
 export interface Subscription {
   status: "active" | "suspended";
-  ownerUid: string;
-  expiresAt: Timestamp;
-  approvedBy: string;
-  approvedAt: Timestamp;
-  updatedAt: Timestamp;
+  /** Akhir hari terakhir (WIB), atau null bila tanpa batas waktu. */
+  expiresAt: Timestamp | null;
   reason: string;
 }
