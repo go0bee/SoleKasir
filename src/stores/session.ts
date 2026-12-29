@@ -182,6 +182,19 @@ export const useSession = defineStore("session", () => {
     );
     await refresh();
   }
+  /** Akun saja, tanpa permohonan usaha: dipakai calon kasir. */
+  async function register(email: string, password: string) {
+    if (!configured)
+      throw new Error("Isi konfigurasi Firebase terlebih dahulu.");
+    if (password.length < 8)
+      throw new Error("Gunakan kata sandi minimal 8 karakter.");
+    await createUserWithEmailAndPassword(
+      auth,
+      email.trim().toLowerCase(),
+      password,
+    );
+    await refresh();
+  }
   async function signup(input: RegistrationInput, password: string) {
     if (!configured)
       throw new Error("Isi konfigurasi Firebase terlebih dahulu.");
@@ -218,6 +231,7 @@ export const useSession = defineStore("session", () => {
     refresh,
     login,
     signup,
+    register,
     logout,
     loginGoogle,
     linkGoogle,

@@ -16,6 +16,7 @@ import {
   expenseCategoryName,
   methodLabels,
 } from "../domain/commerce";
+import { channelLabels } from "../domain/commerce";
 import type {
   Location,
   PosMethod,
@@ -55,6 +56,9 @@ const outlets = computed(() =>
 );
 const maxPopular = computed(() =>
   Math.max(1, ...(report.value?.popular.map((c) => c.count) || [])),
+);
+const maxChannel = computed(() =>
+  Math.max(1, ...(report.value?.channels.map((c) => c.count) || [])),
 );
 const maxMethod = computed(() =>
   Math.max(1, ...(report.value?.methods.map((c) => Math.abs(c.amount)) || [])),
@@ -175,7 +179,7 @@ async function exportCsv() {
     ["Jumlah nota aktif", r.orderCount],
     ["Unit layanan", r.itemCount],
     ["Produk terjual", r.productCount],
-    ["Nilai penjualan setelah diskon", r.orderValue],
+    ["Nilai penjualan setelah diskon dan ongkir", r.orderValue],
     ["Harga pokok order", r.costTotal],
     ["Estimasi laba kotor (nilai order - harga pokok)", r.estimatedProfit],
     ["Penerimaan", r.receipts],
@@ -273,6 +277,10 @@ async function exportCsv() {
   );
   table.push([], ["Tanggal order WIB", "Nilai penjualan", "Jumlah nota"]);
   r.daily.forEach((d) => table.push([d.date, d.value, d.count]));
+  table.push([], ["Jalur pesanan", "Jumlah nota"]);
+  r.channels.forEach((c) =>
+    table.push([channelLabels[c.channel] || c.channel, c.count]),
+  );
   table.push([], ["Layanan / produk", "Unit"]);
   r.popular.forEach((p) => table.push([p.name, p.count]));
   table.push([], ["Kategori pengeluaran", "Nominal"]);
@@ -384,7 +392,8 @@ onMounted(() => {
               <span class="cm-kicker">Nilai penjualan</span
               ><strong>{{ rupiah(report.orderValue) }}</strong
               ><small
-                >Setelah diskon · order yang tidak dibatalkan</small
+                >Setelah diskon, termasuk ongkir · order yang tidak
+                dibatalkan</small
               >
             </article>
             <article>
@@ -451,6 +460,30 @@ onMounted(() => {
               </div>
             </details>
           </section>
+          <div class="cm-two-columns">
+            <section class="panel cm-panel">
+              <div class="cm-panel-heading">
+                <div>
+                  <h2>Jalur transaksi</h2>
+                </div>
+              </div>
+              <div v-if="report.channels.length" class="cm-bar-list">
+                <div v-for="c in report.channels" :key="c.channel">
+                  <div class="cm-bar-label">
+                    <span>{{ channelLabels[c.channel] }}</span
+                    ><strong>{{ c.count }} nota</strong>
+                  </div>
+                  <div class="cm-bar-track">
+                    <span
+                      :style="{ width: (c.count / maxChannel) * 100 + '%' }"
+                    />
+                  </div>
+                </div>
+              </div>
+              <p v-else class="cm-empty-inline">
+                Belum ada jalur transaksi tercatat.
+              </p>
+            </section>
             <section class="panel cm-panel">
               <div class="cm-panel-heading">
                 <div>
@@ -474,6 +507,7 @@ onMounted(() => {
                 Belum ada layanan atau produk terjual.
               </p>
             </section>
+          </div>
           <section class="panel cm-panel">
             <div class="cm-panel-heading">
               <div>

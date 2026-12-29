@@ -13,6 +13,7 @@ import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
 import { submitApplication } from "../data/subscriptions";
 import { dateTime } from "../domain/business";
+import { readInvite } from "../lib/invite-link";
 const session = useSession(),
   router = useRouter(),
   task = useTask();
@@ -137,6 +138,18 @@ async function logout() {
       <p v-else-if="missing" class="muted">
         Akun Anda sudah dibuat. Lengkapi data usaha berikut agar pengelola dapat
         memeriksa langganan Anda.
+      </p>
+      <p v-if="missing" class="notice">
+        <template v-if="readInvite()"
+          >Anda punya undangan kasir yang belum selesai.
+          <RouterLink to="/join" class="text-link"
+            >Buka undangan</RouterLink
+          ></template
+        ><template v-else
+          >Bekerja sebagai kasir? Jangan isi data usaha. Buka link undangan
+          dari pemilik toko, atau minta pemilik mengaktifkan akses Anda lalu
+          periksa lagi.</template
+        >
       </p>
       <p v-else class="muted">
         Pengelola SoleKasir akan memeriksa data usaha dan mengonfirmasi

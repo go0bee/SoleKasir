@@ -11,7 +11,7 @@ Aplikasi mendukung Email/Password, Google, dan nomor Indonesia dengan kode SMS. 
 - Tidak ada penghapusan/unlink provider dari UI. CAPTCHA, OAuth dan kode SMS ditangani pengguna sendiri. Tidak menyimpan OTP/kredensial pada file atau localStorage aplikasi.
 
 ## Akun kasir
-Backend sudah mengenal peran kasir, tetapi belum punya endpoint untuk mengundang atau mematikan akses kasir. Sampai endpoint itu ada, anggota toko hanya bisa ditambahkan lewat database backend.
+Pemilik membuat undangan di Karyawan → Akses masuk dan mengirim linknya sendiri. Link hanya tampil sekali dan berlaku 23 jam. Kasir masuk atau membuat akun sendiri, lalu menekan Gabung. Kasir baru bisa bekerja setelah pemilik memeriksa kontaknya dan mengaktifkan aksesnya. Pemilik dapat menolak atau menonaktifkan akses kapan saja.
 
 ## Firebase produksi
 Konfigurasi .env pengguna tetap dipertahankan. Aktifkan provider Email/Password, Google dan Phone pada project yang sama. Google memerlukan support email serta Authorized domains untuk domain aplikasi. Gunakan domain Hosting HTTPS untuk SMS produksi; localhost bukan hosted domain yang diizinkan untuk phone auth menurut dokumen resmi Firebase.

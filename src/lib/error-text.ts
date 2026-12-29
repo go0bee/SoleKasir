@@ -37,6 +37,9 @@ const messages: Record<string, string> = {
   ORDER_NOT_PAID: "Lunasi order ini sebelum barang diambil.",
   ORDER_CLOSED:
     "Order yang sudah diambil atau dibatalkan tidak bisa menerima pembayaran.",
+  ORDER_CHANGED:
+    "Order ini baru saja diubah dari perangkat lain. Muat isi terbarunya, lalu ulangi perubahan Anda.",
+  ORDER_FINAL: "Order yang sudah diambil atau dibatalkan tidak bisa diubah.",
   ORDER_CANCELLED: "Order ini sudah dibatalkan.",
   ORDER_ALREADY_COLLECTED: "Barang order ini sudah diambil.",
   ORDER_BALANCE_EXCEEDED: "Pembayaran melebihi sisa tagihan.",
@@ -51,6 +54,15 @@ const messages: Record<string, string> = {
   CUSTOMER_NOT_FOUND: "Pelanggan ini tidak ditemukan di server.",
   CUSTOMER_PHONE_TAKEN:
     "Nomor WhatsApp sudah terdaftar. Cari dan pilih pelanggan tersebut.",
+
+  MEMBERSHIP_NOT_ACTIVE: "Membership pelanggan ini sudah tidak aktif.",
+  MEMBERSHIP_NOT_FOUND: "Pelanggan ini tidak punya membership aktif.",
+  MEMBER_PLAN_NOT_FOUND: "Paket member ini tidak ditemukan.",
+  POINTS_DISABLED: "Program poin sedang dimatikan.",
+  POINTS_NOT_ENOUGH: "Saldo poin pelanggan tidak cukup.",
+  LINK_NOT_ACTIVE: "Link ini sudah tidak aktif.",
+  LINK_NOT_FOUND:
+    "Link ini tidak lengkap, sudah dicabut, atau sudah kedaluwarsa. Minta link baru kepada toko.",
 
   PAYMENT_NOT_FOUND: "Pembayaran ini tidak ditemukan di server.",
   PAYMENT_ALREADY_REFUNDED:
@@ -86,6 +98,20 @@ const messages: Record<string, string> = {
   PAYROLL_STATUS_CONFLICT: changed,
   REPORT_PERIOD_INVALID: "Pilih periode laporan yang benar, paling lama 366 hari.",
 
+  INVITE_NOT_FOUND:
+    "Undangan ini sudah dipakai, dicabut, atau lewat waktunya. Minta undangan baru kepada pemilik toko.",
+  INVITE_STATUS_CONFLICT: changed,
+  MEMBER_NOT_FOUND: "Akun ini tidak ditemukan di toko Anda.",
+  MEMBER_IS_OWNER: "Akses pemilik toko tidak bisa diubah.",
+  ACCOUNT_HAS_STORE: "Akun ini masih bekerja di toko lain.",
+  ACCOUNT_ALREADY_REGISTERED:
+    "Akun ini sudah terdaftar di toko tersebut. Minta pemilik toko mengaktifkannya.",
+  ACCOUNT_HAS_APPLICATION:
+    "Akun ini sudah mengajukan usaha sendiri. Pakai akun lain untuk menjadi kasir.",
+  ACCOUNT_IS_PLATFORM_ADMIN:
+    "Akun pengelola SoleKasir tidak bisa menjadi kasir. Pakai akun lain.",
+  ACCOUNT_INACTIVE: "Akun ini sudah dimatikan pengelola.",
+
   APPLICANT_HAS_STORE: "Akun ini sudah terhubung dengan toko.",
   APPLICANT_INACTIVE: "Akun pemohon ini sudah dimatikan.",
   APPLICATION_NOT_FOUND: "Pendaftaran tidak ditemukan.",
@@ -118,6 +144,17 @@ const fieldNames: Record<string, string> = {
   method: "cara bayar",
   quantity: "jumlah",
   roles: "peran",
+  drop_point_id: "drop point",
+  delivery_address: "alamat antar jemput",
+  delivery_fee: "ongkos antar jemput",
+  unit_price: "harga",
+  member_plan_id: "paket member",
+  points: "jumlah poin",
+  hours: "jam operasional",
+  terms: "ketentuan",
+  days: "masa aktif",
+  value: "besar potongan",
+  spend: "belanja untuk satu poin",
   adjustments: "penyesuaian gaji",
 };
 

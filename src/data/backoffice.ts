@@ -4,8 +4,12 @@ import {
   methodCodes,
   roleCodes,
   toEmployee,
+  toMemberPlan,
+  toMembership,
   toPayroll,
   toPayrollSummary,
+  toPointRules,
+  toPoints,
   toSalary,
   toStockItem,
   toStockMove,
@@ -14,14 +18,21 @@ import {
 } from "./api-map";
 import type {
   ApiEmployee,
+  ApiMemberPlan,
+  ApiMembership,
   ApiPayroll,
   ApiPayrollSummary,
+  ApiPointRules,
+  ApiPoints,
   ApiStockItem,
   ApiStockMovement,
   ApiWork,
 } from "./api-map";
 import type {
   Employee,
+  Loyalty,
+  MemberPlan,
+  PointRules,
   RecipeItem,
   Recipes,
   Salary,
@@ -218,4 +229,77 @@ export async function saveRecipe(serviceId: string, items: RecipeItem[]) {
       quantity: item.quantity,
     })),
   });
+}
+
+/* Member dan poin */
+export async function getLoyalty(customerId: string): Promise<Loyalty> {
+  guard();
+  const row = await api.get<{
+    membership: ApiMembership | null;
+    points: ApiPoints;
+    point_rules: ApiPointRules;
+  }>(`/customers/${customerId}/loyalty`);
+  return {
+    member: row.membership && toMembership(row.membership),
+    points: toPoints(row.points),
+    rules: toPointRules(row.point_rules),
+  };
+}
+export async function listMemberPlans() {
+  guard();
+  return (await api.all<ApiMemberPlan>("/member-plans")).map(toMemberPlan);
+}
+export async function saveMemberPlan(
+  data: Omit<MemberPlan, "id">,
+  id?: string,
+) {
+  guard(true);
+  if (!data.name.trim()) throw new Error("Isi nama paket.");
+  posMoney(data.price, "Harga paket");
+  if (!Number.isInteger(data.days) || data.days < 1 || data.days > 730)
+    throw new Error("Masa aktif harus 1 sampai 730 hari.");
+  if (
+    posMoney(data.value, "Potongan") < 1 ||
+    (data.kind === "percent" && data.value > 100)
+  )
+    throw new Error("Potongan minimal 1, dan paling banyak 100 persen.");
+  const body = {
+    name: data.name.trim(),
+    price: data.price,
+    days: data.days,
+    kind: data.kind,
+    value: data.value,
+    is_active: data.active,
+  };
+  await (id
+    ? api.put(`/member-plans/${id}`, body)
+    : api.post("/member-plans", body));
+}
+export async function listMemberships() {
+  guard();
+  return (await api.all<ApiMembership>("/memberships")).map(toMembership);
+}
+export async function endMembership(customerId: string) {
+  guard(true);
+  await api.post(`/customers/${customerId}/membership/end`);
+}
+export async function getPointRules() {
+  guard();
+  return toPointRules(await api.get<ApiPointRules>("/point-rules"));
+}
+export async function savePointRules(rules: PointRules) {
+  guard(true);
+  if (posMoney(rules.spend, "Belanja untuk 1 poin") < 1)
+    throw new Error("Belanja untuk 1 poin minimal Rp1.");
+  if (posMoney(rules.value, "Nilai 1 poin") < 1 || rules.value > rules.spend)
+    throw new Error("Nilai 1 poin minimal Rp1 dan tidak melebihi belanjanya.");
+  await api.put("/point-rules", {
+    is_active: rules.active,
+    spend: rules.spend,
+    value: rules.value,
+  });
+}
+export async function listPoints() {
+  guard();
+  return (await api.all<ApiPoints>("/points")).map(toPoints);
 }

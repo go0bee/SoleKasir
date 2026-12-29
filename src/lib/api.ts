@@ -50,13 +50,14 @@ export function createApi(options: ApiOptions) {
     body: unknown,
     key: string | undefined,
     fresh: boolean,
+    signed: boolean,
   ): Promise<Envelope<T>> {
-    const headers: Record<string, string> = {
-      Accept: "application/json",
-      Authorization: `Bearer ${await options.token(fresh)}`,
-    };
-    const store = options.storeId();
-    if (store) headers["X-Store-ID"] = store;
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (signed) {
+      headers.Authorization = `Bearer ${await options.token(fresh)}`;
+      const store = options.storeId();
+      if (store) headers["X-Store-ID"] = store;
+    }
     if (key) headers["Idempotency-Key"] = key;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     let response: Response, text: string;
@@ -103,11 +104,12 @@ export function createApi(options: ApiOptions) {
     path: string,
     body?: unknown,
     key?: string,
+    signed = true,
   ): Promise<Envelope<T>> {
     let fresh = false;
     for (let attempt = 0; ; attempt++) {
       try {
-        return await once<T>(method, path, body, key, fresh);
+        return await once<T>(method, path, body, key, fresh, signed);
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         if (error.code === "UNAUTHENTICATED" && !fresh) {
@@ -153,6 +155,10 @@ export function createApi(options: ApiOptions) {
     page,
     async get<T>(path: string, query?: Query) {
       return (await request<T>("GET", path + search(query))).data;
+    },
+    /** Halaman pelanggan: tanpa akun, dan tanpa mengirim token siapa pun. */
+    async open<T>(path: string) {
+      return (await request<T>("GET", path, undefined, undefined, false)).data;
     },
     async post<T>(path: string, body?: unknown, key?: string) {
       return (await request<T>("POST", path, body, key)).data;

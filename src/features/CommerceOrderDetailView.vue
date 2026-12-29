@@ -6,6 +6,7 @@ import {
   Check,
   Download,
   MessageCircle,
+  Pencil,
   Printer,
   RefreshCw,
   Tag,
@@ -14,12 +15,15 @@ import {
 import {
   cancelPosOrder,
   collectPosOrder,
+  editPosOrder,
   getOpenShift,
   getPosOrder,
+  listOrderLinks,
   listPosEvents,
   listPosPayments,
   recordPosPayment,
   setPosStatus,
+  shareOrderLink,
 } from "../data/commerce";
 import { getSettings } from "../data/repository";
 import {
@@ -34,12 +38,18 @@ import type {
   Shift,
 } from "../domain/commerce";
 import {
+  channelLabels,
   paymentMethods,
   posMessage,
   posMoney,
   refundable,
 } from "../domain/commerce";
-import { dateTime, rupiah } from "../domain/business";
+import { linkActive, linkUrl } from "../domain/order-links";
+import type { OrderLink } from "../domain/order-links";
+import { dateKey, dateTime, rupiah } from "../domain/business";
+import { ApiError } from "../lib/api";
+import { Timestamp } from "../lib/time";
+import { whatsAppUrl } from "../lib/whatsapp";
 import { errorText, useSettings, useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
@@ -53,6 +63,7 @@ import {
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import { cashSuggestions } from "../lib/counter-shortcuts";
 import { printNow } from "../lib/order-aftercare";
+import OrderLinkBox from "../components/OrderLinkBox.vue";
 import OrderLabels from "../components/OrderLabels.vue";
 import {
   assignWork,
@@ -135,7 +146,8 @@ const work = ref<Work[]>([]),
   printLabels = ref(false);
 const workOf = (index: number) =>
   work.value.find((entry) => entry.lineIndex === index);
-const isJob = (line: PosOrder["lines"][number]) => line.kind !== "product";
+const isJob = (line: PosOrder["lines"][number]) =>
+  line.kind === "service" || line.kind === "bundle";
 async function loadWork(id: string) {
   try {
     const [jobs, people] = await Promise.all([
@@ -177,9 +189,7 @@ async function fetchOrder() {
   if (id !== actionId.value) return;
   order.value = value;
   payments.value = history;
-  events.value = audit.sort(
-    (a, b) => b.createdAt.toMillis() - a.createdAt.toMillis(),
-  );
+  events.value = newestFirst(audit);
   printer.value = getPrinterPreferences();
   // Shift failure does not hide an otherwise readable order. The mutation validates cash again.
   try {
@@ -190,7 +200,111 @@ async function fetchOrder() {
 }
 async function load() {
   await task.run(fetchOrder);
-  if (order.value) await loadWork(actionId.value);
+  if (order.value)
+    await Promise.all([loadWork(actionId.value), loadLinks()]);
+}
+// Link untuk pelanggan: nota dan status.
+const links = reactive<Partial<Record<OrderLink["kind"], OrderLink>>>({}),
+  linkError = ref(""),
+  linkTask = useTask();
+async function loadLinks() {
+  const id = actionId.value;
+  try {
+    const found = await listOrderLinks(id);
+    if (id !== actionId.value) return;
+    links.receipt = found.find((entry) => entry.kind === "receipt");
+    links.tracking = found.find((entry) => entry.kind === "tracking");
+    linkError.value = "";
+  } catch (error) {
+    if (id === actionId.value) linkError.value = errorText(error);
+  }
+}
+/** Link yang dibuat atau dicabut ikut tercatat di aktivitas order. */
+async function loadEvents() {
+  const id = actionId.value;
+  if (!session.owner) return;
+  const found = await listPosEvents(id).catch(() => undefined);
+  if (found && id === actionId.value) events.value = newestFirst(found);
+}
+const newestFirst = (rows: PosEvent[]) =>
+  rows.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+// Ubah jadwal, catatan, dan alamat antar. Barang dan harga tidak bisa diubah.
+const editOpen = ref(false),
+  conflict = ref(false),
+  editForm = reactive({ date: "", time: "", notes: "", address: "" });
+let editVersion = 0;
+const dayOf = (value: PosOrder["dueAt"]) =>
+  value ? dateKey(value.toMillis()) : "";
+const clock = (value: PosOrder["dueAt"]) =>
+  value
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jakarta",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(value.toMillis())
+    : "";
+function openEdit() {
+  const current = order.value!;
+  Object.assign(editForm, {
+    date: dayOf(current.dueAt),
+    time: clock(current.dueAt),
+    notes: current.notes,
+    address: current.deliveryAddress,
+  });
+  editVersion = current.version;
+  conflict.value = false;
+  mutation.error.value = "";
+  mutation.success.value = "";
+  editOpen.value = true;
+}
+function editedDueAt(current: PosOrder) {
+  const { date, time } = editForm;
+  // Detik estimasi lama tidak tampil di formulir, jadi nilainya dipakai utuh.
+  if (date === dayOf(current.dueAt) && time === clock(current.dueAt))
+    return current.dueAt;
+  const due = Date.parse(`${date}T${time}:00+07:00`);
+  if (!Number.isFinite(due)) throw new Error("Isi tanggal dan jam selesai.");
+  if (due < Date.now()) throw new Error("Pilih estimasi yang belum lewat.");
+  return Timestamp.fromMillis(due);
+}
+async function saveEdit() {
+  const ok = await mutation.run(async () => {
+    const current = order.value!,
+      edit = {
+        dueAt: editedDueAt(current),
+        notes: editForm.notes.trim(),
+        deliveryAddress: editForm.address.trim(),
+      };
+    if (current.channel === "pickup_delivery" && !edit.deliveryAddress)
+      throw new Error("Isi alamat antar jemput.");
+    if (
+      edit.dueAt === current.dueAt &&
+      edit.notes === current.notes &&
+      edit.deliveryAddress === current.deliveryAddress
+    )
+      throw new Error("Belum ada yang diubah.");
+    try {
+      await editPosOrder(actionId.value, edit, editVersion);
+    } catch (error) {
+      conflict.value =
+        error instanceof ApiError && error.code === "ORDER_CHANGED";
+      throw error;
+    }
+    return true;
+  }, "Perubahan order tersimpan.");
+  if (!ok) return;
+  editOpen.value = false;
+  await load();
+}
+async function reloadEdit() {
+  try {
+    await fetchOrder();
+  } catch (error) {
+    mutation.error.value = errorText(error);
+    return;
+  }
+  if (order.value?.cancelled || order.value?.collected) editOpen.value = false;
+  else openEdit();
 }
 function openPayment(kind: PosPaymentInput["kind"]) {
   Object.assign(payment, {
@@ -309,7 +423,7 @@ async function exportInvoice(format: "png" | "pdf") {
     printer.value = getPrinterPreferences();
     const snapshot = commerceInvoiceSnapshot(
       current,
-      getSettings(),
+      await getSettings(),
       printer.value.showTerms,
     );
     if (format === "png") await downloadInvoicePNG(snapshot);
@@ -319,7 +433,7 @@ async function exportInvoice(format: "png" | "pdf") {
 async function printInvoice(labels = false) {
   await exportTask.run(async () => {
     await fetchOrder();
-    settings.value = getSettings();
+    settings.value = await getSettings();
     showInvoice.value = true;
     printLabels.value = labels;
     await nextTick();
@@ -335,6 +449,13 @@ const receiptText = computed(() => {
     `Nota ${current.number}`,
     `Pelanggan: ${current.customerName}`,
     `Outlet: ${current.outletName}`,
+    [
+      channelLabels[current.channel],
+      current.dropPointName,
+      current.deliveryAddress,
+    ]
+      .filter(Boolean)
+      .join(": "),
     `Estimasi: ${current.dueAt ? dateTime(current.dueAt) : "menyusul"}`,
     "",
     ...current.lines.map(
@@ -344,6 +465,7 @@ const receiptText = computed(() => {
     "",
     `Subtotal: ${rupiah(current.subtotal)}`,
     `Diskon: ${rupiah(current.discount)}`,
+    current.deliveryFee ? `Antar jemput: ${rupiah(current.deliveryFee)}` : "",
     `Total: ${rupiah(current.total)}`,
     `Pembayaran bersih: ${rupiah(current.paid)}`,
     `Sisa: ${rupiah(current.balance)}`,
@@ -356,24 +478,45 @@ const receiptText = computed(() => {
     .join("\n");
 });
 const whatsappUrl = (text: string) =>
-  `https://wa.me/${order.value!.customerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+  whatsAppUrl(order.value!.customerPhone, text);
 // Kabar singkat memakai template dari Pengaturan toko, sesuai tahap order.
 const update = computed(() => {
   const current = order.value;
   if (!current || current.cancelled || current.collected) return null;
-  const ready = current.status === "done";
+  const ready = current.status === "done",
+    link = linkActive(links.tracking) ? linkUrl(links.tracking!) : "",
+    template = ready
+      ? settings.value.readyTemplate
+      : settings.value.receivedTemplate;
   const text = posMessage(
     current,
     settings.value,
     ready ? "ready" : "received",
+    link,
   ).trim();
   return text
     ? {
         label: ready ? "Kabari siap diambil" : "Kabari sudah diterima",
         text,
+        needsLink: !link && template.includes("{link}"),
       }
     : null;
 });
+/** Pesannya memakai {link}, jadi link status dibuat dulu sebelum WhatsApp dibuka. */
+async function prepareUpdate(event: MouseEvent) {
+  if (!update.value?.needsLink) return;
+  event.preventDefault();
+  const id = actionId.value;
+  const made = await linkTask.run(
+    () => shareOrderLink(id, "tracking"),
+    "Link status siap. Jika WhatsApp belum terbuka, tekan tombolnya sekali lagi.",
+  );
+  if (!made || id !== actionId.value) return;
+  links.tracking = made;
+  void loadEvents();
+  if (update.value)
+    window.open(whatsappUrl(update.value.text), "_blank", "noopener,noreferrer");
+}
 async function copyReceipt() {
   try {
     await navigator.clipboard.writeText(receiptText.value);
@@ -392,6 +535,9 @@ watch(
     showInvoice.value = !!route.query.baru;
     paymentOpen.value = false;
     actionDialog.value = undefined;
+    editOpen.value = false;
+    links.receipt = links.tracking = undefined;
+    linkError.value = linkTask.error.value = linkTask.success.value = "";
     void load().then(async () => {
       const { baru, nota, label } = route.query;
       if (!baru && !nota && !label) return;
@@ -470,7 +616,7 @@ const stage = computed(() =>
         </p>
         <p
           v-if="
-            mutation.error.value && !actionDialog && !paymentOpen
+            mutation.error.value && !actionDialog && !paymentOpen && !editOpen
           "
           class="notice"
           role="alert"
@@ -525,7 +671,11 @@ const stage = computed(() =>
               target="_blank"
               rel="noopener noreferrer"
               class="button secondary"
-              ><MessageCircle :size="17" />{{ update.label }}</a
+              :aria-disabled="linkTask.busy.value"
+              @click="prepareUpdate"
+              ><MessageCircle :size="17" />{{
+                linkTask.busy.value ? "Menyiapkan link…" : update.label
+              }}</a
             ><a
               :href="whatsappUrl(receiptText)"
               target="_blank"
@@ -553,6 +703,29 @@ const stage = computed(() =>
           <p v-if="exportTask.success.value" role="status" class="co-note">
             {{ exportTask.success.value }}
           </p>
+          <p v-if="linkTask.success.value" class="notice compact" role="status">
+            {{ linkTask.success.value }}
+          </p>
+          <p v-if="linkTask.error.value" class="notice" role="alert">
+            {{ linkTask.error.value }}
+          </p>
+          <p v-if="linkError" class="notice" role="alert">
+            Link pelanggan belum terbaca. {{ linkError }}
+            <button type="button" class="text-link" @click="loadLinks">
+              Coba lagi
+            </button>
+          </p>
+          <template v-else
+            ><OrderLinkBox
+              v-model="links.tracking"
+              kind="tracking"
+              :order="order"
+              @changed="loadEvents" /><OrderLinkBox
+              v-model="links.receipt"
+              kind="receipt"
+              :order="order"
+              @changed="loadEvents"
+          /></template>
           <div class="co-print-area co-invoice-wrap">
             <OrderLabels v-if="printLabels" :order="order" />
             <div
@@ -592,7 +765,7 @@ const stage = computed(() =>
             <section class="panel co-section">
               <div class="panel-heading">
                 <div>
-                                    <h2>{{ order.customerName }}</h2>
+                  <h2>{{ order.customerName }}</h2>
                   <p>{{ order.customerPhone }}</p>
                 </div>
                 <span
@@ -606,14 +779,43 @@ const stage = computed(() =>
               </div>
               <dl class="co-detail-facts">
                 <div>
+                  <dt>Jalur penerimaan</dt>
+                  <dd>{{ channelLabels[order.channel] }}</dd>
+                </div>
+                <div>
                   <dt>Estimasi selesai</dt>
                   <dd>{{ order.dueAt ? dateTime(order.dueAt) : "Belum ditentukan" }}</dd>
+                </div>
+                <div v-if="order.dropPointName">
+                  <dt>Drop point</dt>
+                  <dd>{{ order.dropPointName }}</dd>
+                </div>
+                <div v-if="order.deliveryAddress">
+                  <dt>Alamat antar jemput</dt>
+                  <dd>{{ order.deliveryAddress }}</dd>
                 </div>
                 <div v-if="order.notes">
                   <dt>Catatan</dt>
                   <dd>{{ order.notes }}</dd>
                 </div>
               </dl>
+              <div
+                v-if="!order.cancelled && !order.collected"
+                class="co-actions"
+              >
+                <button
+                  type="button"
+                  class="button secondary"
+                  :disabled="mutation.busy.value || !session.online"
+                  @click="openEdit"
+                >
+                  <Pencil :size="16" />{{
+                    order.channel === "pickup_delivery"
+                      ? "Ubah jadwal, alamat, catatan"
+                      : "Ubah jadwal & catatan"
+                  }}
+                </button>
+              </div>
             </section>
             <section class="panel co-section">
               <h2>Barang, layanan & produk</h2>
@@ -628,12 +830,26 @@ const stage = computed(() =>
                     <p>
                       {{
                         line.serviceNames.join(", ") ||
-                        (line.kind === "product" ? "Produk" : "Layanan")
+                        (line.kind === "product"
+                          ? "Produk"
+                          : line.kind === "membership"
+                            ? "Paket member"
+                            : "Layanan")
                       }}<span v-if="line.kind === 'bundle'">
                         · Harga paket</span
                       >
                     </p>
-                    <p>{{ line.quantity }} × {{ rupiah(line.unitPrice) }}</p>
+                    <p>
+                      {{ line.quantity }} × {{ rupiah(line.unitPrice)
+                      }}<span
+                        v-if="
+                          line.catalogPrice !== undefined &&
+                          line.catalogPrice !== line.unitPrice
+                        "
+                      >
+                        · harga katalog {{ rupiah(line.catalogPrice) }}</span
+                      >
+                    </p>
                     <p v-if="line.notes">{{ line.notes }}</p>
                     <div
                       v-if="isJob(line) && (employees.length || workOf(index))"
@@ -742,6 +958,9 @@ const stage = computed(() =>
                   <div>
                     <strong>{{ entry.label }}</strong>
                     <p v-if="entry.reason">{{ entry.reason }}</p>
+                    <p v-for="change in entry.changes" :key="change">
+                      {{ change }}
+                    </p>
                     <small v-if="entry.actor">Petugas: {{ entry.actor }}</small>
                   </div>
                   <small>{{ dateTime(entry.createdAt) }}</small>
@@ -757,6 +976,10 @@ const stage = computed(() =>
             <div v-if="order.discount" class="co-summary-line">
               <span>{{ order.discountInput?.label || "Diskon" }}</span
               ><strong>−{{ rupiah(order.discount) }}</strong>
+            </div>
+            <div v-if="order.deliveryFee" class="co-summary-line">
+              <span>Antar jemput</span
+              ><strong>{{ rupiah(order.deliveryFee) }}</strong>
             </div>
             <div class="co-summary-line">
               <span>Total</span><strong>{{ rupiah(order.total) }}</strong>
@@ -860,6 +1083,10 @@ const stage = computed(() =>
               ? "Koreksi membalik penuh pembayaran yang dipilih. Riwayat asli tetap tersimpan."
               : "Pencatatan manual. Pastikan dana sudah diterima atau dikembalikan."
           }}
+        </p>
+        <p v-if="payment.kind === 'refund' && order?.collected" class="co-note">
+          Poin dari order ini ikut berkurang sebanding dengan uang yang
+          dikembalikan. Poin yang pernah ditukar tidak kembali.
         </p>
         <form
           class="co-main"
@@ -1015,6 +1242,71 @@ const stage = computed(() =>
                     ? "Ya, simpan pencatatan"
                     : "Tinjau pembayaran"
               }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <div
+      v-if="editOpen"
+      class="modal-backdrop"
+      @keydown.esc="!mutation.busy.value && (editOpen = false)"
+    >
+      <section
+        v-dialog-focus
+        class="modal-panel co-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="co-edit-title"
+      >
+        <h2 id="co-edit-title">Ubah detail order</h2>
+        <p class="co-note">
+          Barang, harga, dan pembayaran tidak berubah. Perubahannya tercatat di
+          aktivitas order.
+        </p>
+        <form class="co-main" novalidate @submit.prevent="saveEdit">
+          <div class="form-grid">
+            <label
+              >Tanggal selesai<input v-model="editForm.date" type="date" /></label
+            ><label
+              >Jam (WIB)<input v-model="editForm.time" type="time"
+            /></label>
+          </div>
+          <label v-if="order?.channel === 'pickup_delivery'"
+            >Alamat antar jemput<textarea
+              v-model="editForm.address"
+              maxlength="1000"
+            />
+          </label>
+          <label
+            >Catatan<textarea v-model="editForm.notes" maxlength="1000" />
+          </label>
+          <p v-if="mutation.error.value" class="notice" role="alert">
+            {{ mutation.error.value }}
+            <button
+              v-if="conflict"
+              type="button"
+              class="text-link"
+              :disabled="mutation.busy.value"
+              @click="reloadEdit"
+            >
+              Muat isi terbaru
+            </button>
+          </p>
+          <div class="form-actions">
+            <button
+              type="button"
+              class="button secondary"
+              :disabled="mutation.busy.value"
+              @click="editOpen = false"
+            >
+              Batal</button
+            ><button
+              type="submit"
+              class="button"
+              :disabled="mutation.busy.value || !session.online"
+            >
+              {{ mutation.busy.value ? "Menyimpan…" : "Simpan perubahan" }}
             </button>
           </div>
         </form>

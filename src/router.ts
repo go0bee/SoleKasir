@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useSession } from "./stores/session";
 import { homePath } from "./lib/home-path";
+import { clearInvite, saveInvite, tokenOfHash } from "./lib/invite-link";
 const DashboardView = () => import("./features/CommerceDashboardView.vue");
 const OrdersView = () => import("./features/CommerceOrdersView.vue");
 const NewOrderView = () => import("./features/CommerceNewOrderView.vue");
@@ -31,6 +32,21 @@ const router = createRouter({
       path: "/signup",
       component: () => import("./features/SignupView.vue"),
       meta: { title: "Daftar usaha", public: true },
+    },
+    {
+      path: "/invoice/:token",
+      component: () => import("./features/PublicInvoiceView.vue"),
+      meta: { title: "Nota", public: true },
+    },
+    {
+      path: "/lacak/:token",
+      component: () => import("./features/PublicTrackView.vue"),
+      meta: { title: "Status order", public: true },
+    },
+    {
+      path: "/join",
+      component: () => import("./features/JoinView.vue"),
+      meta: { title: "Undangan kasir", public: true },
     },
     {
       path: "/pending",
@@ -126,6 +142,11 @@ const router = createRouter({
       meta: { title: "Stok", owner: true },
     },
     {
+      path: "/membership",
+      component: () => import("./features/MembershipView.vue"),
+      meta: { title: "Member & poin", owner: true },
+    },
+    {
       path: "/plan",
       component: () => import("./features/PlanView.vue"),
       meta: { title: "Langganan", owner: true },
@@ -135,7 +156,15 @@ const router = createRouter({
 });
 router.beforeEach(async (to) => {
   // The introduction is available immediately, including before auth has loaded.
-  if (to.meta.landing) return;
+  if (to.meta.landing || /^\/(invoice|lacak)\//.test(to.path)) return;
+  if (to.path === "/join") {
+    // Token dipindah dari alamat sebelum halaman dan skrip masuk dimuat.
+    if (!to.hash) return;
+    const token = tokenOfHash(to.hash);
+    if (token) saveInvite(token);
+    else clearInvite();
+    return { path: "/join", replace: true };
+  }
   const session = useSession();
   // On phones Firebase Auth loads Google scripts first. Show the form meanwhile:
   // its buttons stay disabled and App.vue redirects once the session is known.
@@ -149,7 +178,9 @@ router.beforeEach(async (to) => {
   if (to.meta.admin) return session.platformAdmin ? true : "/pending";
   if (to.meta.account) return;
   if (!session.member || session.accessState !== "active")
-    return session.platformAdmin ? "/admin/subscriptions" : "/pending";
+    return homePath(session);
+  // Sudah bisa bekerja: undangan yang tersimpan tidak dibutuhkan lagi.
+  clearInvite();
   if (to.meta.owner && !session.owner) return "/more";
 });
 router.afterEach((to) => {

@@ -6,12 +6,11 @@ import {
   savePrinterPreferences,
 } from "../data/printer";
 import type { PrinterPreferences } from "../data/printer";
-import { getSettings } from "../data/repository";
 import { dateKey } from "../domain/business";
-import { useTask } from "../components/state";
+import { useSettings, useTask } from "../components/state";
 import "../commerce-management.css";
 const saveTask = useTask(),
-  settings = getSettings();
+  settings = useSettings();
 const form = reactive<PrinterPreferences>(getPrinterPreferences()),
   preview = ref<HTMLElement>(),
   printing = ref(false);

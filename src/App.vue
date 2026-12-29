@@ -22,6 +22,7 @@ import {
   Banknote,
   Boxes,
   CalendarCheck,
+  Gift,
   Hammer,
   IdCard,
   Receipt,
@@ -29,16 +30,25 @@ import {
 import { useSession } from "./stores/session";
 import { defaultSettings, dateTime } from "./domain/business";
 import { getSettings } from "./data/repository";
-import { settingsKey, reloadSettingsKey } from "./components/state";
+import { errorText, settingsKey, reloadSettingsKey } from "./components/state";
 import { homePath } from "./lib/home-path";
 import UpdateNotice from "./components/UpdateNotice.vue";
 const session = useSession(),
   route = useRoute(),
   router = useRouter(),
   settings = ref({ ...defaultSettings });
-/** Dibaca dari perangkat; nama tokonya dari sesi. */
-function reloadSettings() {
-  settings.value = getSettings();
+const settingsError = ref("");
+/** Profil toko dari server, template pesan dari perangkat. */
+async function reloadSettings() {
+  const store = session.activeStoreId;
+  try {
+    const loaded = await getSettings();
+    if (store !== session.activeStoreId) return;
+    settings.value = loaded;
+    settingsError.value = "";
+  } catch (error) {
+    if (store === session.activeStoreId) settingsError.value = errorText(error);
+  }
 }
 provide(settingsKey, settings);
 provide(reloadSettingsKey, reloadSettings);
@@ -50,8 +60,13 @@ watch(
     session.storeName,
   ],
   () => {
-    settings.value = { ...defaultSettings };
-    if (session.member && session.accessState === "active") reloadSettings();
+    settings.value = {
+      ...defaultSettings,
+      name: session.storeName || defaultSettings.name,
+    };
+    settingsError.value = "";
+    if (session.member && session.accessState === "active")
+      void reloadSettings();
   },
   { immediate: true },
 );
@@ -99,7 +114,7 @@ watch(
       !route.meta.admin &&
       (!session.user || !session.member || session.accessState !== "active")
     )
-      void router.replace(session.user ? "/pending" : "/login");
+      void router.replace(session.user ? homePath(session) : "/login");
     if (route.meta.admin && !session.platformAdmin)
       void router.replace(session.user ? "/pending" : "/login");
   },
@@ -126,10 +141,11 @@ const manage = computed(() => [
         { to: "/reports", label: "Laporan", icon: ChartNoAxesCombined },
         { to: "/expenses", label: "Pengeluaran", icon: Receipt },
         { to: "/catalog", label: "Katalog & promosi", icon: Layers },
+        { to: "/membership", label: "Member & poin", icon: Gift },
         { to: "/stock", label: "Stok", icon: Boxes },
         { to: "/staff", label: "Karyawan", icon: IdCard },
         { to: "/payroll", label: "Gaji", icon: Banknote },
-        { to: "/locations", label: "Outlet", icon: Store },
+        { to: "/locations", label: "Outlet & drop point", icon: Store },
       ]
     : []),
   { to: "/printer", label: "Printer & nota", icon: Printer },
@@ -276,6 +292,12 @@ function active(to: string) {
       </div>
       <UpdateNotice />
       <main id="main" class="main-content">
+        <p v-if="settingsError" class="notice no-print" role="alert">
+          Profil toko belum terbaca, jadi nota belum lengkap. {{ settingsError }}
+          <button type="button" class="text-link" @click="reloadSettings">
+            Coba lagi
+          </button>
+        </p>
         <RouterView
           :key="
             route.fullPath +

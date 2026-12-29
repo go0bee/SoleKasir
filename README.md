@@ -75,18 +75,12 @@ tests/
 - Pencatatan uang dan order membawa `Idempotency-Key`, jadi mengulang setelah koneksi putus tidak mencatat dua kali.
 - Service worker hanya menyimpan aset aplikasi, tidak pernah jawaban API. Menyimpan data membutuhkan internet.
 
-## Belum tersedia di API
+## Halaman tanpa login
 
-Fitur berikut ada di versi Firestore dan dilepas dari layar sampai backend menyediakannya:
+- `/invoice/:token` menampilkan nota pelanggan dan `/lacak/:token` menampilkan tahap order. Tokennya dibuat dari detail order dan bisa diganti atau dicabut.
+- `/join#token` dipakai kasir untuk menerima undangan. Token berada di bagian `#` supaya tidak terkirim ke server web, lalu langsung dipindah dari alamat.
 
-- akun kasir: undangan dan mengaktifkan/mematikan akses
-- link invoice publik dan link status untuk pelanggan
-- member dan poin
-- drop point, antar-jemput, dan ongkir pada order
-- mengubah estimasi atau catatan setelah order tersimpan
-- harga manual per barang dan mengubah nama toko
-
-Pengaturan toko (alamat, telepon, jam, ketentuan, template WhatsApp) dan pengaturan printer disimpan per perangkat.
+Profil toko (nama, alamat, telepon, jam, ketentuan) disimpan di backend. Template WhatsApp dan pengaturan printer disimpan per perangkat.
 
 ## Deployment
 

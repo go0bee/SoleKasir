@@ -2,6 +2,7 @@
 import { Timestamp } from "../lib/time";
 import type {
   CatalogEntry,
+  Channel,
   ExpenseCategory,
   Location,
   OrderLine,
@@ -15,9 +16,13 @@ import type {
   Shift,
 } from "../domain/commerce";
 import type {
+  CustomerMembership,
   Employee,
+  MemberPlan,
   Payroll,
   PayrollSummary,
+  PointBalance,
+  PointRules,
   Salary,
   StaffRole,
   StockItem,
@@ -25,6 +30,9 @@ import type {
   Work,
 } from "../domain/backoffice";
 import type { Customer } from "../domain/types";
+import type { OrderLink } from "../domain/order-links";
+import type { StaffInvite, StaffMember } from "../domain/staff-access";
+import { dateTime, rupiah } from "../domain/business";
 
 const invert = <A extends string, B extends string>(map: Record<A, B>) =>
   Object.fromEntries(
@@ -188,15 +196,21 @@ export interface ApiOrder {
   cost_total?: number;
   notes: string;
   due_at: string | null;
+  channel: Channel;
+  drop_point_name: string;
+  delivery_address: string;
+  delivery_fee: number;
+  version: number;
   created_at: string;
   updated_at: string;
   items?: {
-    catalog_item_id: string;
+    catalog_item_id: string | null;
     kind: OrderLine["kind"];
     name: string;
     services: { id: string; name: string }[] | null;
     quantity: number;
     unit_price: number;
+    catalog_price: number;
     notes: string;
   }[];
 }
@@ -215,10 +229,15 @@ export const toOrder = (row: ApiOrder): PosOrder => ({
     serviceIds: (item.services || []).map((service) => service.id),
     serviceNames: (item.services || []).map((service) => service.name),
     unitPrice: item.unit_price,
+    catalogPrice: item.catalog_price,
     notes: item.notes,
   })),
   outletId: row.outlet_id,
   outletName: row.outlet_name,
+  channel: row.channel,
+  dropPointName: row.drop_point_name || "",
+  deliveryAddress: row.delivery_address || "",
+  deliveryFee: row.delivery_fee || 0,
   dueAt: timeOrNull(row.due_at),
   status:
     row.status === "done" || row.status === "collected" ? "done" : "processing",
@@ -237,6 +256,7 @@ export const toOrder = (row: ApiOrder): PosOrder => ({
   paid: row.paid_amount,
   balance: row.balance_amount,
   notes: row.notes,
+  version: row.version,
   createdAt: time(row.created_at),
   updatedAt: time(row.updated_at),
 });
@@ -354,6 +374,7 @@ export interface ApiReport {
   };
   days: { date: string; order_count: number; total_amount: number }[] | null;
   items: { name: string; quantity: number }[] | null;
+  channels: { channel: Channel; order_count: number }[] | null;
   methods: { method: ApiMethod; net: number }[] | null;
   expense_categories: { category: ApiCategory; amount: number }[] | null;
 }
@@ -381,6 +402,10 @@ export const toReport = (row: ApiReport): PosReport => ({
     value: day.total_amount,
     count: day.order_count,
   })),
+  channels: (row.channels || []).map((entry) => ({
+    channel: entry.channel,
+    count: entry.order_count,
+  })),
   popular: (row.items || []).map((item) => ({
     name: item.name,
     count: item.quantity,
@@ -403,6 +428,17 @@ export interface ApiAuditEntry {
   action: string;
   reason: string;
   created_at: string;
+  metadata?: {
+    changed?: string[];
+    before?: { due_at: string | null; notes: string };
+    after?: { due_at: string | null; notes: string };
+    changed_prices?: {
+      name: string;
+      catalog_price: number;
+      unit_price: number;
+    }[];
+    link?: string;
+  } | null;
 }
 const orderActions: Record<string, [PosEvent["kind"], string]> = {
   "order.create": ["create", "Order dibuat"],
@@ -412,7 +448,33 @@ const orderActions: Record<string, [PosEvent["kind"], string]> = {
   "order.cancel": ["cancel", "Order dibatalkan"],
   "order.assign_work": ["work", "Petugas dipilih"],
   "order.finish_work": ["work", "Pekerjaan selesai"],
+  "order.edit": ["edit", "Detail order diubah"],
+  "order.share": ["link", "Link pelanggan dibuat"],
+  "order.unshare": ["link", "Link pelanggan dicabut"],
 };
+/** Hanya isian yang berubah; alamat dicatat server tanpa isinya. */
+function eventChanges(meta: ApiAuditEntry["metadata"]) {
+  if (!meta) return [];
+  const lines = (meta.changed_prices || []).map(
+    (item) =>
+      `${item.name}: harga ${rupiah(item.catalog_price)} menjadi ${rupiah(item.unit_price)}`,
+  );
+  const { before, after } = meta,
+    due = (value: string | null | undefined) =>
+      value ? dateTime(time(value)) : "belum ditentukan";
+  for (const field of Array.isArray(meta.changed) ? meta.changed : [])
+    if (field === "due_at")
+      lines.push(`Estimasi: ${due(before?.due_at)} menjadi ${due(after?.due_at)}`);
+    else if (field === "notes")
+      lines.push(
+        `Catatan: ${before?.notes || "kosong"} menjadi ${after?.notes || "kosong"}`,
+      );
+    else if (field === "delivery_address")
+      lines.push("Alamat antar jemput diganti");
+  if (meta.link)
+    lines.push(meta.link === "receipt" ? "Link nota" : "Link status");
+  return lines;
+}
 export const toEvent = (row: ApiAuditEntry): PosEvent => {
   const [kind, label] = orderActions[row.action] || ["status", row.action];
   return {
@@ -420,6 +482,7 @@ export const toEvent = (row: ApiAuditEntry): PosEvent => {
     kind,
     label,
     reason: row.reason,
+    changes: eventChanges(row.metadata),
     actor: row.actor.name,
     createdAt: time(row.created_at),
   };
@@ -561,4 +624,111 @@ export const toStockMove = (row: ApiStockMovement): StockMove => ({
   reason: row.reason,
   orderId: row.order_id || "",
   createdAt: time(row.created_at),
+});
+
+export interface ApiMemberPlan {
+  id: string;
+  name: string;
+  price: number;
+  days: number;
+  kind: MemberPlan["kind"];
+  value: number;
+  is_active: boolean;
+}
+export const toMemberPlan = (row: ApiMemberPlan): MemberPlan => ({
+  id: row.id,
+  name: row.name,
+  price: row.price,
+  days: row.days,
+  kind: row.kind,
+  value: row.value,
+  active: row.is_active,
+});
+export interface ApiMembership {
+  customer_id: string;
+  customer_name: string;
+  plan_name: string;
+  kind: MemberPlan["kind"];
+  value: number;
+  starts_at: string;
+  ends_at: string;
+  is_active: boolean;
+}
+export const toMembership = (row: ApiMembership): CustomerMembership => ({
+  customerId: row.customer_id,
+  customerName: row.customer_name,
+  planName: row.plan_name,
+  kind: row.kind,
+  value: row.value,
+  startsAt: time(row.starts_at),
+  endsAt: time(row.ends_at),
+  active: row.is_active,
+});
+export interface ApiPoints {
+  customer_id: string;
+  customer_name: string;
+  balance: number;
+  earned: number;
+  redeemed: number;
+}
+export const toPoints = (row: ApiPoints): PointBalance => ({
+  customerId: row.customer_id,
+  customerName: row.customer_name,
+  balance: row.balance,
+  earned: row.earned,
+  redeemed: row.redeemed,
+});
+export interface ApiPointRules {
+  is_active: boolean;
+  spend: number;
+  value: number;
+}
+export const toPointRules = (row: ApiPointRules): PointRules => ({
+  active: row.is_active,
+  spend: row.spend,
+  value: row.value,
+});
+
+export interface ApiOrderLink {
+  kind: OrderLink["kind"];
+  token: string;
+  expires_at: string;
+}
+export const toOrderLink = (row: ApiOrderLink): OrderLink => ({
+  kind: row.kind,
+  token: row.token,
+  expiresAt: time(row.expires_at),
+});
+
+export interface ApiInvite {
+  id: string;
+  name: string;
+  status: StaffInvite["status"];
+  expires_at: string;
+  user_id: string | null;
+  claimed_at: string | null;
+}
+export const toInvite = (row: ApiInvite): StaffInvite => ({
+  id: row.id,
+  name: row.name,
+  status: row.status,
+  expiresAt: time(row.expires_at),
+  userId: row.user_id || "",
+  claimedAt: timeOrNull(row.claimed_at),
+});
+export interface ApiMember {
+  user_id: string;
+  name: string;
+  role: "owner" | "cashier" | "staff";
+  state: StaffMember["state"];
+  contact: string;
+  contact_verified: boolean;
+}
+export const toMember = (row: ApiMember): StaffMember => ({
+  id: row.user_id,
+  name: row.name,
+  role: row.role === "owner" ? "owner" : "kasir",
+  state: row.state,
+  contact: row.contact === "-" ? "" : row.contact,
+  verified: row.contact_verified,
 });

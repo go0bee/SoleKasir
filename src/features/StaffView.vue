@@ -9,6 +9,7 @@ import type { Employee, Salary, StaffRole } from "../domain/backoffice";
 import { rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
+import StaffAccess from "../components/StaffAccess.vue";
 import AsyncState from "../components/AsyncState.vue";
 import "../commerce-management.css";
 import "../backoffice.css";
@@ -191,6 +192,7 @@ onMounted(load);
         </div>
       </form>
     </section>
+    <StaffAccess :employees="rows" />
     <section class="panel">
       <div class="bo-tools">
         <input
@@ -271,8 +273,8 @@ onMounted(load);
     </section>
     <p class="cm-note">
       <Info :size="16" /><span
-        >Daftar karyawan dipakai untuk pembagian kerja dan gaji. Akun masuk
-        untuk kasir belum bisa diundang dari aplikasi. Gaji hanya terlihat oleh
+        >Daftar karyawan dipakai untuk pembagian kerja dan gaji. Untuk membuka
+        kasir, karyawan perlu diundang di Akses masuk. Gaji hanya terlihat oleh
         pemilik toko.</span
       >
     </p>

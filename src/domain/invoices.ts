@@ -8,11 +8,23 @@ export interface InvoiceSnapshot {
   date: Timestamp;
   dueAt: Timestamp | null;
   outletName: string;
+  /** Cara barang datang dan kembali. */
+  channel: string;
+  dropPointName: string;
+  deliveryAddress: string;
+  deliveryFee: number;
   notes: string;
   customerName: string;
-  items: { description: string; serviceName: string; price: number }[];
+  items: {
+    description: string;
+    serviceName: string;
+    quantity: number;
+    unitPrice: number;
+    price: number;
+  }[];
   subtotal: number;
   discount: number;
+  discountLabel: string;
   total: number;
   paid: number;
   balance: number;

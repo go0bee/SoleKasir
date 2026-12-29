@@ -1,3 +1,4 @@
+import type { DiscountInput } from "./commerce";
 import type { Timestamp } from "../lib/time";
 
 /* Karyawan dan pembagian kerja */
@@ -111,6 +112,76 @@ export interface RecipeItem {
 export type Recipes = Record<string, RecipeItem[]>;
 export const isLow = (item: StockItem) =>
   item.active && item.quantity <= item.minimum;
+
+/* Member dan poin pelanggan */
+export interface MemberPlan {
+  id: string;
+  name: string;
+  days: number;
+  price: number;
+  kind: "fixed" | "percent";
+  value: number;
+  active: boolean;
+}
+export interface CustomerMembership {
+  customerId: string;
+  customerName: string;
+  planName: string;
+  kind: "fixed" | "percent";
+  value: number;
+  startsAt: Timestamp;
+  endsAt: Timestamp;
+  active: boolean;
+}
+export interface PointRules {
+  active: boolean;
+  /** Belanja (rupiah) untuk satu poin. */
+  spend: number;
+  /** Nilai satu poin (rupiah) saat ditukar. */
+  value: number;
+}
+export interface PointBalance {
+  customerId: string;
+  customerName: string;
+  balance: number;
+  earned: number;
+  redeemed: number;
+}
+export interface Loyalty {
+  member: CustomerMembership | null;
+  points: PointBalance;
+  rules: PointRules;
+}
+/** Potongan nominal tidak pernah melebihi belanja; server menghitungnya sama. */
+export const memberDiscount = (
+  member: CustomerMembership,
+  subtotal: number,
+): DiscountInput => ({
+  kind: member.kind,
+  value:
+    member.kind === "fixed" ? Math.min(member.value, subtotal) : member.value,
+  label: member.planName,
+  promotionId: "",
+  member: true,
+});
+export const pointsUsable = (
+  balance: number,
+  subtotal: number,
+  rules: PointRules,
+) =>
+  rules.active
+    ? Math.max(0, Math.min(balance, Math.floor(subtotal / rules.value)))
+    : 0;
+export const pointDiscount = (
+  points: number,
+  rules: PointRules,
+): DiscountInput => ({
+  kind: "fixed",
+  value: points * rules.value,
+  label: `Tukar ${points} poin`,
+  promotionId: "",
+  points,
+});
 
 /* Pemantauan order */
 /** Barang yang belum diambil selama ini perlu dilihat lagi. */

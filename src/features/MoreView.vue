@@ -19,6 +19,7 @@ import {
   Banknote,
   Boxes,
   CalendarCheck,
+  Gift,
   Hammer,
   IdCard,
   Receipt,
@@ -80,6 +81,13 @@ async function logout() {
             ><small>Catat dan telusuri uang keluar</small></span
           ><ChevronRight :size="20"
         /></RouterLink>
+        <RouterLink to="/membership"
+          ><span class="menu-icon"><Gift :size="22" /></span
+          ><span
+            ><strong>Member & poin</strong
+            ><small>Paket member dan poin pelanggan</small></span
+          ><ChevronRight :size="20"
+        /></RouterLink>
         <RouterLink to="/stock"
           ><span class="menu-icon"><Boxes :size="22" /></span
           ><span
@@ -91,7 +99,7 @@ async function logout() {
           ><span class="menu-icon"><IdCard :size="22" /></span
           ><span
             ><strong>Karyawan</strong
-            ><small>Peran, penempatan, dan komponen gaji</small></span
+            ><small>Akses masuk kasir, penempatan, dan gaji</small></span
           ><ChevronRight :size="20"
         /></RouterLink>
         <RouterLink to="/payroll"
@@ -141,8 +149,8 @@ async function logout() {
         </div>
         <p>{{ session.user?.email || session.user?.phoneNumber }}</p>
         <p class="field-help">
-          Akun pemilik usaha memerlukan persetujuan pengelola SoleKasir. Akun
-          kasir belum bisa ditambahkan dari aplikasi.
+          Akun pemilik usaha memerlukan persetujuan pengelola SoleKasir. Akses
+          kasir dibuka pemilik toko lewat menu Karyawan.
         </p>
         <p v-if="session.subscription?.expiresAt" class="notice compact">
           Langganan aktif hingga

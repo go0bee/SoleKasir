@@ -55,14 +55,23 @@ export interface Promotion {
   endsOn: string;
   active: boolean;
 }
+export const channelLabels = {
+  outlet: "Datang ke outlet",
+  pickup_delivery: "Antar jemput",
+  drop_point: "Drop point",
+};
+export type Channel = keyof typeof channelLabels;
 export interface OrderLine {
   id: string;
-  kind: CatalogEntry["kind"];
+  /** `membership` adalah penjualan paket member. */
+  kind: CatalogEntry["kind"] | "membership";
   name: string;
   quantity: number;
   serviceIds: string[];
   serviceNames: string[];
   unitPrice: number;
+  /** Harga katalog saat order dibuat; berbeda bila harganya diubah kasir. */
+  catalogPrice?: number;
   notes: string;
 }
 export const maxOrderLines = 20;
@@ -71,6 +80,9 @@ export interface DiscountInput {
   value: number;
   label: string;
   promotionId: string;
+  /** Potongan dari hak pelanggan; besarnya ditentukan server. */
+  member?: boolean;
+  points?: number;
 }
 export const emptyDiscount = (): DiscountInput => ({
   kind: "fixed",
@@ -88,6 +100,10 @@ export interface PosOrder {
   lines: OrderLine[];
   outletId: string;
   outletName: string;
+  channel: Channel;
+  dropPointName: string;
+  deliveryAddress: string;
+  deliveryFee: number;
   dueAt: Timestamp | null;
   status: "processing" | "done";
   collected: boolean;
@@ -100,6 +116,8 @@ export interface PosOrder {
   paid: number;
   balance: number;
   notes: string;
+  /** Naik tiap kali order berubah; dikirim balik saat mengubah order. */
+  version: number;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -125,9 +143,13 @@ export interface PosEvent {
     | "collect"
     | "cancel"
     | "work"
+    | "edit"
+    | "link"
     | PosPayment["kind"];
   label: string;
   reason: string;
+  /** Isi yang berubah, satu kalimat per baris. */
+  changes: string[];
   actor: string;
   createdAt: Timestamp;
 }
@@ -176,11 +198,19 @@ export interface Shift {
 export interface PosOrderInput {
   customerId: string;
   outletId: string;
-  dueAt: Timestamp;
+  channel: Channel;
+  dropPointId: string;
+  deliveryAddress: string;
+  deliveryFee: number;
+  dueAt: Timestamp | null;
   discountInput: DiscountInput;
   notes: string;
   items: {
     catalogId: string;
+    /** Diisi untuk menjual paket member, sebagai ganti `catalogId`. */
+    planId?: string;
+    /** Hanya diisi bila berbeda dari harga katalog. */
+    unitPrice?: number;
     quantity: number;
     notes: string;
     /** ID karyawan, kosong bila belum dipilih. */
@@ -207,6 +237,11 @@ export interface PosOrderFilters {
   overdue?: boolean;
   customerId?: string;
 }
+/** Yang masih boleh diubah setelah order tersimpan. */
+export type PosOrderEdit = Pick<
+  PosOrder,
+  "dueAt" | "notes" | "deliveryAddress"
+>;
 /** Angka laporan dihitung server dalam satu waktu yang sama. */
 export interface PosReport {
   orderCount: number;
@@ -229,6 +264,7 @@ export interface PosReport {
   balance: number;
   /** Hanya hari yang ada ordernya. */
   daily: { date: string; value: number; count: number }[];
+  channels: { channel: Channel; count: number }[];
   popular: { name: string; count: number }[];
   methods: { method: PosMethod; amount: number }[];
   /** Pengeluaran per kategori, terbesar dulu. */
@@ -248,6 +284,7 @@ export function posMessage(
   >,
   settings: Settings,
   kind: "received" | "ready",
+  link = "",
 ) {
   const values: Record<string, string> = {
     nama: order.customerName,
@@ -256,15 +293,15 @@ export function posMessage(
     total: rupiah(order.total),
     sisa: rupiah(order.balance),
     toko: settings.name,
+    link,
   };
   return (
     (kind === "ready" ? settings.readyTemplate : settings.receivedTemplate)
       .split("\n")
-      // Template lama bisa memuat link status, yang belum tersedia lewat API.
-      .filter((line) => !line.includes("{link}"))
+      .filter((line) => link || !line.includes("{link}"))
       .join("\n")
       .replace(
-        /\{(nama|order|estimasi|total|sisa|toko)\}/g,
+        /\{(nama|order|estimasi|total|sisa|toko|link)\}/g,
         (_, key: string) => values[key]!,
       )
   );
@@ -282,7 +319,7 @@ export function validateLine(line: OrderLine) {
     line.name.length > 160 ||
     !line.id ||
     line.id.length > 80 ||
-    !["service", "bundle", "product"].includes(line.kind) ||
+    !["service", "bundle", "product", "membership"].includes(line.kind) ||
     !Number.isInteger(line.quantity) ||
     line.quantity < 1 ||
     line.quantity > 999 ||
@@ -301,6 +338,7 @@ export function validateLine(line: OrderLine) {
 export function calculatePosTotals(
   lines: OrderLine[],
   discount: DiscountInput = emptyDiscount(),
+  deliveryFee = 0,
 ) {
   if (
     !lines.length ||
@@ -310,6 +348,7 @@ export function calculatePosTotals(
     throw new Error("Order harus berisi 1 sampai 20 item dengan ID unik.");
   lines.forEach(validateLine);
   posMoney(discount.value);
+  posMoney(deliveryFee, "Ongkos antar jemput");
   if (
     !["fixed", "percent"].includes(discount.kind) ||
     (discount.kind === "percent" && discount.value > 100) ||
@@ -329,7 +368,7 @@ export function calculatePosTotals(
   return {
     subtotal,
     discount: discountAmount,
-    total: posMoney(subtotal - discountAmount, "Total"),
+    total: posMoney(subtotal - discountAmount + deliveryFee, "Total"),
   };
 }
 export const posTotals = calculatePosTotals;

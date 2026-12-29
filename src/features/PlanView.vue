@@ -17,9 +17,10 @@ const day = computed(() =>
 );
 const features = [
   "Kasir dan nota digital",
-  "Beberapa outlet",
+  "Outlet dan drop point",
   "Shift dan uang laci",
   "Katalog, paket, dan promo",
+  "Member dan poin pelanggan",
   "Stok bahan dan produk",
   "Karyawan, komisi, dan gaji",
   "Laporan dan ekspor CSV",

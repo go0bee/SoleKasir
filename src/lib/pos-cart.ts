@@ -5,13 +5,19 @@ import type {
   PosOrderInput,
 } from "../domain/commerce";
 
-/** Keranjang di layar kasir. Harga akhir dihitung server dari katalog. */
-export type DraftLine = OrderLine & { catalogId: string; workerId: string };
+/** Keranjang di layar kasir. Harga katalog dihitung server, kecuali diubah kasir. */
+export type DraftLine = OrderLine & {
+  kind: CatalogEntry["kind"];
+  catalogId: string;
+  workerId: string;
+  /** Harga per unit diisi kasir, bukan dari katalog. */
+  manualPrice?: boolean;
+};
 export const maxQuantity = 999;
 
 export function emptyLine(
   id: string,
-  kind: OrderLine["kind"] = "service",
+  kind: DraftLine["kind"] = "service",
 ): DraftLine {
   return {
     id,
@@ -27,7 +33,7 @@ export function emptyLine(
   };
 }
 
-/** Nama layanan dan harga mengikuti layanan yang dicentang. */
+/** Nama layanan dan harga mengikuti layanan yang dicentang; harga manual ikut diganti. */
 export function applyServices(
   line: DraftLine,
   serviceIds: string[],
@@ -41,6 +47,7 @@ export function applyServices(
     serviceIds: selected.map((entry) => entry.id),
     serviceNames: selected.map((entry) => entry.name),
     unitPrice: selected.reduce((sum, entry) => sum + entry.price, 0),
+    manualPrice: false,
   };
 }
 
@@ -67,7 +74,7 @@ export function lineFromEntry(
   };
 }
 
-/** Produk yang sama menambah jumlah, kecuali sudah diberi catatan. */
+/** Produk yang sama menambah jumlah, kecuali harga atau catatannya sudah diubah. */
 export function addProduct(
   lines: DraftLine[],
   entry: CatalogEntry,
@@ -78,6 +85,7 @@ export function addProduct(
       line.kind === "product" &&
       line.catalogId === entry.id &&
       !line.notes &&
+      !line.manualPrice &&
       line.quantity < maxQuantity,
   );
   if (same)
@@ -121,45 +129,83 @@ export const orderLineCount = (lines: DraftLine[]) =>
 export const fitsOrder = (lines: DraftLine[]) =>
   orderLineCount(lines) <= maxOrderLines;
 
+/** Harga satu barang dibagi ke layanannya sebanding harga katalog, tanpa sisa rupiah. */
+export function splitPrice(total: number, prices: number[]): number[] {
+  const sum = prices.reduce((a, b) => a + b, 0);
+  let before = 0,
+    given = 0;
+  return prices.map((price, index) => {
+    before += sum ? price : 1;
+    const until =
+      index === prices.length - 1
+        ? total
+        : Math.floor((total * before) / (sum || prices.length));
+    const part = until - given;
+    given = until;
+    return part;
+  });
+}
 /** Baris yang dikirim ke server; nama barang pelanggan ikut di catatannya. */
-export function orderItems(lines: DraftLine[]): PosOrderInput["items"] {
+export function orderItems(
+  lines: DraftLine[],
+  catalog: CatalogEntry[],
+): PosOrderInput["items"] {
   return lines.flatMap((line) => {
     const name = line.kind === "product" ? "" : line.name.trim(),
       notes = [name, line.notes.trim()].filter(Boolean).join(" · ");
     if (notes.length > 1000)
       throw new Error(`Catatan ${line.name} terlalu panjang.`);
-    return (line.kind === "service" ? line.serviceIds : [line.catalogId]).map(
-      (catalogId) => ({
+    const ids = line.kind === "service" ? line.serviceIds : [line.catalogId];
+    const prices = line.manualPrice
+      ? splitPrice(
+          line.unitPrice,
+          ids.map((id) => catalog.find((entry) => entry.id === id)?.price || 0),
+        )
+      : [];
+    return ids.map((catalogId, index) => ({
         catalogId,
+        ...(line.manualPrice ? { unitPrice: prices[index] } : {}),
         quantity: line.quantity,
         notes,
         workerId: line.workerId,
-      }),
-    );
+    }));
   });
 }
 
-/** Draf lama mengikuti katalog terbaru; isi yang sudah tidak dijual dilepas. */
+/** Draf lama mengikuti katalog terbaru, kecuali harga manualnya; yang tidak dijual lagi dilepas. */
 export function refreshLines(
   lines: DraftLine[],
   catalog: CatalogEntry[],
 ): DraftLine[] {
   const active = catalog.filter((entry) => entry.active);
+  const priced = (next: DraftLine, line: DraftLine): DraftLine =>
+    line.manualPrice
+      ? { ...next, unitPrice: line.unitPrice, manualPrice: true }
+      : next;
   return lines.flatMap((line) => {
     if (line.kind === "service") {
       const next = applyServices(line, line.serviceIds, active);
-      return next.serviceIds.length ? [next] : [];
+      if (!next.serviceIds.length) return [];
+      // Harga manual berlaku untuk seluruh layanannya, jadi lepas bila isinya berubah.
+      return [
+        next.serviceIds.length === line.serviceIds.length
+          ? priced(next, line)
+          : next,
+      ];
     }
     const entry = active.find((item) => item.id === line.catalogId);
     if (!entry) return [];
     return [
-      {
-        ...lineFromEntry(line.id, entry, catalog),
-        name: line.kind === "product" ? entry.name : line.name,
-        quantity: line.quantity,
-        notes: line.notes,
-        workerId: line.workerId,
-      },
+      priced(
+        {
+          ...lineFromEntry(line.id, entry, catalog),
+          name: line.kind === "product" ? entry.name : line.name,
+          quantity: line.quantity,
+          notes: line.notes,
+          workerId: line.workerId,
+        },
+        line,
+      ),
     ];
   });
 }

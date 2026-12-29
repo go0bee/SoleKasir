@@ -116,7 +116,7 @@ function exportOrders() {
 }
 const printPicked = () =>
   printTask.run(async () => {
-    settings.value = getSettings();
+    settings.value = await getSettings();
     printer.value = getPrinterPreferences();
     // Daftar tidak memuat isi barang, jadi tiap nota dibaca utuh dulu.
     const orders: PosOrder[] = [];

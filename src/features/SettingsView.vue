@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { ref, inject } from "vue";
+import { ref, inject, onMounted } from "vue";
 import { Save, Store, MessageCircle, ClipboardList } from "lucide-vue-next";
 import { getSettings, saveSettings } from "../data/repository";
-import { settingsLimits } from "../domain/business";
+import { defaultSettings, settingsLimits } from "../domain/business";
+import { useSession } from "../stores/session";
 import { useTask, reloadSettingsKey } from "../components/state";
-const form = ref(getSettings()),
+import AsyncState from "../components/AsyncState.vue";
+const session = useSession(),
+  form = ref({ ...defaultSettings }),
+  loadTask = useTask(),
   saveTask = useTask(),
   reload = inject(reloadSettingsKey);
+const load = () =>
+  loadTask.run(async () => {
+    form.value = await getSettings();
+  });
 async function save() {
-  const result = await saveTask.run(async () => {
-    saveSettings({ ...form.value });
-    return true;
-  }, "Pengaturan tersimpan di perangkat ini.");
-  if (!result) return;
-  form.value = getSettings();
-  reload?.();
+  const saved = await saveTask.run(
+    () => saveSettings(form.value),
+    "Pengaturan tersimpan.",
+  );
+  if (!saved) return;
+  form.value = saved;
+  await reload?.();
 }
+onMounted(load);
 </script>
 <template>
   <section class="page-heading">
@@ -24,29 +33,31 @@ async function save() {
       <p>Identitas, ketentuan, dan pesan untuk pelanggan.</p>
     </div>
   </section>
-  <p class="notice">
-    Nama toko dibaca dari akun usaha Anda. Isian lain disimpan di perangkat ini
-    saja, jadi isi juga di perangkat kasir lainnya.
-  </p>
-  <form class="settings-form" @submit.prevent="save">
+  <AsyncState
+    :loading="loadTask.busy.value"
+    :error="loadTask.error.value"
+    @retry="load"
+    ><form class="settings-form" @submit.prevent="save">
       <section class="panel form-panel">
         <div class="step-heading">
           <Store :size="24" />
           <div>
             <h2>Identitas toko</h2>
-            <p>Tampil pada nota dan pesan WhatsApp.</p>
+            <p>Tampil pada nota di semua perangkat kasir dan link pelanggan.</p>
           </div>
         </div>
         <div class="form-grid">
           <label
             >Nama toko<input
-              :value="form.name"
-              readonly /></label
+              v-model="form.name"
+              :maxlength="settingsLimits.name[0]"
+              required /></label
           ><label
             >WhatsApp toko<input
               v-model="form.phone"
               required
               inputmode="tel"
+              :maxlength="settingsLimits.phone[0]"
               placeholder="081234567890" /></label
           ><label class="span-2"
             >Alamat<textarea
@@ -75,7 +86,7 @@ async function save() {
             v-model="form.terms"
             rows="5"
             :maxlength="settingsLimits.terms[0]"
-            required
+            placeholder="Misalnya: periksa kondisi barang saat pengambilan dan simpan nota sebagai bukti."
           />
         </label>
       </section>
@@ -86,14 +97,14 @@ async function save() {
             <h2>Template WhatsApp</h2>
             <p>
               Dipakai tombol Kabari di detail order. Anda periksa dulu, lalu
-              kirim sendiri.
+              kirim sendiri. Template disimpan di perangkat ini saja.
             </p>
           </div>
         </div>
         <div class="template-help">
           Gunakan variabel: <code>{nama}</code> <code>{order}</code>
           <code>{estimasi}</code> <code>{total}</code> <code>{sisa}</code>
-          <code>{toko}</code>
+          <code>{toko}</code> <code>{link}</code> (link status order)
         </div>
         <label
           >Pesan order diterima<textarea
@@ -120,12 +131,13 @@ async function save() {
       <div class="form-actions">
         <button
           class="button"
-          :disabled="saveTask.busy.value"
+          :disabled="saveTask.busy.value || !session.online"
         >
           <Save :size="18" />{{
             saveTask.busy.value ? "Menyimpan…" : "Simpan pengaturan"
           }}
         </button>
       </div>
-  </form>
+  </form></AsyncState
+  >
 </template>

@@ -11,6 +11,7 @@ import {
   toExpense,
   toLocation,
   toOrder,
+  toOrderLink,
   toPayment,
   toPromotion,
   toReport,
@@ -21,6 +22,7 @@ import type {
   ApiCatalogItem,
   ApiExpense,
   ApiOrder,
+  ApiOrderLink,
   ApiOutlet,
   ApiPayment,
   ApiPromotion,
@@ -34,13 +36,16 @@ import {
   posMoney,
   validatePromotion,
 } from "../domain/commerce";
+import type { OrderLink } from "../domain/order-links";
 import type {
   CatalogEntry,
+  DiscountInput,
   ExpenseCategory,
   Location,
   PosEvent,
   PosMethod,
   PosOrder,
+  PosOrderEdit,
   PosOrderFilters,
   PosOrderInput,
   PosPaymentInput,
@@ -130,6 +135,21 @@ const paymentBody = (
   method: methodCodes[input.method],
   ...(input.method === "tunai" ? { tendered: input.tendered } : {}),
 });
+/** Server menerima tepat satu jenis potongan. */
+const discountBody = (discount: DiscountInput) =>
+  discount.promotionId
+    ? { promotion_id: discount.promotionId }
+    : discount.member
+      ? { membership: true }
+      : discount.points
+        ? { points: discount.points }
+        : discount.value
+          ? {
+              kind: discount.kind,
+              value: discount.value,
+              label: discount.label,
+            }
+          : null;
 /**
  * Order, pembayaran awal, dan petugas adalah permintaan terpisah. Sesudah order
  * tersimpan, kegagalan berikutnya menjadi peringatan supaya order tidak dibuat ulang.
@@ -138,25 +158,29 @@ export async function createPosOrder(input: PosOrderInput, operationId: string) 
   guard();
   if (!input.items.length || input.items.length > maxOrderLines)
     throw new Error(`Order harus berisi 1 sampai ${maxOrderLines} baris.`);
-  const { discountInput: discount } = input;
   const order = await postOnce<ApiOrder>(
     "/orders",
     {
       customer_id: input.customerId,
       outlet_id: input.outletId,
       notes: input.notes,
-      due_at: input.dueAt.toDate().toISOString(),
-      discount: discount.promotionId
-        ? { promotion_id: discount.promotionId }
-        : discount.value
-          ? {
-              kind: discount.kind,
-              value: discount.value,
-              label: discount.label,
-            }
-          : null,
+      due_at: input.dueAt?.toJSON() ?? null,
+      channel: input.channel,
+      ...(input.channel === "drop_point"
+        ? { drop_point_id: input.dropPointId }
+        : {}),
+      ...(input.channel === "pickup_delivery"
+        ? {
+            delivery_address: input.deliveryAddress,
+            delivery_fee: input.deliveryFee,
+          }
+        : {}),
+      discount: discountBody(input.discountInput),
       items: input.items.map((item) => ({
-        catalog_item_id: item.catalogId,
+        ...(item.planId
+          ? { member_plan_id: item.planId }
+          : { catalog_item_id: item.catalogId }),
+        ...(item.unitPrice === undefined ? {} : { unit_price: item.unitPrice }),
         quantity: item.quantity,
         notes: item.notes,
       })),
@@ -282,6 +306,20 @@ export async function listWaitingOrders(days: number, outletId?: string) {
     created_to: new Date(Date.now() - days * 86400000).toISOString(),
   });
 }
+/** Isi yang tidak dikirim dikosongkan server, jadi ketiganya selalu ikut. */
+export async function editPosOrder(
+  id: string,
+  edit: PosOrderEdit,
+  version: number,
+) {
+  guard();
+  await api.put(`/orders/${id}/details`, {
+    version,
+    due_at: edit.dueAt?.toJSON() ?? null,
+    notes: edit.notes.trim(),
+    delivery_address: edit.deliveryAddress.trim(),
+  });
+}
 export async function setPosStatus(
   id: string,
   status: PosOrder["status"],
@@ -300,6 +338,25 @@ export async function cancelPosOrder(id: string, reason: string) {
   guard(true);
   if (!reason.trim()) throw new Error("Isi alasan pembatalan.");
   await api.post(`/orders/${id}/cancel`, { reason: reason.trim() });
+}
+
+/* Link untuk pelanggan */
+export async function listOrderLinks(id: string) {
+  guard();
+  return (await api.get<ApiOrderLink[] | null>(`/orders/${id}/links`) || []).map(
+    toOrderLink,
+  );
+}
+/** Link nota diperpanjang tiap kali dibagikan; link status dipakai sampai kedaluwarsa. */
+export async function shareOrderLink(id: string, kind: OrderLink["kind"]) {
+  guard();
+  return toOrderLink(
+    await api.post<ApiOrderLink>(`/orders/${id}/links/${kind}`),
+  );
+}
+export async function revokeOrderLink(id: string, kind: OrderLink["kind"]) {
+  guard();
+  await api.post(`/orders/${id}/links/${kind}/revoke`);
 }
 
 /* Pembayaran */

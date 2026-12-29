@@ -47,6 +47,12 @@ describe("klien API", () => {
     const { api } = setup(new Response("<!doctype html>", { status: 200 }));
     await expect(api.get("/x")).rejects.toMatchObject({ code: "API_UNREACHABLE" });
   });
+  it("halaman pelanggan dibaca tanpa token dan tanpa toko", async () => {
+    const { api, token, headers } = setup(reply({ data: { status: "done" } }));
+    expect(await api.open("/public/tracking/x")).toEqual({ status: "done" });
+    expect(token).not.toHaveBeenCalled();
+    expect(Object.keys(headers(0))).toEqual(["Accept"]);
+  });
   it("memberi tahu saat langganan toko tidak aktif", async () => {
     const { api, closed } = setup(refused("SUBSCRIPTION_INACTIVE", 403));
     await expect(api.get("/x")).rejects.toBeInstanceOf(ApiError);

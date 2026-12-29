@@ -4,13 +4,13 @@ Alur operasional baru memakai istilah barang/item, layanan, bundling, dan produk
 
 ## Mulai menggunakan
 
-1. Buka **Lainnya → Outlet & drop point**, buat minimal satu outlet aktif. Drop point bisa didaftarkan, tetapi belum bisa dipilih pada order.
+1. Buka **Lainnya → Outlet & drop point**, buat minimal satu outlet aktif. Tambahkan drop point bila ada; drop point dipilih saat membuat order.
 2. Buka **Katalog & promosi**. Tambahkan layanan beserta kategori, harga, dan harga pokok.
 3. Buat bundling dari layanan yang ada dan tentukan harga paket. Harga paket dihitung sekali. Tambahkan produk di tab Produk; stok produk dan bahan dikelola di halaman Stok (lihat Pengelolaan toko).
-4. Buat promosi nominal atau persentase dengan kode, minimum belanja, tanggal mulai/akhir, dan status aktif. Diskon persentase dibulatkan ke bawah ke rupiah bulat. Satu promo atau satu diskon manual per order.
+4. Buat promosi nominal atau persentase dengan kode, minimum belanja, tanggal mulai/akhir, dan status aktif. Diskon persentase dibulatkan ke bawah ke rupiah bulat. Satu order memakai satu potongan: promo, diskon manual, member, atau poin.
 5. Buka **Shift kasir**, pilih outlet, masukkan saldo awal laci. Satu outlet memiliki satu shift terbuka di seluruh perangkat. Pencatatan uang tunai membutuhkan shift terbuka.
-6. Buat transaksi: pilih pelanggan, outlet, dan satu estimasi selesai untuk seluruh order, lalu item dan layanan/paket/produk. Isi nama, jumlah, dan catatan bila perlu. Harga mengikuti katalog. Pilih pembayaran awal bila ada, periksa ringkasan, lalu simpan.
-7. Pengerjaan cukup **Diproses → Selesai**. Pengambilan dicatat terpisah setelah selesai dan lunas. Mengembalikan status ke Diproses memerlukan owner dan alasan. Isi order yang sudah tersimpan tidak bisa diubah.
+6. Buat transaksi: pilih pelanggan, outlet, dan satu estimasi selesai untuk seluruh order, lalu item dan layanan/paket/produk. Isi nama, jumlah, dan catatan bila perlu. Harga mengikuti katalog dan bisa diubah per barang; harga katalognya tetap tercatat di order. Pilih jalur penerimaan: datang ke outlet, drop point, atau antar jemput dengan alamat dan ongkos. Pilih pembayaran awal bila ada, periksa ringkasan, lalu simpan.
+7. Pengerjaan cukup **Diproses → Selesai**. Pengambilan dicatat terpisah setelah selesai dan lunas. Mengembalikan status ke Diproses memerlukan owner dan alasan. Estimasi, catatan, dan alamat antar jemput bisa diubah setelah order tersimpan, dan perubahannya tercatat di aktivitas order. Barang dan harganya tidak bisa diubah.
 8. Tutup shift dengan menghitung uang fisik. Aplikasi menyimpan jumlah seharusnya, hasil hitung, dan selisih. Pembuka shift atau owner dapat menutup shift.
 
 ## Pelanggan dan pembayaran
@@ -31,13 +31,22 @@ Laporan memiliki tab Penjualan, Keuangan, Operasional, grafik harian, kalender, 
 
 Menu **Printer & nota** mengatur, untuk perangkat yang sedang dipakai, format thermal 58 mm, 80 mm, atau A4; syarat pada nota; 1–3 salinan; dan uji cetak. Printer dipilih melalui dialog cetak sistem perangkat. Pada printer thermal pilih ukuran kertas yang sesuai, skala 100%, nonaktifkan header/footer browser. Salinan sudah disusun aplikasi; gunakan 1 salinan pada dialog sistem agar tidak tercetak berulang ganda.
 
-Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan dua tombol WhatsApp: **Kabari** memakai template dari Pengaturan toko (order diterima atau siap diambil), **Kirim nota lengkap** memakai teks nota. Keduanya diperiksa dan dikirim sendiri. PNG/PDF memakai layout dokumen tersendiri; format thermal berlaku untuk cetak browser. Printer fisik/Bluetooth langsung tidak diklaim terhubung. Link invoice publik belum tersedia.
+Detail order menyediakan nota, cetak, PNG, PDF, salin teks, dan dua tombol WhatsApp: **Kabari** memakai template dari Pengaturan toko (order diterima atau siap diambil), **Kirim nota lengkap** memakai teks nota. Keduanya diperiksa dan dikirim sendiri. PNG/PDF memakai layout dokumen tersendiri; format thermal berlaku untuk cetak browser. Printer fisik/Bluetooth langsung tidak diklaim terhubung.
 
-Alamat, telepon, jam, ketentuan, dan template WhatsApp di Pengaturan toko juga tersimpan per perangkat.
+Detail order juga membuat dua link untuk pelanggan, tanpa login:
+
+- **Link nota** menampilkan nota dan sisa tagihan terbaru, berlaku 3 hari sejak terakhir dibagikan.
+- **Link status** menampilkan tahap dan estimasi tanpa nama pelanggan, barang, atau tagihan, berlaku 90 hari. Variabel `{link}` pada template WhatsApp mengisi link ini.
+
+Mengganti atau mencabut link langsung mematikan link lama.
+
+Nama, alamat, telepon, jam, dan ketentuan toko tersimpan di server dan sama di semua perangkat. Template WhatsApp tersimpan per perangkat.
 
 ## Pengelolaan toko
 
-- **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja. Akun masuk kasir belum bisa dibuat dari aplikasi.
+- **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja, terpisah dari akun masuk.
+- **Akses masuk** (pemilik, di halaman Karyawan): undang kasir lewat link, periksa kontaknya, lalu aktifkan. Akses bisa dimatikan kapan saja.
+- **Member & poin** (pemilik): paket member dengan potongan persen atau rupiah, dan aturan poin. Membership dijual dari detail pelanggan. Poin masuk saat barang yang sudah lunas diambil dan kembali bila order yang memakainya dibatalkan.
 - **Pekerjaan** (semua staf): petugas dipilih per barang di kasir atau per layanan di detail order. Menandai order selesai ikut menyelesaikan pekerjaannya. Pekerjaan yang selesai tidak dapat dibuka lagi supaya komisi tidak terhitung dua kali. Setiap layanan dihitung sebagai satu pekerjaan: satu sepatu dengan dua layanan menghasilkan dua kali komisi per barang.
 - **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Draf → terkunci → dibayar. Bulan hanya bisa dikunci setelah berakhir. Menandai dibayar mencatat satu pengeluaran berkategori Gaji.
 - **Stok** (pemilik): bahan, produk jual, takaran per layanan, dan riwayat. Server memotong stok bersamaan dengan tersimpannya order dan mengembalikannya bila order dibatalkan. Stok boleh minus. Paket memotong bahan dari semua layanan di dalamnya.
@@ -45,7 +54,7 @@ Alamat, telepon, jam, ketentuan, dan template WhatsApp di Pengaturan toko juga t
 - **Langganan** (pemilik): masa aktif toko.
 - Kasir dapat menyimpan satu draf keranjang per akun di perangkat, serta mencetak nota dan label otomatis.
 
-Belum ada: foto barang, akun teknisi/kurir, absensi, member dan poin, kuota promo, dan pindai QR.
+Belum ada: foto barang, akun teknisi/kurir, absensi, kuota promo, dan pindai QR.
 
 ## Batas
 

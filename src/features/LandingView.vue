@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Boxes, ChartNoAxesCombined, Check, ChevronDown, Footprints, IdCard, Layers, MessageCircle, Printer, ReceiptText, ShieldCheck, Store, Users, Wallet } from 'lucide-vue-next'
+import { ArrowRight, Boxes, Check, ChevronDown, Footprints, Gift, IdCard, Layers, MessageCircle, Printer, ReceiptText, ShieldCheck, Store, Users, Wallet } from 'lucide-vue-next'
 import NotaPreview from '../components/NotaPreview.vue'
 
 const questions = [
@@ -11,13 +11,13 @@ const questions = [
 ]
 const features = [
   { icon: Wallet, title: 'DP, pelunasan, dan sisa tagihan', text: 'Setiap pembayaran tercatat pada ordernya. Tim langsung tahu mana yang sudah lunas dan mana yang belum.' },
-  { icon: ReceiptText, title: 'Nota digital', text: 'Simpan nota sebagai PNG atau PDF, lalu kirim ke pelanggan lewat chat.' },
+  { icon: ReceiptText, title: 'Nota digital', text: 'Simpan nota sebagai PNG atau PDF, atau bagikan linknya ke pelanggan.' },
   { icon: Printer, title: 'Cetak 58 mm, 80 mm, atau A4', text: 'Cetak dari dialog printer perangkat, dengan jumlah salinan yang Anda atur.' },
   { icon: Users, title: 'Pelanggan dan riwayatnya', text: 'Kontak, alamat, label khusus, dan semua order pelanggan dalam satu halaman.' },
-  { icon: Store, title: 'Beberapa outlet', text: 'Pisahkan order, uang laci, dan laporan untuk setiap lokasi.' },
+  { icon: Store, title: 'Banyak outlet dan drop point', text: 'Pisahkan order, uang laci, dan laporan untuk setiap lokasi.' },
   { icon: Boxes, title: 'Stok bahan yang berkurang sendiri', text: 'Tentukan takaran tiap layanan. Sabun dan cat terpotong saat order disimpan.' },
   { icon: IdCard, title: 'Tugas, komisi, dan gaji', text: 'Bagikan barang ke teknisi. Komisinya terkumpul sampai slip gaji akhir bulan.' },
-  { icon: ChartNoAxesCombined, title: 'Laporan dan ekspor CSV', text: 'Lihat penjualan, uang masuk, dan pengeluaran untuk periode yang Anda pilih.' },
+  { icon: Gift, title: 'Member dan poin', text: 'Jual paket member atau beri poin supaya pelanggan datang lagi.' },
   { icon: ShieldCheck, title: 'Akses pemilik dan kasir', text: 'Kasir mengurus transaksi. Laporan, katalog, dan pengaturan khusus pemilik.' },
 ]
 const steps = [

@@ -19,6 +19,7 @@ vi.mock("vue-router", () => ({
 vi.mock("../src/stores/session", () => ({ useSession: () => harness.session }));
 vi.mock("../src/features/LoginView.vue", () => ({ default: {} }));
 import "../src/router";
+import { readInvite, saveInvite } from "../src/lib/invite-link";
 
 beforeEach(() => {
   harness.session = { ready: Promise.resolve(), user: null, member: null, accessState: "unassigned", platformAdmin: false, owner: false };
@@ -104,9 +105,33 @@ it("workspace still waits for the session check before opening", async () => {
   expect(await result).toBe("/login");
 });
 
-it("pages without a backend are not registered", () => {
-  for (const path of ["/invoice", "/lacak", "/join", "/membership"])
-    expect(harness.routes.some((route) => route.path.startsWith(path))).toBe(false);
+it("customer links never wait for the cashier session", async () => {
+  Object.assign(harness.session, { loading: true, ready: { then: () => { throw new Error("Customer pages must not wait for auth"); } } });
+  for (const path of ["/invoice/:token", "/lacak/:token"]) expect(await visit(path)).toBeUndefined();
+});
+
+it("invite links hide the token and never wait for, or bounce, a session", async () => {
+  const token = "a".repeat(64), join = (hash = "") => harness.guard!({ path: "/join", hash, meta: { public: true } } as never);
+  Object.assign(harness.session, { user: { uid: "x" }, accessState: "unassigned", ready: { then: () => { throw new Error("Invite must not wait for auth"); } } });
+  expect(await join()).toBeUndefined();
+  expect(await join("#" + token)).toEqual({ path: "/join", replace: true });
+  expect(readInvite()).toBe(token);
+  expect(await join("#rusak")).toEqual({ path: "/join", replace: true });
+  expect(readInvite()).toBe("");
+});
+
+it("someone waiting for access returns to the invite, not the business form", async () => {
+  Object.assign(harness.session, { user: { uid: "x" } });
+  saveInvite("b".repeat(64));
+  expect(await visit("/app")).toBe("/join");
+  Object.assign(harness.session, { member: { role: "kasir" }, accessState: "active" });
+  expect(await visit("/app")).toBeUndefined();
+  expect(readInvite()).toBe("");
+});
+
+it("member settings are for owners", async () => {
+  Object.assign(harness.session, { user: { uid: "cashier" }, member: { role: "kasir" }, accessState: "active" });
+  expect(await visit("/membership")).toBe("/more");
 });
 
 it("a deactivated cashier only sees the pending page", async () => {

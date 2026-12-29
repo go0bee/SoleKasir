@@ -11,6 +11,7 @@ import {
   orderItems,
   orderLineCount,
   refreshLines,
+  splitPrice,
 } from "../src/lib/pos-cart";
 
 const entry = (id: string, value: Partial<CatalogEntry> = {}): CatalogEntry => ({
@@ -63,13 +64,29 @@ describe("keranjang kasir", () => {
   it("mengirim satu baris API per layanan, dengan nama barang di catatan", () => {
     const shoe = { ...applyServices(emptyLine("a"), ["clean", "repair"], catalog), name: "Vans", notes: "Noda", quantity: 2, workerId: "w" };
     const lines = [shoe, { ...lineFromEntry("b", pack, catalog), name: "Tas" }, lineFromEntry("c", brush, catalog)];
-    expect(orderItems(lines)).toEqual([
+    expect(orderItems(lines, catalog)).toEqual([
       { catalogId: "clean", quantity: 2, notes: "Vans · Noda", workerId: "w" },
       { catalogId: "repair", quantity: 2, notes: "Vans · Noda", workerId: "w" },
       { catalogId: "pack", quantity: 1, notes: "Tas", workerId: "" },
       { catalogId: "brush", quantity: 1, notes: "", workerId: "" },
     ]);
     expect(orderLineCount(lines)).toBe(4);
+  });
+
+  it("harga manual dikirim, dan dibagi ke tiap layanan tanpa selisih", () => {
+    const shoe = { ...applyServices(emptyLine("a"), ["clean", "repair"], catalog), name: "Vans", unitPrice: 77777, manualPrice: true };
+    const prices = orderItems([shoe], catalog).map((item) => item.unitPrice);
+    expect(prices).toEqual([46666, 31111]);
+    expect(orderItems([{ ...lineFromEntry("b", brush, catalog), unitPrice: 0, manualPrice: true }], catalog)[0]).toMatchObject({ catalogId: "brush", unitPrice: 0 });
+    expect(splitPrice(100, [0, 0, 0])).toEqual([33, 33, 34]);
+    expect(addProduct([{ ...lineFromEntry("b", brush, catalog), unitPrice: 1, manualPrice: true }], brush, "c")).toHaveLength(2);
+    expect(applyServices(shoe, ["clean"], catalog)).toMatchObject({ unitPrice: 60000, manualPrice: false });
+  });
+
+  it("draf menyimpan harga manual, kecuali layanannya berkurang", () => {
+    const shoe = { ...applyServices(emptyLine("a"), ["clean", "repair"], catalog), name: "Vans", unitPrice: 5000, manualPrice: true };
+    expect(refreshLines([shoe], catalog)[0]).toMatchObject({ unitPrice: 5000, manualPrice: true });
+    expect(refreshLines([shoe], [clean])[0]).toMatchObject({ unitPrice: 60000, manualPrice: false });
   });
 
   it("draf mengikuti harga katalog terbaru dan melepas yang tidak dijual lagi", () => {

@@ -96,7 +96,13 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
   gap();
   line("DITAGIHKAN KEPADA", 17, true, "#657a70");
   paragraph(snapshot.customerName, 26, true);
-  paragraph(snapshot.outletName, 20);
+  paragraph(
+    [snapshot.outletName, snapshot.channel, snapshot.dropPointName]
+      .filter(Boolean)
+      .join(" · "),
+    20,
+  );
+  paragraph(snapshot.deliveryAddress, 20);
   if (snapshot.dueAt) line("Estimasi selesai " + dateTime(snapshot.dueAt), 19);
   line(
     snapshot.cancelled
@@ -115,11 +121,19 @@ export function renderInvoiceCanvas(snapshot: InvoiceSnapshot) {
       true,
     );
     paragraph(item.serviceName, 22);
+    line(`${item.quantity} × ${rupiah(item.unitPrice)}`, 19);
     line(rupiah(item.price), 24, true);
     gap(20);
   });
   total("Subtotal", snapshot.subtotal);
-  total("Diskon", snapshot.discount);
+  total(
+    // Baris total tidak dibungkus, jadi label promo yang panjang dipotong.
+    snapshot.discountLabel.length > 40
+      ? snapshot.discountLabel.slice(0, 39) + "…"
+      : snapshot.discountLabel || "Diskon",
+    snapshot.discount,
+  );
+  if (snapshot.deliveryFee) total("Antar jemput", snapshot.deliveryFee);
   gap(8);
   total("Total invoice", snapshot.total, true, 27);
   total("Pembayaran bersih", snapshot.paid);
@@ -246,4 +260,21 @@ export async function downloadInvoicePNG(snapshot: InvoiceSnapshot) {
 }
 export async function downloadInvoicePDF(snapshot: InvoiceSnapshot) {
   download(await createFile(snapshot, "pdf"));
+}
+export async function shareInvoiceFile(
+  snapshot: InvoiceSnapshot,
+  format: "png" | "pdf",
+) {
+  const file = await createFile(snapshot, format);
+  if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+    try {
+      await navigator.share({
+        files: [file],
+        title: "Invoice " + snapshot.number,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      download(file);
+    }
+  } else download(file);
 }

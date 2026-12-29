@@ -21,6 +21,7 @@ import { listPosOrders } from "../data/commerce";
 import { csv, dateKey, dateTime, normalizePhone, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { downloadCsv, useTask, errorText } from "../components/state";
+import MemberCard from "../components/MemberCard.vue";
 import AsyncState from "../components/AsyncState.vue";
 import "../commerce-management.css";
 const route = useRoute(),
@@ -103,6 +104,15 @@ async function exportCustomers() {
   }
 }
 onBeforeUnmount(stopExport);
+/** Paket member terjual sebagai order, jadi ringkasan dan riwayatnya ikut berubah. */
+async function memberSold() {
+  try {
+    summary.value = (await getCustomer(String(route.params.id))).summary;
+    await loadPosOrders(false);
+  } catch (e) {
+    console.error("Riwayat pelanggan belum terbaca ulang:", e);
+  }
+}
 async function loadPosOrders(more = false) {
   const page = await listPosOrders(
     { customerId: String(route.params.id) },
@@ -330,6 +340,7 @@ onMounted(() => load());
             diterima.
           </p>
       </section>
+      <MemberCard :key="detail.id" :customer="detail" @sold="memberSold" />
       <section class="panel">
         <div class="panel-heading">
           <div>

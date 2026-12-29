@@ -1,8 +1,7 @@
 import type { PosOrder } from "../domain/commerce";
-import { paymentMethods } from "../domain/commerce";
+import { channelLabels, paymentMethods } from "../domain/commerce";
 import type { Settings } from "../domain/types";
 import type { InvoiceSnapshot } from "../domain/invoices";
-import { rupiah } from "../domain/business";
 
 export function manualMethodLabel(method: string) {
   return (
@@ -37,21 +36,24 @@ export function commerceInvoiceSnapshot(
     date: order.createdAt,
     customerName: order.customerName,
     items: order.lines.map((line) => ({
-      description: `${line.name} × ${line.quantity}`,
-      serviceName: [
-        line.serviceNames.join(", "),
-        `${line.quantity} × ${rupiah(line.unitPrice)}`,
-        line.notes,
-      ]
+      description: line.name,
+      serviceName: [line.serviceNames.join(", "), line.notes]
         .filter(Boolean)
         .join(" · "),
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
       price: line.quantity * line.unitPrice,
     })),
     dueAt: order.dueAt,
     outletName: order.outletName,
+    channel: channelLabels[order.channel],
+    dropPointName: order.dropPointName,
+    deliveryAddress: order.deliveryAddress,
+    deliveryFee: order.deliveryFee,
     notes: order.notes,
     subtotal: order.subtotal,
     discount: order.discount,
+    discountLabel: order.discountInput.label,
     total: order.total,
     paid: order.paid,
     balance: order.balance,

@@ -73,18 +73,37 @@ export async function saveCustomer(
   return saved.id;
 }
 
-/** Nama toko dari server; isi nota dan pesan lainnya masih disimpan di perangkat. */
+/** Identitas toko dari server; hanya template pesan yang disimpan di perangkat. */
+type Profile = Pick<Settings, "name" | "address" | "phone" | "hours" | "terms">;
 const settingsKey = () => `toko:${useSession().activeStoreId}`;
-export function getSettings(): Settings {
+const deviceTemplates = () => {
+  const { receivedTemplate, readyTemplate } = readDevice(
+    settingsKey(),
+    defaultSettings,
+  );
+  return { receivedTemplate, readyTemplate };
+};
+export async function getSettings(): Promise<Settings> {
+  guard();
   return {
-    ...readDevice(settingsKey(), defaultSettings),
-    name: useSession().storeName || defaultSettings.name,
+    ...(await api.get<Profile>("/stores/current/profile")),
+    ...deviceTemplates(),
   };
 }
-export function saveSettings({ name: _, ...settings }: Settings) {
+export async function saveSettings(settings: Settings) {
   guard(true);
-  const phone = settings.phone.trim() && normalizePhone(settings.phone),
-    problem = settingsTooLong({ ...settings, name: "" });
+  const problem = settingsTooLong(settings),
+    { receivedTemplate, readyTemplate } = settings;
+  if (!settings.name.trim()) throw new Error("Isi nama toko.");
   if (problem) throw new Error(problem);
-  writeDevice(settingsKey(), { ...settings, phone });
+  const phone = settings.phone.trim() && normalizePhone(settings.phone);
+  const profile = await api.put<Profile>("/stores/current/profile", {
+    name: settings.name.trim(),
+    address: settings.address.trim(),
+    phone,
+    hours: settings.hours.trim(),
+    terms: settings.terms.trim(),
+  });
+  writeDevice(settingsKey(), { receivedTemplate, readyTemplate });
+  return { ...profile, receivedTemplate, readyTemplate };
 }

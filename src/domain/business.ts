@@ -4,17 +4,17 @@ export const defaultSettings: Settings = {
   name: "SoleKasir",
   address: "",
   phone: "",
-  hours: "09.00–18.00 WIB",
-  terms:
-    "Periksa kondisi barang saat pengambilan. Simpan nota sebagai bukti pengambilan.",
+  hours: "",
+  terms: "",
   receivedTemplate:
-    "Halo {nama}, order {order} sudah kami terima. Estimasi selesai {estimasi}. Total {total}, sisa tagihan {sisa}. Terima kasih! — {toko}",
+    "Halo {nama}, order {order} sudah kami terima. Estimasi selesai {estimasi}. Total {total}, sisa tagihan {sisa}. Terima kasih! — {toko}\nCek status: {link}",
   readyTemplate:
-    "Halo {nama}, order {order} sudah selesai dan siap diambil. Sisa tagihan {sisa}. Sampai jumpa di {toko}!",
+    "Halo {nama}, order {order} sudah selesai dan siap diambil. Sisa tagihan {sisa}. Sampai jumpa di {toko}!\nCek status: {link}",
 };
 export const settingsLimits = {
   name: [160, "Nama toko"],
   address: [500, "Alamat"],
+  phone: [80, "WhatsApp toko"],
   hours: [160, "Jam operasional"],
   terms: [3000, "Ketentuan"],
   receivedTemplate: [2000, "Pesan order diterima"],

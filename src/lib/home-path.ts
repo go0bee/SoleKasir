@@ -1,3 +1,4 @@
+import { readInvite } from "./invite-link";
 /** Tujuan setelah masuk: selalu alamat tetap di aplikasi ini. */
 export function homePath(session: {
   member: unknown;
@@ -5,5 +6,6 @@ export function homePath(session: {
   platformAdmin: boolean;
 }) {
   if (session.member && session.accessState === "active") return "/app";
-  return session.platformAdmin ? "/admin/subscriptions" : "/pending";
+  if (session.platformAdmin) return "/admin/subscriptions";
+  return readInvite() ? "/join" : "/pending";
 }
