@@ -29,6 +29,7 @@ import type {
   ApiWork,
 } from "./api-map";
 import type {
+  CommissionBasis,
   Employee,
   Loyalty,
   MemberPlan,
@@ -64,7 +65,7 @@ export async function saveEmployee(
   if (!data.name.trim() || !data.roles.length)
     throw new Error("Isi nama dan pilih minimal satu peran.");
   posMoney(salary.base, "Gaji pokok");
-  posMoney(salary.perItem, "Komisi per barang");
+  posMoney(salary.perItem, "Komisi per pekerjaan");
   if (
     !Number.isInteger(salary.percent) ||
     salary.percent < 0 ||
@@ -116,6 +117,21 @@ export async function listPayroll() {
 export async function getPayroll(period: string) {
   guard(true);
   return toPayroll(await api.get<ApiPayroll>(`/payrolls/${period}`));
+}
+type ApiPayrollSettings = { commission_basis: CommissionBasis };
+export async function getCommissionBasis() {
+  guard(true);
+  return (await api.get<ApiPayrollSettings>("/payroll-settings"))
+    .commission_basis;
+}
+/** Berlaku untuk semua gaji yang belum dikunci. */
+export async function saveCommissionBasis(basis: CommissionBasis) {
+  guard(true);
+  return (
+    await api.put<ApiPayrollSettings>("/payroll-settings", {
+      commission_basis: basis,
+    })
+  ).commission_basis;
 }
 /** Hanya penyesuaian yang dikirim; pokok dan komisi dihitung server. */
 export async function savePayroll(period: string, slips: Slip[]) {

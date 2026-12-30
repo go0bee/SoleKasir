@@ -51,6 +51,12 @@ export interface Slip {
   advance: number;
   total: number;
 }
+/** Komisi rupiah dibayar tiap layanan, atau sekali tiap barang untuk setiap petugasnya. */
+export type CommissionBasis = "service" | "item";
+export const commissionUnit: Record<CommissionBasis, string> = {
+  service: "layanan",
+  item: "barang",
+};
 export interface PayrollSummary {
   /** Bulan, misalnya 2026-12. */
   id: string;
@@ -60,6 +66,8 @@ export interface PayrollSummary {
 export interface Payroll extends PayrollSummary {
   /** Belum ada yang disimpan untuk bulan ini. */
   saved: boolean;
+  /** Draf mengikuti pengaturan sekarang; yang terkunci memakai cara saat dikunci. */
+  basis: CommissionBasis;
   /** Pokok dan komisi dihitung server dari pekerjaan yang selesai. */
   slips: Slip[];
 }

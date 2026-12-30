@@ -150,6 +150,7 @@ export function orderItems(
   lines: DraftLine[],
   catalog: CatalogEntry[],
 ): PosOrderInput["items"] {
+  let group = 0;
   return lines.flatMap((line) => {
     const name = line.kind === "product" ? "" : line.name.trim(),
       notes = [name, line.notes.trim()].filter(Boolean).join(" · ");
@@ -162,8 +163,11 @@ export function orderItems(
           ids.map((id) => catalog.find((entry) => entry.id === id)?.price || 0),
         )
       : [];
+    // Server perlu tahu layanan mana yang satu barang untuk menghitung komisi per barang.
+    const shared = ids.length > 1 ? { itemGroup: ++group } : {};
     return ids.map((catalogId, index) => ({
         catalogId,
+        ...shared,
         ...(line.manualPrice ? { unitPrice: prices[index] } : {}),
         quantity: line.quantity,
         notes,

@@ -44,11 +44,11 @@ Nama, alamat, telepon, jam, dan ketentuan toko tersimpan di server dan sama di s
 
 ## Pengelolaan toko
 
-- **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per barang dan persen. Ini daftar kerja, terpisah dari akun masuk.
+- **Karyawan** (pemilik): nama, peran, penempatan, gaji pokok, komisi per pekerjaan dan persen. Ini daftar kerja, terpisah dari akun masuk.
 - **Akses masuk** (pemilik, di halaman Karyawan): undang kasir lewat link, periksa kontaknya, lalu aktifkan. Akses bisa dimatikan kapan saja.
 - **Member & poin** (pemilik): paket member dengan potongan persen atau rupiah, dan aturan poin. Membership dijual dari detail pelanggan. Poin masuk saat barang yang sudah lunas diambil dan kembali bila order yang memakainya dibatalkan.
-- **Pekerjaan** (semua staf): petugas dipilih per barang di kasir atau per layanan di detail order. Menandai order selesai ikut menyelesaikan pekerjaannya. Pekerjaan yang selesai tidak dapat dibuka lagi supaya komisi tidak terhitung dua kali. Setiap layanan dihitung sebagai satu pekerjaan: satu sepatu dengan dua layanan menghasilkan dua kali komisi per barang.
-- **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Draf → terkunci → dibayar. Bulan hanya bisa dikunci setelah berakhir. Menandai dibayar mencatat satu pengeluaran berkategori Gaji.
+- **Pekerjaan** (semua staf): petugas dipilih per barang di kasir atau per layanan di detail order. Menandai order selesai ikut menyelesaikan pekerjaannya. Pekerjaan yang selesai tidak dapat dibuka lagi supaya komisi tidak terhitung dua kali.
+- **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Komisi rupiah dihitung per layanan atau per barang, dipilih pemilik di halaman Gaji. Per layanan: sepatu dengan dua layanan dihitung dua kali. Per barang: dihitung sekali untuk tiap petugas yang mengerjakannya. Pilihan ini berlaku untuk semua gaji yang belum dikunci. Draf → terkunci → dibayar. Bulan hanya bisa dikunci setelah berakhir. Menandai dibayar mencatat satu pengeluaran berkategori Gaji.
 - **Stok** (pemilik): bahan, produk jual, takaran per layanan, dan riwayat. Server memotong stok bersamaan dengan tersimpannya order dan mengembalikannya bila order dibatalkan. Stok boleh minus. Paket memotong bahan dari semua layanan di dalamnya.
 - **Pengeluaran** (pemilik): setiap catatan memakai satu kategori. Total per kategori ada di Laporan, tab Keuangan, dan di CSV.
 - **Langganan** (pemilik): masa aktif toko.

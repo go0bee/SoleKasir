@@ -211,6 +211,8 @@ export interface PosOrderInput {
     planId?: string;
     /** Hanya diisi bila berbeda dari harga katalog. */
     unitPrice?: number;
+    /** Nomor barang: layanan pada barang yang sama memakai nomor yang sama. */
+    itemGroup?: number;
     quantity: number;
     notes: string;
     /** ID karyawan, kosong bila belum dipilih. */

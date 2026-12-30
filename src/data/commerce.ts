@@ -181,6 +181,7 @@ export async function createPosOrder(input: PosOrderInput, operationId: string) 
           ? { member_plan_id: item.planId }
           : { catalog_item_id: item.catalogId }),
         ...(item.unitPrice === undefined ? {} : { unit_price: item.unitPrice }),
+        ...(item.itemGroup ? { item_group: item.itemGroup } : {}),
         quantity: item.quantity,
         notes: item.notes,
       })),

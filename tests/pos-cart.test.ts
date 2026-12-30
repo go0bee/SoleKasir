@@ -65,12 +65,13 @@ describe("keranjang kasir", () => {
     const shoe = { ...applyServices(emptyLine("a"), ["clean", "repair"], catalog), name: "Vans", notes: "Noda", quantity: 2, workerId: "w" };
     const lines = [shoe, { ...lineFromEntry("b", pack, catalog), name: "Tas" }, lineFromEntry("c", brush, catalog)];
     expect(orderItems(lines, catalog)).toEqual([
-      { catalogId: "clean", quantity: 2, notes: "Vans · Noda", workerId: "w" },
-      { catalogId: "repair", quantity: 2, notes: "Vans · Noda", workerId: "w" },
+      { catalogId: "clean", itemGroup: 1, quantity: 2, notes: "Vans · Noda", workerId: "w" },
+      { catalogId: "repair", itemGroup: 1, quantity: 2, notes: "Vans · Noda", workerId: "w" },
       { catalogId: "pack", quantity: 1, notes: "Tas", workerId: "" },
       { catalogId: "brush", quantity: 1, notes: "", workerId: "" },
     ]);
     expect(orderLineCount(lines)).toBe(4);
+    expect(orderItems([shoe, shoe], catalog).map((item) => item.itemGroup)).toEqual([1, 1, 2, 2]);
   });
 
   it("harga manual dikirim, dan dibagi ke tiap layanan tanpa selisih", () => {

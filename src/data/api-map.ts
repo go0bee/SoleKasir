@@ -543,6 +543,7 @@ export interface ApiPayrollSummary {
   total: number;
 }
 export interface ApiPayroll extends ApiPayrollSummary {
+  commission_basis: Payroll["basis"];
   slips:
     | {
         employee_id: string;
@@ -567,6 +568,7 @@ export const toPayrollSummary = (row: ApiPayrollSummary): PayrollSummary => ({
 export const toPayroll = (row: ApiPayroll): Payroll => ({
   ...toPayrollSummary(row),
   saved: row.is_saved,
+  basis: row.commission_basis,
   slips: (row.slips || []).map((slip) => ({
     employeeId: slip.employee_id,
     name: slip.employee_name,

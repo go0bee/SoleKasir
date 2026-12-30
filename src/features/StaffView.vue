@@ -152,7 +152,7 @@ onMounted(load);
               required
               inputmode="numeric" /></label
           ><label
-            >Komisi per barang selesai (Rp)<input
+            >Komisi per pekerjaan selesai (Rp)<input
               v-model.number="form.perItem"
               type="number"
               min="0"

@@ -2,21 +2,29 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { Info, Lock, Printer, RefreshCw } from "lucide-vue-next";
 import {
+  getCommissionBasis,
   getPayroll,
   listPayroll,
   lockPayroll,
   payPayroll,
+  saveCommissionBasis,
   savePayroll,
 } from "../data/backoffice";
 import { listLocations } from "../data/commerce";
 import { paymentMethods } from "../domain/commerce";
 import type { Location, PosMethod } from "../domain/commerce";
 import {
+  commissionUnit,
   payrollLockable,
   payrollOpensAt,
   slipTotal,
 } from "../domain/backoffice";
-import type { Payroll, PayrollSummary, Slip } from "../domain/backoffice";
+import type {
+  CommissionBasis,
+  Payroll,
+  PayrollSummary,
+  Slip,
+} from "../domain/backoffice";
 import { dateKey, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useSettings, useTask } from "../components/state";
@@ -28,12 +36,14 @@ import "../backoffice.css";
 const session = useSession(),
   settings = useSettings(),
   task = useTask(),
-  saveTask = useTask();
+  saveTask = useTask(),
+  basisTask = useTask();
 const period = ref(dateKey().slice(0, 7)),
   history = ref<PayrollSummary[]>([]),
   current = ref<Payroll>(),
   slips = ref<Slip[]>([]),
   outlets = ref<Location[]>([]),
+  basis = ref<CommissionBasis>("service"),
   confirm = ref<"final" | "paid" | "">(""),
   paper = ref<Slip>();
 let payKey = "";
@@ -47,6 +57,8 @@ const saved = computed(() =>
 const locked = computed(
   () => !!saved.value && saved.value.status !== "draft",
 );
+/** Cara hitung bulan yang tampil; bulan terkunci bisa berbeda dari pengaturan sekarang. */
+const unit = computed(() => commissionUnit[current.value?.basis || basis.value]);
 const lockable = computed(() => payrollLockable(period.value)),
   opensOn = computed(() =>
     new Intl.DateTimeFormat("id-ID", {
@@ -82,6 +94,23 @@ function show(payroll: Payroll) {
   current.value = payroll;
   slips.value = payroll.slips.map((slip) => ({ ...slip }));
 }
+async function changeBasis(event: Event) {
+  const select = event.target as HTMLSelectElement,
+    month = period.value;
+  await basisTask.run(async () => {
+    basis.value = await saveCommissionBasis(select.value as CommissionBasis);
+    if (locked.value) return;
+    const fresh = await getPayroll(month);
+    if (month !== period.value) return;
+    // Penyesuaian yang sedang diketik tidak ikut hilang.
+    const typed = new Map(slips.value.map((slip) => [slip.employeeId, slip]));
+    show(fresh);
+    for (const slip of slips.value)
+      for (const { key } of adjustments)
+        slip[key] = typed.get(slip.employeeId)?.[key] ?? slip[key];
+  }, "Cara menghitung komisi tersimpan.");
+  select.value = basis.value;
+}
 function openPay() {
   payKey = crypto.randomUUID();
   confirm.value = "paid";
@@ -90,11 +119,13 @@ async function load() {
   if (!period.value) return;
   await task.run(async () => {
     const month = period.value;
-    const [saves, places, payroll] = await Promise.all([
+    const [saves, places, payroll, chosen] = await Promise.all([
       listPayroll(),
       listLocations(),
       getPayroll(month),
+      getCommissionBasis(),
     ]);
+    basis.value = chosen;
     if (month !== period.value) return;
     show(payroll);
     history.value = saves;
@@ -107,6 +138,8 @@ async function load() {
 watch(period, () => {
   saveTask.success.value = "";
   saveTask.error.value = "";
+  basisTask.success.value = "";
+  basisTask.error.value = "";
   void load();
 });
 async function store(status: Payroll["status"]) {
@@ -154,7 +187,9 @@ onMounted(load);
     <header class="page-heading">
       <div>
         <h1>Gaji</h1>
-        <p>Gaji pokok ditambah komisi dari barang yang benar-benar selesai.</p>
+        <p>
+          Gaji pokok ditambah komisi dari pekerjaan yang benar-benar selesai.
+        </p>
       </div>
       <label
         >Bulan<input
@@ -232,7 +267,7 @@ onMounted(load);
                 <td>
                   <div>
                     <strong>{{ slip.name }}</strong
-                    ><small>{{ slip.items }} barang selesai</small>
+                    ><small>{{ slip.items }} {{ unit }} selesai</small>
                   </div>
                 </td>
                 <td class="num" data-label="Pokok">{{ rupiah(slip.base) }}</td>
@@ -305,6 +340,39 @@ onMounted(load);
         </div>
       </section>
     </AsyncState>
+    <section
+      v-if="!task.busy.value && !task.error.value"
+      class="panel form-panel"
+    >
+      <label
+        >Cara menghitung komisi per pekerjaan<select
+          :value="basis"
+          :disabled="
+            basisTask.busy.value || saveTask.busy.value || !session.online
+          "
+          aria-describedby="komisi-dasar"
+          @change="changeBasis"
+        >
+          <option value="service">Per layanan</option>
+          <option value="item">Per barang</option>
+        </select></label
+      >
+      <small id="komisi-dasar">
+        {{
+          basis === "service"
+            ? "Sepatu dengan dua layanan dihitung dua kali."
+            : "Sepatu dengan dua layanan dihitung sekali untuk tiap petugas yang mengerjakannya."
+        }}
+        Berlaku untuk semua gaji yang belum dikunci. Komisi persen tidak
+        berubah.
+      </small>
+      <p v-if="basisTask.error.value" class="notice" role="alert">
+        {{ basisTask.error.value }}
+      </p>
+      <p v-if="basisTask.success.value" class="success-message" role="status">
+        {{ basisTask.success.value }}
+      </p>
+    </section>
     <section v-if="history.length" class="panel cm-panel">
       <div class="cm-panel-heading"><h2>Riwayat</h2></div>
       <button
@@ -407,7 +475,7 @@ onMounted(load);
           <dd>{{ rupiah(paper.base) }}</dd>
         </div>
         <div>
-          <dt>Komisi {{ paper.items }} barang</dt>
+          <dt>Komisi {{ paper.items }} {{ unit }}</dt>
           <dd>{{ rupiah(paper.commission) }}</dd>
         </div>
         <div v-for="a in adjustments" :key="a.key">
