@@ -70,8 +70,10 @@ export interface OrderLine {
   serviceIds: string[];
   serviceNames: string[];
   unitPrice: number;
-  /** Harga katalog saat order dibuat; berbeda bila harganya diubah kasir. */
+  /** Harga katalog saat order dibuat; berbeda bila harganya diubah pemilik. */
   catalogPrice?: number;
+  /** Layanan dengan nomor yang sama adalah satu barang, jadi satu petugas. */
+  itemGroup?: number;
   notes: string;
 }
 export const maxOrderLines = 20;

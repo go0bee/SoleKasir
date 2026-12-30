@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { toEvent, toInvite, toMember } from "../src/data/api-map";
 import type { ApiAuditEntry } from "../src/data/api-map";
 import { toReceipt } from "../src/data/public-links";
+import { sameItem } from "../src/lib/commerce-order-presentation";
+import type { OrderLine } from "../src/domain/commerce";
 import { whatsAppUrl } from "../src/lib/whatsapp";
 
 const at = "2026-12-24T10:00:00Z";
@@ -33,6 +35,10 @@ it("nota pelanggan memakai angka dari server", () => {
   });
   expect(receipt).toMatchObject({ channel: "Drop point", dropPointName: "Kampus", dueAt: null, collected: true, cancelled: false, discount: 1000, total: 9000 });
   expect(receipt.items[0]).toMatchObject({ serviceName: "", price: 10000 });
+});
+it("layanan pada barang yang sama memakai satu petugas, baris lama berdiri sendiri", () => {
+  const lines = [1, undefined, 1, 2].map((itemGroup) => ({ itemGroup }) as OrderLine);
+  expect(lines.map((_, index) => sameItem(lines, index))).toEqual([[0, 2], [1], [0, 2], [3]]);
 });
 it("nomor bebas tulis menjadi alamat WhatsApp", () => {
   expect(whatsAppUrl("0812-3456 789")).toBe("https://wa.me/628123456789");

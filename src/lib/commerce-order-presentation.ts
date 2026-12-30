@@ -1,4 +1,4 @@
-import type { PosOrder } from "../domain/commerce";
+import type { OrderLine, PosOrder } from "../domain/commerce";
 import { channelLabels, paymentMethods } from "../domain/commerce";
 import type { Settings } from "../domain/types";
 import type { InvoiceSnapshot } from "../domain/invoices";
@@ -7,6 +7,13 @@ export function manualMethodLabel(method: string) {
   return (
     paymentMethods.find((entry) => entry.value === method)?.label || method
   );
+}
+/** Posisi semua baris yang satu barang dengan baris ini, termasuk dirinya. */
+export function sameItem(lines: OrderLine[], index: number): number[] {
+  const group = lines[index]?.itemGroup;
+  return group
+    ? lines.flatMap((line, i) => (line.itemGroup === group ? [i] : []))
+    : [index];
 }
 export function posStatusLabel(order: PosOrder) {
   return order.cancelled

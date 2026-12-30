@@ -51,7 +51,7 @@ export interface Slip {
   advance: number;
   total: number;
 }
-/** Komisi rupiah dibayar tiap layanan, atau sekali tiap barang untuk setiap petugasnya. */
+/** Komisi rupiah dibayar tiap layanan, atau sekali tiap barang. */
 export type CommissionBasis = "service" | "item";
 export const commissionUnit: Record<CommissionBasis, string> = {
   service: "layanan",

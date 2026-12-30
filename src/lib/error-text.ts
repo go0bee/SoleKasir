@@ -90,7 +90,7 @@ const messages: Record<string, string> = {
   EMPLOYEE_NOT_FOUND: "Karyawan ini tidak ditemukan di server.",
   WORK_NOT_FOUND: "Pekerjaan ini belum dibagikan ke siapa pun.",
   WORK_FINISHED:
-    "Pekerjaan ini sudah selesai, jadi petugasnya tidak bisa diganti.",
+    "Barang ini sudah mulai diselesaikan, jadi petugasnya tidak bisa diganti.",
   PAYROLL_CHANGED:
     "Pekerjaan atau komponen gaji baru saja berubah. Hitungannya sudah diperbarui, periksa lagi sebelum mengunci.",
   PAYROLL_PERIOD_OPEN:

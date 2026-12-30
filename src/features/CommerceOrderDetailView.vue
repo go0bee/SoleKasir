@@ -59,6 +59,7 @@ import {
   commerceInvoiceSnapshot,
   manualMethodLabel,
   posStatusLabel,
+  sameItem,
 } from "../lib/commerce-order-presentation";
 import { downloadInvoicePDF, downloadInvoicePNG } from "../lib/invoice-export";
 import { cashSuggestions } from "../lib/counter-shortcuts";
@@ -146,6 +147,17 @@ const work = ref<Work[]>([]),
   printLabels = ref(false);
 const workOf = (index: number) =>
   work.value.find((entry) => entry.lineIndex === index);
+/** Satu barang satu petugas: petugas dipilih di baris pertama barangnya. */
+function crew(index: number) {
+  const rows = sameItem(order.value?.lines || [], index);
+  return {
+    first: rows[0] === index,
+    count: rows.length,
+    name: rows.map(workOf).find(Boolean)?.employeeName || "",
+    employeeId: rows.map(workOf).find(Boolean)?.employeeId || "",
+    started: rows.some((row) => workOf(row)?.done),
+  };
+}
 const isJob = (line: PosOrder["lines"][number]) =>
   line.kind === "service" || line.kind === "bundle";
 async function loadWork(id: string) {
@@ -859,8 +871,13 @@ const stage = computed(() =>
                         >Dikerjakan {{ workOf(index)!.employeeName }}</span
                       ><template v-else-if="!order.cancelled"
                         ><select
-                          :aria-label="'Petugas untuk ' + line.name"
-                          :value="workOf(index)?.employeeId || ''"
+                          v-if="crew(index).first && !crew(index).started"
+                          :aria-label="
+                            crew(index).count > 1
+                              ? `Petugas untuk ${crew(index).count} layanan pada barang ini`
+                              : 'Petugas untuk ' + line.name
+                          "
+                          :value="crew(index).employeeId"
                           :disabled="workTask.busy.value || !session.online"
                           @change="assign(index, $event)"
                         >
@@ -872,6 +889,8 @@ const stage = computed(() =>
                           >
                             {{ person.name }}
                           </option></select
+                        ><span v-else-if="crew(index).name"
+                          >Petugas {{ crew(index).name }}</span
                         ><button
                           v-if="workOf(index)"
                           type="button"
@@ -880,7 +899,10 @@ const stage = computed(() =>
                           @click="finish(workOf(index)!)"
                         >
                           Sudah dikerjakan
-                        </button></template
+                        </button>
+                        <small v-if="crew(index).first && crew(index).count > 1"
+                          >Untuk semua layanan pada barang ini</small
+                        ></template
                       >
                     </div>
                   </div>

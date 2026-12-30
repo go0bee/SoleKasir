@@ -361,7 +361,7 @@ onMounted(load);
         {{
           basis === "service"
             ? "Sepatu dengan dua layanan dihitung dua kali."
-            : "Sepatu dengan dua layanan dihitung sekali untuk tiap petugas yang mengerjakannya."
+            : "Sepatu dengan dua layanan dihitung sekali untuk petugasnya."
         }}
         Berlaku untuk semua gaji yang belum dikunci. Komisi persen tidak
         berubah.

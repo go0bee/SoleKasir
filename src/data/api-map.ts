@@ -211,6 +211,7 @@ export interface ApiOrder {
     quantity: number;
     unit_price: number;
     catalog_price: number;
+    item_group: number | null;
     notes: string;
   }[];
 }
@@ -230,6 +231,7 @@ export const toOrder = (row: ApiOrder): PosOrder => ({
     serviceNames: (item.services || []).map((service) => service.name),
     unitPrice: item.unit_price,
     catalogPrice: item.catalog_price,
+    ...(item.item_group ? { itemGroup: item.item_group } : {}),
     notes: item.notes,
   })),
   outletId: row.outlet_id,

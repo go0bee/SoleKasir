@@ -202,11 +202,15 @@ export async function createPosOrder(input: PosOrderInput, operationId: string) 
       );
     }
   try {
-    for (const [position, item] of input.items.entries())
-      if (item.workerId)
-        await api.put(`/orders/${order.id}/items/${position}/work`, {
-          employee_id: item.workerId,
-        });
+    // Server menetapkan petugas untuk seluruh barang, jadi cukup sekali per barang.
+    const staffed = new Set<number>();
+    for (const [position, item] of input.items.entries()) {
+      if (!item.workerId || staffed.has(item.itemGroup ?? 0)) continue;
+      if (item.itemGroup) staffed.add(item.itemGroup);
+      await api.put(`/orders/${order.id}/items/${position}/work`, {
+        employee_id: item.workerId,
+      });
+    }
   } catch (error) {
     warnings.push(
       `Petugas belum semuanya tercatat. ${errorText(error)} Pilih petugasnya di halaman ini.`,

@@ -94,6 +94,7 @@ export async function listOpenWork() {
   guard();
   return (await api.all<ApiWork>("/work", { is_finished: false })).map(toWork);
 }
+/** Berlaku untuk semua layanan pada barang yang sama. */
 export async function assignWork(
   orderId: string,
   lineIndex: number,
