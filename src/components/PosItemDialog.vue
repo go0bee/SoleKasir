@@ -24,6 +24,8 @@ const props = defineProps<{
   catalog: CatalogEntry[];
   editing: boolean;
   workers: Employee[];
+  /** Harga hanya diubah pemilik; kasir melihat harga katalog. */
+  canPrice: boolean;
 }>();
 const emit = defineEmits<{ save: [line: DraftLine]; close: [] }>();
 const draft = ref<DraftLine>({
@@ -79,7 +81,9 @@ function changeQuantity(step: number) {
   );
 }
 function save() {
-  const line = draft.value;
+  const line = props.canPrice
+    ? draft.value
+    : { ...draft.value, unitPrice: catalogPrice.value };
   if (!line.name.trim()) error.value = "Isi nama barang pelanggan dulu.";
   else if (line.kind === "service" && !line.serviceIds.length)
     error.value = "Pilih minimal satu layanan.";
@@ -128,7 +132,9 @@ function save() {
                 ? "Tulis barangnya, lalu centang pekerjaan yang diminta."
                 : draft.kind === "bundle"
                   ? packName + ": " + draft.serviceNames.join(", ")
-                  : "Atur jumlah, harga, dan catatan produk."
+                  : canPrice
+                    ? "Atur jumlah, harga, dan catatan produk."
+                    : "Atur jumlah dan catatan produk."
             }}
           </p>
         </div>
@@ -204,7 +210,7 @@ function save() {
               </button>
             </div>
           </div>
-          <div class="pos-field">
+          <div v-if="canPrice" class="pos-field">
             <label
               >Harga per unit (Rp)<input
                 v-model.number="draft.unitPrice"

@@ -5,12 +5,12 @@ import type {
   PosOrderInput,
 } from "../domain/commerce";
 
-/** Keranjang di layar kasir. Harga katalog dihitung server, kecuali diubah kasir. */
+/** Keranjang di layar kasir. Harga katalog dihitung server, kecuali diubah pemilik. */
 export type DraftLine = OrderLine & {
   kind: CatalogEntry["kind"];
   catalogId: string;
   workerId: string;
-  /** Harga per unit diisi kasir, bukan dari katalog. */
+  /** Harga per unit diisi pemilik, bukan dari katalog. */
   manualPrice?: boolean;
 };
 export const maxQuantity = 999;
@@ -172,14 +172,15 @@ export function orderItems(
   });
 }
 
-/** Draf lama mengikuti katalog terbaru, kecuali harga manualnya; yang tidak dijual lagi dilepas. */
+/** Draf lama mengikuti katalog terbaru, kecuali harga manual dari pemilik; yang tidak dijual lagi dilepas. */
 export function refreshLines(
   lines: DraftLine[],
   catalog: CatalogEntry[],
+  canPrice: boolean,
 ): DraftLine[] {
   const active = catalog.filter((entry) => entry.active);
   const priced = (next: DraftLine, line: DraftLine): DraftLine =>
-    line.manualPrice
+    canPrice && line.manualPrice
       ? { ...next, unitPrice: line.unitPrice, manualPrice: true }
       : next;
   return lines.flatMap((line) => {

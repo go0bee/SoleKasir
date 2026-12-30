@@ -85,12 +85,13 @@ describe("keranjang kasir", () => {
 
   it("draf menyimpan harga manual, kecuali layanannya berkurang", () => {
     const shoe = { ...applyServices(emptyLine("a"), ["clean", "repair"], catalog), name: "Vans", unitPrice: 5000, manualPrice: true };
-    expect(refreshLines([shoe], catalog)[0]).toMatchObject({ unitPrice: 5000, manualPrice: true });
-    expect(refreshLines([shoe], [clean])[0]).toMatchObject({ unitPrice: 60000, manualPrice: false });
+    expect(refreshLines([shoe], catalog, true)[0]).toMatchObject({ unitPrice: 5000, manualPrice: true });
+    expect(refreshLines([shoe], [clean], true)[0]).toMatchObject({ unitPrice: 60000, manualPrice: false });
+    expect(refreshLines([shoe], catalog, false)[0]!.manualPrice).toBe(false);
   });
 
   it("draf mengikuti harga katalog terbaru dan melepas yang tidak dijual lagi", () => {
     const lines = [{ ...lineFromEntry("a", brush, catalog), quantity: 3 }, { ...applyServices(emptyLine("b"), ["clean"], catalog), name: "Vans" }];
-    expect(refreshLines(lines, [{ ...brush, price: 30000 }, { ...clean, active: false }])).toMatchObject([{ id: "a", quantity: 3, unitPrice: 30000 }]);
+    expect(refreshLines(lines, [{ ...brush, price: 30000 }, { ...clean, active: false }], true)).toMatchObject([{ id: "a", quantity: 3, unitPrice: 30000 }]);
   });
 });

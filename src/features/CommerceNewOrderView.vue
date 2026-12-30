@@ -654,7 +654,7 @@ async function openDraft() {
     operationId = saved.operationId;
     attempted = true;
   }
-  lines.value = refreshLines(saved.lines, catalog.value);
+  lines.value = refreshLines(saved.lines, catalog.value, session.owner);
   if (lines.value.length < saved.lines.length)
     draftStatus.value =
       "Sebagian barang draf dilepas karena sudah tidak ada di katalog.";
@@ -1425,6 +1425,7 @@ onMounted(async () => {
       :catalog="catalog"
       :editing="dialog.editing"
       :workers="employees"
+      :can-price="session.owner"
       @save="saveLine"
       @close="dialog = null"
     />
