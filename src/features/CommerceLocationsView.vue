@@ -14,7 +14,11 @@ const rows = ref<Location[]>([]),
   tab = ref<Location["kind"]>("outlet"),
   search = ref(""),
   editing = ref(false),
-  editId = ref<string>();
+  editId = ref<string>(),
+  closing = ref("");
+const activeOutlets = computed(
+  () => rows.value.filter((r) => r.kind === "outlet" && r.active).length,
+);
 const form = reactive<Omit<Location, "id">>({
   kind: "outlet",
   name: "",
@@ -77,6 +81,18 @@ async function save() {
     await load();
   }
 }
+/** Saat masa habis server hanya menerima ini: outlet dinonaktifkan, isian lain tetap sama. */
+async function closeOutlet(row: Location) {
+  const ok = await saveTask.run(async () => {
+    const { id, ...data } = row;
+    await saveLocation({ ...data, active: false }, id);
+    return true;
+  }, `Outlet ${row.name} sudah ditutup.`);
+  if (ok) {
+    closing.value = "";
+    await load();
+  }
+}
 onMounted(load);
 </script>
 <template>
@@ -93,7 +109,7 @@ onMounted(load);
         </p>
       </div>
       <button
-        v-if="session.owner"
+        v-if="session.owner && !session.readOnly"
         class="button"
         :disabled="!session.online"
         @click="edit()"
@@ -103,6 +119,15 @@ onMounted(load);
     </header>
     <p v-if="saveTask.success.value" class="success-message" role="status">
       {{ saveTask.success.value }}
+    </p>
+    <p
+      v-if="session.readOnly && activeOutlets > 1"
+      class="notice"
+      role="status"
+    >
+      Ingin paket dengan outlet lebih sedikit? Tutup dulu shift di outlet yang
+      tidak dipakai, lalu tutup outletnya di sini. Setelah itu pilih paket di
+      menu Langganan.
     </p>
     <div class="cm-tabs" role="tablist" aria-label="Jenis lokasi">
       <button
@@ -121,7 +146,9 @@ onMounted(load);
         Drop point
       </button>
     </div>
-    <section v-if="editing && session.owner" class="panel cm-panel cm-editor">
+    <section
+      v-if="editing && session.owner && !session.readOnly"
+      class="panel cm-panel cm-editor">
       <div class="cm-panel-heading">
         <div>
           <span class="cm-kicker">{{
@@ -218,8 +245,58 @@ onMounted(load);
             </h2>
             <p>{{ row.address || "Alamat belum diisi." }}</p>
             <small>{{ row.phone || "Nomor telepon belum diisi" }}</small>
+            <div v-if="closing === row.id" class="confirmation">
+              <strong>Tutup outlet {{ row.name }}?</strong>
+              <p>
+                Riwayatnya tetap tersimpan. Outlet baru bisa diaktifkan lagi
+                setelah langganan dibayar dan paketnya cukup.
+              </p>
+              <p v-if="saveTask.error.value" class="form-error" role="alert">
+                {{ saveTask.error.value }}
+                <RouterLink
+                  :to="{ path: '/shifts', query: { outlet: row.id } }"
+                  class="text-link"
+                  >Buka shift outlet ini</RouterLink
+                >
+              </p>
+              <div class="form-actions">
+                <button
+                  class="button secondary"
+                  :disabled="saveTask.busy.value"
+                  @click="closing = ''"
+                >
+                  Batal</button
+                ><button
+                  class="button danger"
+                  :disabled="saveTask.busy.value || !session.online"
+                  @click="closeOutlet(row)"
+                >
+                  {{ saveTask.busy.value ? "Menutup…" : "Ya, tutup outlet" }}
+                </button>
+              </div>
+            </div>
           </div>
-          <button
+          <template v-if="session.readOnly"
+            ><button
+              v-if="
+                row.kind === 'outlet' &&
+                row.active &&
+                activeOutlets > 1 &&
+                closing !== row.id
+              "
+              class="button secondary"
+              :aria-label="'Tutup outlet ' + row.name"
+              :disabled="!session.online || saveTask.busy.value"
+              @click="
+                closing = row.id;
+                saveTask.error.value = '';
+                saveTask.success.value = '';
+              "
+            >
+              Tutup outlet
+            </button></template
+          ><button
+            v-else
             class="button secondary"
             :aria-label="'Edit ' + row.name"
             :disabled="!session.online"

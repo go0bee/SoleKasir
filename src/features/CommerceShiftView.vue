@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRoute } from "vue-router";
 import { Wallet, DoorOpen, RefreshCw, Info, ArrowRight } from "lucide-vue-next";
 import {
   listLocations,
@@ -14,7 +15,8 @@ import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
 import AsyncState from "../components/AsyncState.vue";
 import "../commerce-management.css";
-const session = useSession(),
+const route = useRoute(),
+  session = useSession(),
   task = useTask(),
   saveTask = useTask();
 const locations = ref<Location[]>([]),
@@ -46,6 +48,7 @@ async function load(initial = false) {
       locations.value = await listLocations();
     if (!outletId.value)
       outletId.value =
+        outlets.value.find((o) => o.id === route.query.outlet)?.id ||
         outlets.value.find((o) => o.active)?.id || outlets.value[0]?.id || "";
     const selected = outletId.value;
     if (selected)
@@ -119,6 +122,12 @@ onMounted(() => {
     </header>
     <p v-if="saveTask.success.value" class="success-message" role="status">
       {{ saveTask.success.value }}
+      <RouterLink
+        v-if="session.readOnly && session.owner"
+        to="/locations"
+        class="text-link"
+        >Lanjut ke outlet</RouterLink
+      >
     </p>
     <section class="panel cm-panel">
       <form class="cm-toolbar" @submit.prevent="load()">
@@ -197,18 +206,22 @@ onMounted(() => {
             Catatan buka: {{ current.notes }}
           </p>
           <RouterLink
-            v-if="current"
+            v-if="current && !session.readOnly"
             :to="{ path: '/orders/new', query: { outletId: current.outletId } }"
             class="button"
             style="margin-top: 22px"
             ><DoorOpen :size="17" />Catat transaksi</RouterLink
           >
-          <p v-if="!current && !selectedOutlet?.active" class="cm-note">
+          <p v-if="!current && session.readOnly" class="cm-note">
+            Masa langganan habis. Shift baru bisa dibuka setelah langganan
+            dibayar.
+          </p>
+          <p v-else-if="!current && !selectedOutlet?.active" class="cm-note">
             Outlet nonaktif. Aktifkan outlet untuk membuka shift baru.
           </p>
         </section>
         <section
-          v-if="current || selectedOutlet?.active"
+          v-if="current || (selectedOutlet?.active && !session.readOnly)"
           class="panel cm-panel cm-editor"
         >
           <div class="cm-panel-heading">

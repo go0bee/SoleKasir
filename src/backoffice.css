@@ -340,3 +340,8 @@
   color: var(--foreground);
   box-shadow: var(--shadow);
 }
+.bo-steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  list-style: decimal;
+}

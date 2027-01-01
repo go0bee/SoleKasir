@@ -18,6 +18,7 @@ import {
   subscriptionPhase,
 } from "../domain/billing";
 import type { Billing, Invoice, Period } from "../domain/billing";
+import { listLocations } from "../data/commerce";
 import { planFeatures } from "../domain/subscriptions";
 import { dateKey, dateTime, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
@@ -40,6 +41,7 @@ const billing = ref<Billing>(),
   leaving = ref(false),
   paid = ref<Invoice>(),
   closed = ref(false),
+  activeOutlets = ref(0),
   now = ref(Date.now());
 let gone = false;
 const timer = setInterval(() => {
@@ -74,6 +76,11 @@ const offers = computed(() =>
 const chosen = computed(() =>
   offers.value.find(({ plan, offer }) => offer && plan.id === chosenId.value),
 );
+/** Outlet aktif yang harus ditutup dulu agar paket pilihan bisa dibeli. */
+const surplus = computed(() => {
+  const max = chosen.value?.plan.maxOutlets;
+  return max ? Math.max(0, activeOutlets.value - max) : 0;
+});
 const open = computed(() => {
   const invoice = billing.value?.openInvoice;
   return invoice && canCheckout(invoice, now.value) ? invoice : undefined;
@@ -103,6 +110,16 @@ function remembered() {
   }
 }
 
+/** Hanya untuk petunjuk lebih awal; server tetap memeriksa saat membayar. */
+async function countOutlets() {
+  try {
+    activeOutlets.value = (await listLocations()).filter(
+      (place) => place.kind === "outlet" && place.active,
+    ).length;
+  } catch (cause) {
+    console.error("Jumlah outlet belum terbaca:", cause);
+  }
+}
 async function load() {
   await task.run(async () => {
     billing.value = await getBilling();
@@ -170,7 +187,7 @@ function restored(event: PageTransitionEvent) {
   void start();
 }
 async function start() {
-  await Promise.all([load(), loadInvoices()]);
+  await Promise.all([load(), loadInvoices(), countOutlets()]);
   const id = remembered() || billing.value?.openInvoice?.id;
   if (id && session.online) await check(id, 5);
 }
@@ -383,7 +400,30 @@ onUnmounted(() => window.removeEventListener("pageshow", restored));
               Paket {{ chosen.plan.name }} mulai berlaku hari ini,
               {{ longDate(dateKey(now)) }}, begitu pembayaran diterima.
             </p>
-            <p class="field-help">
+            <div v-if="surplus" class="notice" role="status">
+              <p>
+                Paket {{ chosen.plan.name }} hanya untuk
+                {{ chosen.plan.maxOutlets }} outlet aktif, sedangkan toko ini
+                punya {{ activeOutlets }}. Sebelum membayar:
+              </p>
+              <ol class="bo-steps">
+                <li>
+                  Tutup shift yang masih terbuka di outlet yang tidak dipakai,
+                  di <RouterLink to="/shifts" class="text-link">Shift kasir</RouterLink>.
+                </li>
+                <li>
+                  {{
+                    session.readOnly ? "Tutup" : "Nonaktifkan"
+                  }}
+                  {{ surplus }} outlet di
+                  <RouterLink to="/locations" class="text-link"
+                    >Outlet & drop point</RouterLink
+                  >.
+                </li>
+                <li>Kembali ke sini, lalu bayar.</li>
+              </ol>
+            </div>
+            <p v-else class="field-help">
               Anda akan dibawa ke halaman pembayaran Fintar, lalu kembali ke
               sini.
             </p>
@@ -394,7 +434,11 @@ onUnmounted(() => window.removeEventListener("pageshow", restored));
               <button
                 class="button"
                 :disabled="
-                  payTask.busy.value || leaving || checking || !session.online
+                  payTask.busy.value ||
+                  leaving ||
+                  checking ||
+                  surplus > 0 ||
+                  !session.online
                 "
                 @click="pay"
               >
