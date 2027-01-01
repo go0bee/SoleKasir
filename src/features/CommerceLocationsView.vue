@@ -84,7 +84,13 @@ onMounted(load);
     <header class="page-heading">
       <div>
         <h1>Outlet & drop point</h1>
-        <p>Kelola lokasi pengerjaan dan titik penerimaan barang.</p>
+        <p>
+          Kelola lokasi pengerjaan dan titik penerimaan barang.
+          <template v-if="session.subscription?.plan?.maxOutlets"
+            >Paket {{ session.subscription.plan.name }}: maksimal
+            {{ session.subscription.plan.maxOutlets }} outlet aktif.</template
+          >
+        </p>
       </div>
       <button
         v-if="session.owner"

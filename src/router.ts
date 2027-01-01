@@ -58,6 +58,16 @@ const router = createRouter({
       component: () => import("./features/SubscriptionAdminView.vue"),
       meta: { title: "Persetujuan langganan", admin: true },
     },
+    {
+      path: "/admin/plans",
+      component: () => import("./features/AdminPlansView.vue"),
+      meta: { title: "Paket & aturan langganan", admin: true },
+    },
+    {
+      path: "/admin/invoices",
+      component: () => import("./features/AdminInvoicesView.vue"),
+      meta: { title: "Tagihan langganan", admin: true },
+    },
     { path: "/app", component: DashboardView, meta: { title: "Beranda" } },
     { path: "/orders", component: OrdersView, meta: { title: "Order" } },
     {
@@ -182,6 +192,9 @@ router.beforeEach(async (to) => {
   // Sudah bisa bekerja: undangan yang tersimpan tidak dibutuhkan lagi.
   clearInvite();
   if (to.meta.owner && !session.owner) return "/more";
+  // Order baru pasti ditolak server; jangan biarkan diisi sampai selesai.
+  if (to.path === "/orders/new" && session.readOnly)
+    return session.owner ? "/plan" : "/app";
 });
 router.afterEach((to) => {
   const landing = !!to.meta.landing;

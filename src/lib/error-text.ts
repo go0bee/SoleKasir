@@ -24,7 +24,21 @@ const messages: Record<string, string> = {
   STORE_REQUIRED: "Toko belum dipilih. Muat ulang halaman ini.",
   STORE_NOT_FOUND: "Toko tidak ditemukan di server.",
   SUBSCRIPTION_INACTIVE:
-    "Masa langganan toko berakhir atau ditangguhkan. Hubungi pengelola SoleKasir.",
+    "Masa langganan toko sudah habis, jadi data hanya bisa dilihat. Pemilik toko bisa memperpanjang di menu Langganan.",
+  PLAN_FEATURE_REQUIRED:
+    "Fitur ini tidak termasuk paket langganan toko Anda. Pemilik toko bisa mengganti paket di menu Langganan.",
+  PLAN_OUTLET_LIMIT:
+    "Jumlah outlet aktif melebihi batas paket. Nonaktifkan outlet lain, atau pilih paket yang lebih besar di menu Langganan.",
+  STORE_SUSPENDED: "Toko ini sedang ditangguhkan. Hubungi pengelola SoleKasir.",
+  SUBSCRIPTION_HAS_NO_END:
+    "Langganan toko ini tanpa batas waktu, jadi tidak ada yang perlu dibayar.",
+  PAYMENT_NOT_CONFIGURED:
+    "Pembayaran online belum disiapkan. Hubungi pengelola SoleKasir.",
+  PAYMENT_PROVIDER_ERROR:
+    "Layanan pembayaran sedang tidak bisa dihubungi. Coba lagi sebentar. Jika sudah membayar, jangan bayar lagi.",
+  INVOICE_NOT_FOUND: "Tagihan ini tidak ditemukan.",
+  PLAN_NOT_FOUND: "Paket ini tidak ditemukan.",
+  PLAN_CODE_TAKEN: "Kode paket ini sudah dipakai. Pilih kode lain.",
   RATE_LIMITED: "Permintaan terlalu rapat. Tunggu sebentar, lalu coba lagi.",
   VALIDATION_FAILED: fields,
   INVALID_PARAMETER: fields,
@@ -134,7 +148,7 @@ const fieldNames: Record<string, string> = {
   description: "deskripsi",
   price: "harga",
   cost: "harga pokok",
-  code: "kode promo",
+  code: "kode",
   starts_on: "tanggal mulai",
   ends_on: "tanggal akhir",
   expires_on: "tanggal masa aktif",
@@ -156,6 +170,15 @@ const fieldNames: Record<string, string> = {
   value: "besar potongan",
   spend: "belanja untuk satu poin",
   adjustments: "penyesuaian gaji",
+  payer: "email atau nomor telepon akun Anda",
+  price_month: "harga per bulan",
+  price_year: "harga per tahun",
+  max_outlets: "batas outlet",
+  trial_plan_id: "paket masa coba",
+  trial_days: "lama masa coba",
+  grace_days: "masa tenggang",
+  month_methods: "metode bayar bulanan",
+  year_methods: "metode bayar tahunan",
 };
 
 /** Kalimat untuk pengguna. Galat dari luar aplikasi dicatat utuh di konsol. */

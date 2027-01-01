@@ -289,3 +289,54 @@
     padding: 8mm;
   }
 }
+/* Langganan: pilihan paket dan halaman pengelola. */
+.bo-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bo-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
+}
+.bo-plans > .panel {
+  align-content: start;
+}
+.bo-plans > .panel.chosen {
+  border-color: var(--primary);
+}
+.bo-plan-price {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.bo-features.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bo-features .off,
+.bo-features .off svg {
+  color: var(--muted-foreground);
+}
+.bo-features svg {
+  flex: none;
+}
+.bo-admin-nav {
+  margin-bottom: 24px;
+}
+.bo-admin-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.bo-admin-nav a.router-link-active {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow);
+}

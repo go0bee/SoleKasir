@@ -33,6 +33,7 @@ import { getSettings } from "./data/repository";
 import { errorText, settingsKey, reloadSettingsKey } from "./components/state";
 import { homePath } from "./lib/home-path";
 import UpdateNotice from "./components/UpdateNotice.vue";
+import SubscriptionNotice from "./components/SubscriptionNotice.vue";
 const session = useSession(),
   route = useRoute(),
   router = useRouter(),
@@ -252,7 +253,7 @@ function active(to: string) {
           v-if="session.platformAdmin"
           to="/admin/subscriptions"
           :class="{ active: route.meta.admin }"
-          ><ShieldCheck :size="19" />Persetujuan langganan</RouterLink
+          ><ShieldCheck :size="19" />Pengelola SoleKasir</RouterLink
         >
       </nav>
     </aside>
@@ -291,6 +292,7 @@ function active(to: string) {
         >
       </div>
       <UpdateNotice />
+      <SubscriptionNotice />
       <main id="main" class="main-content">
         <p v-if="settingsError" class="notice no-print" role="alert">
           Profil toko belum terbaca, jadi nota belum lengkap. {{ settingsError }}

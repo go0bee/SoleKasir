@@ -119,7 +119,13 @@ onMounted(load);
     <div class="panel-heading">
       <h2>Member & poin</h2>
       <button
-        v-if="!active && plans.length && outlets.length"
+        v-if="
+          !active &&
+          plans.length &&
+          outlets.length &&
+          session.hasFeature('loyalty') &&
+          !session.readOnly
+        "
         type="button"
         class="button secondary"
         :disabled="!session.online"

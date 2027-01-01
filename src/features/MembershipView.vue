@@ -19,6 +19,7 @@ import type {
 import { dateTime, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
+import PlanFeatureNotice from "../components/PlanFeatureNotice.vue";
 import AsyncState from "../components/AsyncState.vue";
 import "../commerce-management.css";
 import "../backoffice.css";
@@ -107,12 +108,16 @@ onMounted(load);
       <button
         v-if="tab === 'plans'"
         class="button"
-        :disabled="!session.online"
+        :disabled="!session.online || !session.hasFeature('loyalty')"
         @click="edit()"
       >
         <Plus :size="18" />Paket baru
       </button>
     </header>
+    <PlanFeatureNotice feature="loyalty"
+      >Poin dan membership yang sudah ada tetap bisa dipakai, tetapi poin baru
+      tidak bertambah dan paket tidak bisa dijual.</PlanFeatureNotice
+    >
     <p v-if="saveTask.success.value" class="success-message" role="status">
       {{ saveTask.success.value }}
     </p>
@@ -174,7 +179,11 @@ onMounted(load);
             <div class="form-actions">
               <button
                 class="button"
-                :disabled="saveTask.busy.value || !session.online"
+                :disabled="
+                  saveTask.busy.value ||
+                  !session.online ||
+                  !session.hasFeature('loyalty')
+                "
               >
                 {{ saveTask.busy.value ? "Menyimpan…" : "Simpan aturan" }}
               </button>

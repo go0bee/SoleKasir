@@ -25,10 +25,12 @@ import type {
   PayrollSummary,
   Slip,
 } from "../domain/backoffice";
+import { ApiError } from "../lib/api";
 import { dateKey, rupiah } from "../domain/business";
 import { useSession } from "../stores/session";
 import { useSettings, useTask } from "../components/state";
 import { printNow } from "../lib/order-aftercare";
+import PlanFeatureNotice from "../components/PlanFeatureNotice.vue";
 import AsyncState from "../components/AsyncState.vue";
 import { vDialogFocus } from "../components/commerce-dialog";
 import "../commerce-management.css";
@@ -46,6 +48,8 @@ const period = ref(dateKey().slice(0, 7)),
   basis = ref<CommissionBasis>("service"),
   confirm = ref<"final" | "paid" | "">(""),
   paper = ref<Slip>();
+/** Paket toko tanpa fitur gaji: hanya bulan yang sudah terkunci yang bisa dibuka. */
+const blocked = ref(false);
 let payKey = "";
 const pay = reactive<{ outletId: string; method: PosMethod }>({
   outletId: "",
@@ -119,16 +123,23 @@ async function load() {
   if (!period.value) return;
   await task.run(async () => {
     const month = period.value;
-    const [saves, places, payroll, chosen] = await Promise.all([
+    const [saves, places, chosen] = await Promise.all([
       listPayroll(),
       listLocations(),
-      getPayroll(month),
       getCommissionBasis(),
     ]);
     basis.value = chosen;
-    if (month !== period.value) return;
-    show(payroll);
     history.value = saves;
+    // Tanpa fitur gaji server menolak bulan yang belum dikunci; riwayatnya tetap tampil.
+    blocked.value = false;
+    const payroll = await getPayroll(month).catch((error) => {
+      if (error instanceof ApiError && error.code === "PLAN_FEATURE_REQUIRED")
+        return undefined;
+      throw error;
+    });
+    if (month !== period.value) return;
+    blocked.value = !payroll;
+    if (payroll) show(payroll);
     outlets.value = places.filter(
       (place) => place.kind === "outlet" && place.active,
     );
@@ -199,6 +210,9 @@ onMounted(load);
           required
       /></label>
     </header>
+    <PlanFeatureNotice feature="payroll"
+      >Gaji yang sudah dikunci tetap bisa dibuka.</PlanFeatureNotice
+    >
     <p v-if="saveTask.success.value" class="success-message" role="status">
       {{ saveTask.success.value }}
     </p>
@@ -210,6 +224,7 @@ onMounted(load);
       {{ saveTask.error.value }}
     </p>
     <AsyncState
+      v-if="!blocked || task.busy.value"
       :loading="task.busy.value"
       :error="task.error.value"
       :empty="!slips.length"
@@ -341,7 +356,9 @@ onMounted(load);
       </section>
     </AsyncState>
     <section
-      v-if="!task.busy.value && !task.error.value"
+      v-if="
+        !task.busy.value && !task.error.value && session.hasFeature('payroll')
+      "
       class="panel form-panel"
     >
       <label

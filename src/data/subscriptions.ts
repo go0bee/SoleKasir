@@ -3,8 +3,9 @@ import { ApiError } from "../lib/api";
 import type { Page } from "../lib/api";
 import { Timestamp } from "../lib/time";
 import { api } from "./client";
-import { dateKey, dayRange, normalizePhone } from "../domain/business";
+import { dateKey, normalizePhone } from "../domain/business";
 import type {
+  PlanFeature,
   RegistrationInput,
   SignupRequest,
   Subscription,
@@ -27,6 +28,15 @@ export interface ApiSubscription {
   access: "active" | "expired" | "suspended";
   expires_on: string;
   reason: string;
+  works_until: string;
+  is_trial: boolean;
+  plan: {
+    id: string;
+    code: string;
+    name: string;
+    max_outlets: number | null;
+    features: PlanFeature[];
+  } | null;
 }
 const toRequest = (row: ApiApplication): SignupRequest => ({
   id: row.id,
@@ -42,10 +52,17 @@ const toRequest = (row: ApiApplication): SignupRequest => ({
   reviewedAt: row.reviewed_at ? Timestamp.parse(row.reviewed_at) : null,
 });
 export const toSubscription = (row: ApiSubscription): Subscription => ({
-  status: row.access === "suspended" ? "suspended" : "active",
-  expiresAt: row.expires_on
-    ? Timestamp.fromMillis(dayRange(row.expires_on).end.toMillis() - 1)
-    : null,
+  access: row.access,
+  expiresOn: row.expires_on,
+  worksUntil: row.works_until,
+  trial: row.is_trial,
+  plan: row.plan && {
+    id: row.plan.id,
+    code: row.plan.code,
+    name: row.plan.name,
+    maxOutlets: row.plan.max_outlets,
+    features: row.plan.features,
+  },
   reason: row.reason,
 });
 
@@ -114,11 +131,13 @@ export async function submitApplication(input: RegistrationInput) {
     address: value.address,
   });
 }
-export async function approveApplication(id: string, date: string) {
+/** Tanpa tanggal, toko mulai dengan masa coba. */
+export async function approveApplication(id: string, date = "") {
   online();
-  await api.post(`/admin/applications/${id}/approve`, {
-    expires_on: subscriptionEnd(date),
-  });
+  await api.post(
+    `/admin/applications/${id}/approve`,
+    date ? { expires_on: subscriptionEnd(date) } : {},
+  );
 }
 export async function rejectApplication(id: string, reason: string) {
   online();
@@ -131,6 +150,7 @@ export async function setSubscription(
   date: string,
   status: "active" | "suspended",
   reason: string,
+  planId = "",
 ) {
   online();
   if (request.status !== "approved" || !request.storeId)
@@ -140,7 +160,13 @@ export async function setSubscription(
   await api.put(
     `/admin/stores/${request.storeId}/subscription`,
     status === "active"
-      ? { status, expires_on: subscriptionEnd(date), reason: reason.trim() }
+      ? {
+          status,
+          expires_on: subscriptionEnd(date),
+          reason: reason.trim(),
+          // Tanpa plan_id, paket toko tidak berubah.
+          ...(planId ? { plan_id: planId } : {}),
+        }
       : { status, reason: reason.trim() },
   );
 }

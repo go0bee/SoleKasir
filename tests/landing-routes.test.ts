@@ -53,7 +53,7 @@ it("active members enter workspace and auth pages redirect there", async () => {
   expect(await visit("/signup")).toBe("/app");
 });
 
-it.each(["pending", "rejected", "expired"])("%s businesses cannot enter workspace", async (accessState) => {
+it.each(["pending", "rejected", "suspended"])("%s businesses cannot enter workspace", async (accessState) => {
   Object.assign(harness.session, { user: { uid: "applicant" }, accessState });
   expect(await visit("/app")).toBe("/pending");
   expect(await visit("/login")).toBe("/pending");
@@ -82,7 +82,7 @@ it("general POS management routes remain owner-only while cashier can work shift
 });
 
 it("inactive accounts cannot reach new operational or management routes", async () => {
-  Object.assign(harness.session, { user: { uid: "inactive" }, member: { role: "owner" }, accessState: "expired", owner: true });
+  Object.assign(harness.session, { user: { uid: "inactive" }, member: { role: "owner" }, accessState: "suspended", owner: true });
   for (const path of ["/catalog", "/locations", "/shifts", "/printer"])
     expect(await visit(path)).toBe("/pending");
 });
@@ -137,4 +137,19 @@ it("member settings are for owners", async () => {
 it("a deactivated cashier only sees the pending page", async () => {
   Object.assign(harness.session, { user: { uid: "x" }, accessState: "inactive" });
   for (const path of ["/app", "/orders", "/staff"]) expect(await visit(path)).toBe("/pending");
+});
+
+it("an ended subscription still opens the workspace to look at, but not the cash register", async () => {
+  Object.assign(harness.session, { user: { uid: "owner" }, member: { role: "owner" }, accessState: "active", owner: true, readOnly: true });
+  for (const path of ["/app", "/orders", "/reports", "/plan"]) expect(await visit(path)).toBeUndefined();
+  expect(await visit("/orders/new")).toBe("/plan");
+  Object.assign(harness.session, { member: { role: "kasir" }, owner: false });
+  expect(await visit("/orders/new")).toBe("/app");
+});
+
+it("plans and invoices of all stores are for platform admins", async () => {
+  Object.assign(harness.session, { user: { uid: "owner" }, member: { role: "owner" }, accessState: "active", owner: true });
+  for (const path of ["/admin/plans", "/admin/invoices"]) expect(await visit(path)).toBe("/pending");
+  harness.session.platformAdmin = true;
+  for (const path of ["/admin/plans", "/admin/invoices"]) expect(await visit(path)).toBe(true);
 });

@@ -26,6 +26,7 @@ import {
 } from "lucide-vue-next";
 import { useSession } from "../stores/session";
 import { useSettings, useTask } from "../components/state";
+import { longDate } from "../domain/billing";
 import { emulator } from "../lib/firebase";
 import AuthMethods from "../components/AuthMethods.vue";
 const session = useSession(),
@@ -120,7 +121,7 @@ async function logout() {
           ><span class="menu-icon"><CalendarCheck :size="22" /></span
           ><span
             ><strong>Langganan</strong
-            ><small>Masa aktif SoleKasir</small></span
+            ><small>Paket, pembayaran, dan masa aktif</small></span
           ><ChevronRight :size="20"
         /></RouterLink>
       </section>
@@ -152,20 +153,15 @@ async function logout() {
           Akun pemilik usaha memerlukan persetujuan pengelola SoleKasir. Akses
           kasir dibuka pemilik toko lewat menu Karyawan.
         </p>
-        <p v-if="session.subscription?.expiresAt" class="notice compact">
-          Langganan aktif hingga
-          {{
-            new Intl.DateTimeFormat("id-ID", {
-              timeZone: "Asia/Jakarta",
-              dateStyle: "long",
-            }).format(session.subscription.expiresAt.toMillis())
-          }}. Hubungi pengelola SoleKasir untuk perpanjangan.
+        <p v-if="session.subscription?.expiresOn" class="notice compact">
+          {{ session.subscription.trial ? "Masa coba" : "Langganan" }} sampai
+          {{ longDate(session.subscription.expiresOn) }}.
         </p>
         <RouterLink
           v-if="session.platformAdmin"
           to="/admin/subscriptions"
           class="text-link"
-          ><ShieldCheck :size="18" />Persetujuan langganan</RouterLink
+          ><ShieldCheck :size="18" />Pengelola SoleKasir</RouterLink
         >
         <p v-if="task.error.value" class="form-error">{{ task.error.value }}</p>
         <div v-if="confirm" class="confirmation">

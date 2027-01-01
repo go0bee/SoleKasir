@@ -51,7 +51,10 @@ Nama, alamat, telepon, jam, dan ketentuan toko tersimpan di server dan sama di s
 - **Gaji** (pemilik): pokok + komisi + tambahan − absen − kerusakan − kasbon. Komisi rupiah dihitung per layanan atau per barang, dipilih pemilik di halaman Gaji. Per layanan: sepatu dengan dua layanan dihitung dua kali. Per barang: dihitung sekali untuk petugasnya. Pilihan ini berlaku untuk semua gaji yang belum dikunci. Draf → terkunci → dibayar. Hanya pemilik yang bisa mengunci, dan bulannya harus sudah berakhir. Menandai dibayar mencatat satu pengeluaran berkategori Gaji.
 - **Stok** (pemilik): bahan, produk jual, takaran per layanan, dan riwayat. Server memotong stok bersamaan dengan tersimpannya order dan mengembalikannya bila order dibatalkan. Stok boleh minus. Paket memotong bahan dari semua layanan di dalamnya.
 - **Pengeluaran** (pemilik): setiap catatan memakai satu kategori. Total per kategori ada di Laporan, tab Keuangan, dan di CSV.
-- **Langganan** (pemilik): masa aktif toko.
+- **Langganan** (pemilik): paket, masa aktif, pembayaran lewat Fintar, dan riwayat tagihan. Status bayar selalu ditanyakan ke backend, bukan dibaca dari alamat kembali.
+  - Setelah masa tenggang habis, data toko hanya bisa dilihat dan kasir ditutup sampai pemilik membayar.
+  - Fitur di luar paket (gaji, member dan poin, antar jemput) diberi keterangan di halamannya. Toko tanpa paket memakai semua fitur.
+- **Pengelola SoleKasir** (admin platform): permohonan di `/admin/subscriptions`, harga dan isi paket, masa coba, masa tenggang, dan metode bayar di `/admin/plans`, tagihan semua toko di `/admin/invoices`.
 - Kasir dapat menyimpan satu draf keranjang per akun di perangkat, serta mencetak nota dan label otomatis.
 
 Belum ada: foto barang, akun teknisi/kurir, absensi, kuota promo, dan pindai QR.

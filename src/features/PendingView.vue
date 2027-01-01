@@ -13,6 +13,7 @@ import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
 import { submitApplication } from "../data/subscriptions";
 import { dateTime } from "../domain/business";
+import { longDate } from "../domain/billing";
 import { readInvite } from "../lib/invite-link";
 const session = useSession(),
   router = useRouter(),
@@ -45,9 +46,9 @@ const missing = computed(
     !session.member &&
     !session.platformAdmin &&
     session.accessState !== "error" &&
-    session.accessState !== "expired",
+    session.accessState !== "suspended",
 );
-const suspended = computed(() => session.subscription?.status === "suspended");
+const suspended = computed(() => session.accessState === "suspended");
 const title = computed(() =>
   session.accessState === "error"
     ? "Akses belum dapat diperiksa"
@@ -55,8 +56,6 @@ const title = computed(() =>
       ? "Akses belum aktif"
       : suspended.value
       ? "Akses toko ditangguhkan"
-      : session.accessState === "expired"
-        ? "Langganan perlu diperpanjang"
         : session.application?.status === "rejected"
           ? "Permohonan belum disetujui"
           : session.member && session.accessState === "active"
@@ -102,7 +101,6 @@ async function logout() {
         ><CircleAlert
           v-if="
             suspended ||
-            session.accessState === 'expired' ||
             session.accessState === 'error' ||
             session.application?.status === 'rejected'
           "
@@ -125,12 +123,8 @@ async function logout() {
         toko sedang dimatikan. Hubungi pemilik toko atau pengelola SoleKasir,
         lalu periksa lagi di sini.
       </p>
-      <p
-        v-else-if="suspended || session.accessState === 'expired'"
-        class="muted"
-      >
-        Hubungi pengelola SoleKasir untuk konfirmasi dan perpanjangan akses.
-        Perpanjangan membutuhkan persetujuan pengelola.
+      <p v-else-if="suspended" class="muted">
+        Hubungi pengelola SoleKasir untuk membuka akses toko kembali.
       </p>
       <p v-else-if="session.application?.status === 'rejected'" class="muted">
         Hubungi pengelola SoleKasir untuk meninjau permohonan Anda kembali.
@@ -185,9 +179,8 @@ async function logout() {
           <dd>{{ dateTime(session.application.createdAt) }}</dd>
         </div>
       </dl>
-      <p v-if="session.subscription?.expiresAt" class="field-help">
-        Masa langganan hingga
-        {{ dateTime(session.subscription.expiresAt) }} (Asia/Jakarta).
+      <p v-if="session.subscription?.expiresOn" class="field-help">
+        Masa langganan sampai {{ longDate(session.subscription.expiresOn) }}.
       </p>
       <form v-if="missing" class="inline-form" @submit.prevent="save">
         <div class="form-grid">

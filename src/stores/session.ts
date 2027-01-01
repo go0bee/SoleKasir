@@ -12,7 +12,9 @@ import { ApiError } from "../lib/api";
 import { api, onStoreClosed, setStoreId } from "../data/client";
 import { createAuthMethods, authErrorText } from "../lib/auth-methods";
 import type { Membership } from "../domain/types";
+import { subscriptionPhase } from "../domain/billing";
 import type {
+  PlanFeature,
   RegistrationInput,
   SignupRequest,
   Subscription,
@@ -58,7 +60,7 @@ export const useSession = defineStore("session", () => {
     | "inactive"
     | "pending"
     | "rejected"
-    | "expired"
+    | "suspended"
     | "unassigned"
     | "error"
   >("unassigned");
@@ -66,10 +68,19 @@ export const useSession = defineStore("session", () => {
   const accessValid = computed(
     () =>
       !!member.value &&
-      subscription.value?.status === "active" &&
-      (!subscription.value.expiresAt ||
-        subscription.value.expiresAt.toMillis() > clock.value),
+      !!subscription.value &&
+      subscription.value.access !== "suspended",
   );
+  const phase = computed(() =>
+    subscription.value
+      ? subscriptionPhase(subscription.value, clock.value)
+      : null,
+  );
+  /** Langganan dan masa tenggang habis: server hanya melayani pembacaan. */
+  const readOnly = computed(() => phase.value === "ended");
+  const hasFeature = (feature: PlanFeature) =>
+    !subscription.value?.plan ||
+    subscription.value.plan.features.includes(feature);
   const owner = computed(
     () => accessValid.value && member.value?.role === "owner",
   );
@@ -81,10 +92,6 @@ export const useSession = defineStore("session", () => {
   });
   setInterval(() => {
     clock.value = Date.now();
-    if (member.value && !accessValid.value) {
-      member.value = null;
-      accessState.value = "expired";
-    }
   }, 15000);
   let revision = 0,
     resolveReady: () => void;
@@ -115,14 +122,16 @@ export const useSession = defineStore("session", () => {
       platformAdmin.value = admin;
       application.value = request;
       const store =
-        stores.find((row) => row.subscription.access === "active") || stores[0];
+        stores.find((row) => row.subscription.access === "active") ||
+        stores.find((row) => row.subscription.access === "expired") ||
+        stores[0];
       if (store) {
         setStoreId(store.store_id);
         activeStoreId.value = store.store_id;
         storeName.value = store.store_name;
         subscription.value = toSubscription(store.subscription);
         clock.value = Date.now();
-        if (store.subscription.access === "active") {
+        if (store.subscription.access !== "suspended") {
           member.value = {
             role: store.role === "owner" ? "owner" : "kasir",
             name:
@@ -130,7 +139,7 @@ export const useSession = defineStore("session", () => {
             active: true,
           };
           accessState.value = "active";
-        } else accessState.value = "expired";
+        } else accessState.value = "suspended";
       } else if (request?.status === "pending" || request?.status === "rejected")
         accessState.value = request.status;
       // Permohonan sudah disetujui, tetapi akunnya tidak lagi punya toko.
@@ -147,8 +156,25 @@ export const useSession = defineStore("session", () => {
       resolveReady();
     }
   }
+  /** Langganan terbaru tanpa menutup halaman, supaya isian tidak hilang. */
+  async function reloadSubscription() {
+    const version = revision,
+      store = (await listStores()).find(
+        (row) => row.store_id === activeStoreId.value,
+      );
+    if (version !== revision) return;
+    if (!store || store.subscription.access === "suspended") {
+      await refresh();
+      return;
+    }
+    subscription.value = toSubscription(store.subscription);
+    clock.value = Date.now();
+  }
   onStoreClosed(() => {
-    if (accessState.value === "active") void refresh();
+    if (accessState.value === "active" && !readOnly.value)
+      void reloadSubscription().catch((cause) =>
+        console.error("Langganan belum bisa diperiksa:", cause),
+      );
   });
   const methods = createAuthMethods({ auth, emulator, afterAuth: refresh });
   void methods
@@ -228,7 +254,11 @@ export const useSession = defineStore("session", () => {
     subscription,
     accessState,
     accessValid,
+    phase,
+    readOnly,
+    hasFeature,
     refresh,
+    reloadSubscription,
     login,
     signup,
     register,

@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { ref, watch } from "vue";
 import {
   ShieldCheck,
   RefreshCw,
   Check,
   ChevronRight,
-  LogOut,
-  Footprints,
 } from "lucide-vue-next";
 import type { SignupRequest, Subscription } from "../domain/subscriptions";
 import {
@@ -20,8 +17,11 @@ import {
 import { useSession } from "../stores/session";
 import { useTask } from "../components/state";
 import { dateKey, dateTime } from "../domain/business";
+import { getBillingSettings, listPlans } from "../data/billing";
+import { longDate, subscriptionPhase } from "../domain/billing";
+import type { BillingSettings, PlatformPlan } from "../domain/billing";
+import AdminShell from "../components/AdminShell.vue";
 const session = useSession(),
-  router = useRouter(),
   task = useTask(),
   action = useTask(),
   details = useTask();
@@ -35,9 +35,20 @@ const expiry = ref(dateKey(Date.now() + 30 * 86400000)),
   reason = ref(""),
   mode = ref<"approve" | "reject" | "extend" | "suspend">(),
   confirmation = ref(false);
-const standalone = computed(
-  () => !session.member || session.accessState !== "active",
-);
+const plans = ref<PlatformPlan[]>([]),
+  rules = ref<BillingSettings>(),
+  trial = ref(true),
+  planId = ref("");
+const planName = (id: string) =>
+  plans.value.find((plan) => plan.id === id)?.name || "";
+const phaseLabels = {
+  endless: "Aktif",
+  active: "Aktif",
+  ending: "Segera habis",
+  grace: "Masa tenggang",
+  ended: "Habis, hanya bisa dilihat",
+  suspended: "Ditangguhkan",
+};
 const labels = {
   pending: "Menunggu",
   approved: "Disetujui",
@@ -68,10 +79,10 @@ async function select(request: SignupRequest) {
       const value = await getApplicationSubscription(request);
       if (selected.value?.id === request.id) {
         subscription.value = value;
-        if (value?.expiresAt && value.expiresAt.toMillis() > Date.now())
+        if (value && value.expiresOn > dateKey())
           expiry.value = dateKey(
             Math.min(
-              value.expiresAt.toMillis() + 30 * 86400000,
+              Date.parse(value.expiresOn + "T12:00:00+07:00") + 30 * 86400000,
               Date.now() + 365 * 86400000,
             ),
           );
@@ -80,10 +91,26 @@ async function select(request: SignupRequest) {
 }
 function open(next: NonNullable<typeof mode.value>) {
   mode.value = next;
+  trial.value = true;
+  planId.value = "";
+  if (!rules.value) void loadRules();
   confirmation.value = false;
   reason.value = "";
   action.error.value = "";
   action.success.value = "";
+}
+/** Paket dan masa coba hanya pelengkap formulir; gagal memuatnya tidak menutup halaman. */
+async function loadRules() {
+  try {
+    const [list, settings] = await Promise.all([
+      listPlans(),
+      getBillingSettings(),
+    ]);
+    plans.value = list;
+    rules.value = settings;
+  } catch (cause) {
+    console.error("Paket belum bisa dimuat:", cause);
+  }
 }
 async function commit() {
   const request = selected.value,
@@ -100,7 +127,7 @@ async function commit() {
   const result = await action.run(
     async () => {
       if (operation === "approve")
-        await approveApplication(request.id, expiry.value);
+        await approveApplication(request.id, trial.value ? "" : expiry.value);
       else if (operation === "reject")
         await rejectApplication(request.id, reason.value);
       else
@@ -109,6 +136,7 @@ async function commit() {
           expiry.value,
           operation === "suspend" ? "suspended" : "active",
           reason.value,
+          planId.value,
         );
       return true;
     },
@@ -127,12 +155,6 @@ async function commit() {
     await load();
   }
 }
-async function logout() {
-  await action.run(async () => {
-    await session.logout();
-    await router.replace("/login");
-  });
-}
 watch(
   status,
   () => {
@@ -146,28 +168,12 @@ watch(
 );
 </script>
 <template>
-  <component
-    :is="standalone ? 'main' : 'section'"
-    :class="{ 'admin-standalone': standalone }"
-  >
-    <header v-if="standalone" class="admin-account-header">
-      <div class="brand">
-        <span class="brand-mark"><Footprints :size="25" /></span
-        ><span>SoleKasir<small>Administrasi langganan</small></span>
-      </div>
-      <button
-        class="button secondary"
-        :disabled="action.busy.value"
-        @click="logout"
-      >
-        <LogOut :size="17" />Keluar
-      </button>
-    </header>
+  <AdminShell>
     <section class="page-heading">
       <div>
         <h1>Persetujuan langganan</h1>
         <p>
-          Tinjau usaha, buka akses, dan kelola masa langganan secara manual.
+          Tinjau usaha, buka akses, dan atur langganan toko bila perlu.
         </p>
       </div>
       <button
@@ -180,9 +186,9 @@ watch(
     </section>
     <div class="notice compact ws-notice">
       <ShieldCheck :size="17" /><span
-        >Persetujuan membuka ruang kerja terpisah untuk pemilik usaha. Konfirmasi
-        langganan dilakukan di luar aplikasi; keputusan ini tidak mencatat
-        pembayaran otomatis.</span
+        >Persetujuan membuka ruang kerja terpisah untuk pemilik usaha. Mereka
+        membayar langganan sendiri di menu Langganan. Perpanjangan di halaman
+        ini tidak dicatat sebagai pembayaran.</span
       >
     </div>
     <p v-if="action.success.value" class="success-message" role="status">
@@ -305,22 +311,27 @@ watch(
           </p>
           <div v-if="subscription" class="subscription-period">
             <span class="eyebrow">Masa langganan</span
-            ><strong>{{ dateTime(subscription.expiresAt) }}</strong
+            ><strong>{{
+              subscription.expiresOn
+                ? longDate(subscription.expiresOn)
+                : "Tanpa batas waktu"
+            }}</strong
             ><span
               class="badge"
               :class="{
-                green:
-                  subscription.status === 'active' &&
-                  (subscription.expiresAt?.toMillis() || 0) > Date.now(),
+                green: ['active', 'endless'].includes(
+                  subscriptionPhase(subscription),
+                ),
               }"
-              >{{
-                subscription.status === "suspended"
-                  ? "Ditangguhkan"
-                  : (subscription.expiresAt?.toMillis() || 0) <= Date.now()
-                    ? "Kedaluwarsa"
-                    : "Aktif"
-              }}</span
+              >{{ phaseLabels[subscriptionPhase(subscription)] }}</span
             >
+            <p class="field-help">
+              {{
+                subscription.plan
+                  ? "Paket " + subscription.plan.name
+                  : "Tanpa paket, semua fitur terbuka"
+              }}{{ subscription.trial ? ", masa coba" : "" }}
+            </p>
             <p v-if="subscription.reason" class="field-help">
               {{ subscription.reason }}
             </p>
@@ -347,12 +358,12 @@ watch(
                 @click="open('extend')"
               >
                 {{
-                  subscription?.status === "suspended"
+                  subscription?.access === "suspended"
                     ? "Aktifkan kembali"
                     : "Perpanjang langganan"
                 }}</button
               ><button
-                v-if="subscription?.status !== 'suspended'"
+                v-if="subscription?.access !== 'suspended'"
                 class="button secondary danger-text"
                 :disabled="
                   !session.online || !!details.error.value || !subscription
@@ -383,7 +394,37 @@ watch(
                       : "Perbarui langganan"
               }}
             </h3>
-            <label v-if="mode === 'approve' || mode === 'extend'"
+            <label v-if="mode === 'approve'" class="check-label"
+              ><input
+                v-model="trial"
+                type="checkbox"
+                :disabled="action.busy.value || confirmation"
+              />Mulai dengan masa coba{{
+                rules
+                  ? ` ${rules.trialDays} hari, paket ${planName(rules.trialPlanId)}`
+                  : ""
+              }}</label
+            >
+            <label v-if="mode === 'extend'"
+              >Paket<select
+                v-model="planId"
+                :disabled="action.busy.value || confirmation"
+              >
+                <option value="">
+                  {{
+                    subscription?.plan
+                      ? "Tetap " + subscription.plan.name
+                      : "Tetap tanpa paket"
+                  }}
+                </option>
+                <option v-for="plan in plans" :key="plan.id" :value="plan.id">
+                  {{ plan.name }}
+                </option></select
+              ><span class="field-help"
+                >Memilih paket mengakhiri masa coba.</span
+              ></label
+            >
+            <label v-if="(mode === 'approve' && !trial) || mode === 'extend'"
               >Akses berlaku hingga<input
                 v-model="expiry"
                 type="date"
@@ -415,12 +456,14 @@ watch(
               <p>
                 {{
                   mode === "approve"
-                    ? "Pemilik dapat mulai memakai kasir dengan ruang kerja toko sendiri hingga tanggal pilihan."
+                    ? trial
+                      ? "Pemilik dapat langsung memakai kasir selama masa coba, lalu memilih paket sendiri."
+                      : `Pemilik dapat memakai kasir sampai ${longDate(expiry)}${rules ? `, paket ${planName(rules.trialPlanId)}` : ""}.`
                     : mode === "reject"
                       ? "Pemilik tetap tidak dapat memakai kasir. Alasan akan terlihat di akun mereka."
                       : mode === "suspend"
                         ? "Pemilik dan tim tidak dapat mengakses data toko sampai Anda mengaktifkan langganan kembali."
-                        : "Akses pemilik dan tim akan berlaku hingga tanggal pilihan."
+                        : `Akses pemilik dan tim berlaku sampai ${longDate(expiry)}${planId ? ` dengan paket ${planName(planId)}` : ""}.`
                 }}
               </p>
               <div class="form-actions">
@@ -457,5 +500,5 @@ watch(
         >
       </section>
     </div>
-  </component>
+  </AdminShell>
 </template>

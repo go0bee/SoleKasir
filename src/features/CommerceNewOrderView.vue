@@ -991,8 +991,18 @@ onMounted(async () => {
                       v-for="(label, value) in channelLabels"
                       :key="value"
                       :value="value"
+                      :disabled="
+                        value === 'pickup_delivery' &&
+                        !session.hasFeature('delivery')
+                      "
                     >
-                      {{ label }}
+                      {{ label
+                      }}{{
+                        value === "pickup_delivery" &&
+                        !session.hasFeature("delivery")
+                          ? " (tidak termasuk paket)"
+                          : ""
+                      }}
                     </option>
                   </select></label
                 >

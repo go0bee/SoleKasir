@@ -45,6 +45,8 @@ Aplikasi memanggil `/api` di alamatnya sendiri, dan Vite meneruskannya ke `http:
 | `VITE_API_URL` | Alamat backend, misalnya `https://api.contoh.id`. Kosong berarti satu alamat dengan aplikasi. |
 | `API_PROXY_TARGET` | Tujuan proxy `/api` untuk `npm run dev` dan `npm run preview` |
 
+Pembayaran langganan diatur di backend. Isi `FINTAR_RETURN_URL` di sana dengan alamat aplikasi ditambah `/plan`, misalnya `https://kasir.contoh.id/plan`.
+
 Bila `VITE_API_URL` diisi, tambahkan alamat aplikasi ke `HTTP_ALLOWED_ORIGINS` di backend. Semua nilai `VITE_*` ikut terkirim ke browser, jadi jangan isi dengan kunci rahasia.
 
 ## Pengujian dan build
